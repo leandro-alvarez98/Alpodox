@@ -1,0 +1,305 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import {
+  actualizarProducto,
+  cantidad,
+  eliminarProducto,
+  moneda,
+  obtenerDashboard,
+  type FilaDashboard,
+  type ResumenDashboard,
+} from "../api";
+import { filtrarFilasDashboard, hayFiltrosDashboardActivos } from "../filtrarDashboard";
+
+export function Dashboard() {
+  const [datos, setDatos] = useState<ResumenDashboard | null>(null);
+  const [error, setError] = useState("");
+  const [nombreBorrador, setNombreBorrador] = useState("");
+  const [numeroBorrador, setNumeroBorrador] = useState("");
+  const [proveedorBorrador, setProveedorBorrador] = useState("");
+  const [filtrosAplicados, setFiltrosAplicados] = useState({ nombre: "", numero: "", proveedor: "" });
+  const [editandoId, setEditandoId] = useState<string | null>(null);
+  const [nombreEdit, setNombreEdit] = useState("");
+  const [detalleEdit, setDetalleEdit] = useState("");
+  const [guardando, setGuardando] = useState(false);
+  const dialogEditar = useRef<HTMLDialogElement>(null);
+
+  const recargar = useCallback(() => {
+    obtenerDashboard()
+      .then(setDatos)
+      .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "Error al cargar."));
+  }, []);
+
+  useEffect(() => {
+    recargar();
+  }, [recargar]);
+
+  const borrador = useMemo(
+    () => ({ nombre: nombreBorrador, numero: numeroBorrador, proveedor: proveedorBorrador }),
+    [nombreBorrador, numeroBorrador, proveedorBorrador],
+  );
+  const hayFiltrosActivos = hayFiltrosDashboardActivos(filtrosAplicados);
+  const hayAlgoParaLimpiar = hayFiltrosActivos || hayFiltrosDashboardActivos(borrador);
+
+  const filas = useMemo(() => {
+    if (!datos) return [];
+    return filtrarFilasDashboard(datos.filas, filtrosAplicados);
+  }, [datos, filtrosAplicados]);
+
+  function aplicarFiltros(evento: FormEvent) {
+    evento.preventDefault();
+    setFiltrosAplicados({
+      nombre: nombreBorrador,
+      numero: numeroBorrador,
+      proveedor: proveedorBorrador,
+    });
+  }
+
+  function limpiarFiltros() {
+    const vacio = { nombre: "", numero: "", proveedor: "" };
+    setNombreBorrador("");
+    setNumeroBorrador("");
+    setProveedorBorrador("");
+    setFiltrosAplicados(vacio);
+  }
+
+  function abrirEditar(fila: FilaDashboard, evento: MouseEvent) {
+    evento.stopPropagation();
+    setEditandoId(fila.productoId);
+    setNombreEdit(fila.nombre);
+    setDetalleEdit(fila.detalle);
+    dialogEditar.current?.showModal();
+  }
+
+  function cerrarEditar() {
+    setEditandoId(null);
+    setNombreEdit("");
+    setDetalleEdit("");
+    dialogEditar.current?.close();
+  }
+
+  async function guardarEdicion(evento: FormEvent) {
+    evento.preventDefault();
+    if (!editandoId) return;
+    setError("");
+    setGuardando(true);
+    try {
+      await actualizarProducto(editandoId, { nombre: nombreEdit, detalle: detalleEdit });
+      cerrarEditar();
+      recargar();
+    } catch (causa: unknown) {
+      setError(causa instanceof Error ? causa.message : "No se pudo guardar el producto.");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  async function pedirEliminar(fila: FilaDashboard) {
+    const mensaje = `¿Eliminar "${fila.nombre}"?\nNo se borra de la base: deja de mostrarse en el dashboard.`;
+    if (!window.confirm(mensaje)) return;
+    setError("");
+    try {
+      await eliminarProducto(fila.productoId);
+      recargar();
+    } catch (causa: unknown) {
+      setError(causa instanceof Error ? causa.message : "No se pudo eliminar el producto.");
+    }
+  }
+
+  const sinProductos = datos && datos.filas.length === 0;
+  const sinCoincidencias = datos && datos.filas.length > 0 && filas.length === 0 && hayFiltrosActivos;
+
+  return (
+    <section className="pantalla">
+      <header className="encabezado">
+        <div>
+          <h1>Dashboard</h1>
+          <p>Cada fila es un producto. Las publicaciones de cada cuenta se ven en el detalle.</p>
+        </div>
+        {datos && (
+          <div className="resumen">
+            <article>
+              <span>Productos</span>
+              <strong>{datos.cantidadProductos}</strong>
+            </article>
+            <article>
+              <span>Publicaciones</span>
+              <strong>{datos.cantidadPublicaciones}</strong>
+            </article>
+            <article>
+              <span>Total invertido</span>
+              <strong>{moneda(datos.totalInvertido)}</strong>
+            </article>
+          </div>
+        )}
+        <a className="boton" href="/nuevo">Crear producto</a>
+      </header>
+
+      {error && <p className="error">{error}</p>}
+
+      <form className="filtros" onSubmit={aplicarFiltros}>
+        <label>
+          Nombre
+          <input
+            value={nombreBorrador}
+            onChange={(evento) => setNombreBorrador(evento.target.value)}
+            placeholder="Dedales, disco 120…"
+          />
+        </label>
+        <label>
+          Número de publicación
+          <input
+            value={numeroBorrador}
+            onChange={(evento) => setNumeroBorrador(evento.target.value)}
+            placeholder="1871743749"
+          />
+        </label>
+        <label>
+          Proveedor
+          <select
+            value={proveedorBorrador}
+            onChange={(evento) => {
+              const valor = evento.target.value;
+              setProveedorBorrador(valor);
+              setFiltrosAplicados((prev) => ({ ...prev, proveedor: valor }));
+            }}
+          >
+            <option value="">Todos</option>
+            {datos?.proveedores.map((item) => (
+              <option key={item} value={item}>{item}</option>
+            ))}
+          </select>
+        </label>
+        <div className="filtros-acciones">
+          <button type="submit" className="secundario">Buscar</button>
+          <button type="button" className="secundario" onClick={limpiarFiltros} disabled={!hayAlgoParaLimpiar}>
+            Limpiar filtros
+          </button>
+          {filtrosAplicados.proveedor && (
+            <a className="secundario enlace" href={`/proveedor/${encodeURIComponent(filtrosAplicados.proveedor)}`}>
+              Ver compras de {filtrosAplicados.proveedor}
+            </a>
+          )}
+        </div>
+      </form>
+
+      {!datos && !error && <p>Cargando…</p>}
+
+      {sinProductos && <p className="vacio">No hay productos para mostrar.</p>}
+
+      {sinCoincidencias && (
+        <p className="vacio">
+          Ningún producto coincide con los filtros.{" "}
+          <button type="button" className="texto" onClick={limpiarFiltros}>
+            Limpiar filtros
+          </button>
+        </p>
+      )}
+
+      {filas.length > 0 && (
+        <div className="tabla-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Foto</th>
+                <th>Producto</th>
+                <th>Proveedor</th>
+                <th>Publicación principal</th>
+                <th>Costo por unidad</th>
+                <th>Costo por paquete (venta)</th>
+                <th>Ganancia</th>
+                <th>Ganancia / costo</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map((fila) => (
+                <Fila
+                  key={fila.productoId}
+                  fila={fila}
+                  onAbrir={() => {
+                    const esFabricacion =
+                      fila.origen === "fabricacion" || fila.proveedor === "Fabricación propia";
+                    window.location.assign(
+                      esFabricacion ? `/producto/${fila.productoId}/fabricacion` : `/producto/${fila.productoId}`,
+                    );
+                  }}
+                  onEditar={(evento) => abrirEditar(fila, evento)}
+                  onEliminar={(evento) => {
+                    evento.stopPropagation();
+                    void pedirEliminar(fila);
+                  }}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <dialog
+        ref={dialogEditar}
+        className="modal"
+        onClick={(evento) => {
+          if (evento.target === dialogEditar.current) cerrarEditar();
+        }}
+      >
+        <form className="formulario modal-contenido" onSubmit={(evento) => void guardarEdicion(evento)}>
+          <header className="modal-cabeza">
+            <h3>Editar producto</h3>
+          </header>
+          <div className="grilla">
+            <label>
+              Nombre
+              <input value={nombreEdit} onChange={(evento) => setNombreEdit(evento.target.value)} required />
+            </label>
+            <label>
+              Detalle
+              <input value={detalleEdit} onChange={(evento) => setDetalleEdit(evento.target.value)} />
+            </label>
+          </div>
+          <div className="acciones">
+            <button className="boton" type="submit" disabled={guardando}>
+              {guardando ? "Guardando…" : "Guardar cambios"}
+            </button>
+            <button type="button" className="secundario" onClick={cerrarEditar}>
+              Cerrar
+            </button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+  );
+}
+
+function Fila({
+  fila,
+  onAbrir,
+  onEditar,
+  onEliminar,
+}: {
+  fila: FilaDashboard;
+  onAbrir: () => void;
+  onEditar: (evento: MouseEvent) => void;
+  onEliminar: (evento: MouseEvent) => void;
+}) {
+  return (
+    <tr className="fila-click" onClick={onAbrir}>
+      <td>
+        {fila.imagen ? <img className="foto" src={`/imagenes/${fila.imagen}`} alt="" /> : <span className="sin-foto">Sin foto</span>}
+      </td>
+      <td>
+        <strong>{fila.nombre}</strong>
+        <div className="detalle">{fila.detalle}</div>
+      </td>
+      <td>{fila.proveedor || "Sin asignar"}</td>
+      <td>{fila.titulo}</td>
+      <td>{moneda(fila.costoPorUnidad)}</td>
+      <td>{moneda(fila.costoPaqueteVenta)}</td>
+      <td>{moneda(fila.ganancia)}</td>
+      <td>{cantidad(fila.relacion)}</td>
+      <td onClick={(evento) => evento.stopPropagation()}>
+        <button type="button" className="texto" onClick={onEditar}>Editar</button>
+        <button type="button" className="texto" onClick={onEliminar}>Eliminar</button>
+      </td>
+    </tr>
+  );
+}

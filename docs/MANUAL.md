@@ -1,0 +1,58 @@
+# Manual de Alpodox (app)
+
+Documento de producto: qué hace cada pantalla y para qué sirve. Actualizarlo cuando cambie una funcionalidad visible para el usuario.
+
+## Dashboard
+
+Lista productos con resumen de costos y ganancia de la publicación principal. Cada fila es un producto. El detalle muestra todas las publicaciones por cuenta.
+
+- **Editar** en la grilla: cambia nombre y detalle del producto (no abre el detalle).
+- **Eliminar**: baja lógica; deja de mostrarse pero no borra historial en la base.
+- Si el producto es de **fabricación propia**, la columna proveedor muestra ese texto y al abrir la fila vas a la pantalla de costos de fabricación (no hay compras en proveedores).
+
+## Detalle del producto
+
+Vista de un producto comprado a proveedores: compras del producto y publicaciones en Mercado Libre (cuentas **Alpodox** y **ALP**).
+
+- **Compras**: historial de compras con costos por unidad. Ese costo es solo el de la mercadería (precio del paquete dividido por las unidades). El envío del día no se prorratea acá.
+- **Publicaciones**: precio publicado, total recibido, ganancia y relación ganancia/costo. En medias, la publicación es un pack de 3 pares: la ganancia usa el costo de esos 3 pares, sin el flete.
+- Las grillas tienen altura fija; si hay muchas filas, el scroll es dentro de cada tabla.
+
+## Fabricación propia del producto (`/producto/.../fabricacion`)
+
+Vista de productos que fabrican (discos abrasivos y otros que marques como fabricación propia). No tiene compras ni proveedor.
+
+- **Costos del envase**: conceptos y montos que suman el costo de fabricación (como en el Excel: bolsas, etiqueta, potes, etc.). La tabla es **compartida** por todos los discos del mismo envase (100 o 30 unidades); al cambiar un costo se recalcula la ganancia de todas esas variantes.
+- **Publicaciones**: mismas columnas que en el detalle de compra; el costo base sale de la receta del envase, no de compras.
+
+## Crear producto
+
+Alta de producto con foto y publicaciones.
+
+- Por defecto: compras iniciales con proveedor en cada línea.
+- Con **Fabricación propia**: sin compras; cargás grano, diámetro y envase (cantidad de discos). El detalle de costos se completa en la pantalla de fabricación.
+
+## Proveedores
+
+Listado de proveedores y acceso a las compras de cada uno. Los productos de fabricación propia **no** aparecen en estas grillas.
+
+## Compras del proveedor (`/proveedor/...`)
+
+Registro y consulta de lo comprado a **un proveedor**, agrupado **por fecha**.
+
+- Cada bloque es un día de compra en ese proveedor.
+- Junto a la fecha aparece **total gastado = $…**: costo de los paquetes de ese día más el **envío del día**, si se cargó.
+- El envío se escribe una sola vez en el día (por ejemplo el flete de Halfsock). No se reparte entre productos y no cambia el costo por par ni la ganancia del detalle. Si queda en cero, el total es solo la mercadería (dedales, cintas y el resto).
+- El **total invertido** del proveedor incluye esos envíos. El total invertido de un producto no: ahí sigue siendo solo mercadería.
+- La grilla muestra el detalle de cada línea: producto, cantidades y costos de compra (y datos de pack de venta cuando existen).
+- **Precio publicado**, **total recibido** y **ganancia** no van en esta pantalla; están en el **detalle del producto**.
+
+## Gastos
+
+Gastos del negocio fuera del detalle de cada producto.
+
+Las compras de medias a Halfsock figuran acá como **un solo total por fecha** (categoría Medias: 12/08/2026 y 20/10/2026), solo la mercadería. El detalle por modelo, el costo por par y la ganancia del pack de 3 están en el producto y en Compras de Halfsock. Esos gastos no se borran al cargar los productos.
+
+## Recortar etiquetas
+
+Herramienta para trabajar etiquetas de envío de Mercado Libre.

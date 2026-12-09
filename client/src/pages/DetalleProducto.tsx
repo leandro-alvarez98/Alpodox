@@ -1,0 +1,427 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { SelectorProveedor } from "../components/SelectorProveedor";
+import {
+  actualizarCompra,
+  actualizarPublicacion,
+  agregarCompra,
+  agregarPublicacion,
+  eliminarCompra,
+  eliminarPublicacion,
+  cantidad,
+  compraVacia,
+  eliminarProducto,
+  moneda,
+  obtenerProducto,
+  publicacionVacia,
+  type CompraForm,
+  type CuentaMl,
+  type DetalleProducto as Datos,
+  type FilaPublicacionDetalle,
+  type PublicacionForm,
+} from "../api";
+
+function dia(fecha: string): string {
+  const [anio, mes, diaMes] = fecha.split("-");
+  if (!anio || !mes || !diaMes) return fecha;
+  return `${diaMes}/${mes}/${anio}`;
+}
+
+function cuentaDe(fila: FilaPublicacionDetalle): CuentaMl {
+  return fila.cuenta === "ALP" ? "ALP" : "Alpodox";
+}
+
+function publicacionAForm(fila: FilaPublicacionDetalle): PublicacionForm {
+  return {
+    cuenta: cuentaDe(fila),
+    numeroPublicacion: fila.numeroPublicacion ?? "",
+    titulo: fila.titulo,
+    unidadesPorPaqueteVenta: String(fila.unidadesPorPaqueteVenta),
+    precioPublicado: String(fila.precioPublicado),
+    totalRecibido: String(fila.totalRecibido),
+  };
+}
+
+function TablaPublicaciones({
+  filas,
+  onEditar,
+  onEliminar,
+}: {
+  filas: FilaPublicacionDetalle[];
+  onEditar: (fila: FilaPublicacionDetalle) => void;
+  onEliminar: (fila: FilaPublicacionDetalle) => void;
+}) {
+  return (
+    <div className="tabla-wrap tabla-publicaciones-acotada">
+      <table className="tabla-publicaciones">
+        <thead>
+          <tr>
+            <th>Número</th>
+            <th>Título</th>
+            <th>Pack venta</th>
+            <th>Precio publicado</th>
+            <th>Total recibido</th>
+            <th>Ganancia</th>
+            <th>Ganancia / costo</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {filas.length === 0 && (
+            <tr>
+              <td colSpan={8}>No hay publicaciones en esta cuenta.</td>
+            </tr>
+          )}
+          {filas.map((fila) => (
+            <tr key={fila.id}>
+              <td>{fila.numeroPublicacion ?? "—"}</td>
+              <td className="celda-titulo">{fila.titulo}</td>
+              <td>{cantidad(fila.unidadesPorPaqueteVenta)}</td>
+              <td>{moneda(fila.precioPublicado)}</td>
+              <td>{moneda(fila.totalRecibido)}</td>
+              <td>{moneda(fila.ganancia)}</td>
+              <td>{cantidad(fila.relacion)}</td>
+              <td className="celda-acciones">
+                <button type="button" className="texto" onClick={() => onEditar(fila)}>Editar</button>
+                <button type="button" className="texto" onClick={() => onEliminar(fila)}>Eliminar</button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function DetalleProducto({ id }: { id: string }) {
+  const [datos, setDatos] = useState<Datos | null>(null);
+  const [error, setError] = useState("");
+  const [compra, setCompra] = useState<CompraForm>(compraVacia());
+  const [guardandoCompra, setGuardandoCompra] = useState(false);
+  const [editandoId, setEditandoId] = useState<string | null>(null);
+  const [editandoPublicacionId, setEditandoPublicacionId] = useState<string | null>(null);
+  const [cuentaNueva, setCuentaNueva] = useState<CuentaMl>("Alpodox");
+  const [publicacion, setPublicacion] = useState<PublicacionForm>(publicacionVacia());
+  const [guardandoPublicacion, setGuardandoPublicacion] = useState(false);
+  const [eliminando, setEliminando] = useState(false);
+  const dialogCompra = useRef<HTMLDialogElement>(null);
+  const dialogPublicacion = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    obtenerProducto(id)
+      .then((res) => {
+        setDatos(res);
+      })
+      .catch((causa: unknown) => {
+        const mensaje = causa instanceof Error ? causa.message : "No se pudo leer el producto.";
+        if (mensaje === "fabricacion") {
+          window.location.assign(`/producto/${id}/fabricacion`);
+          return;
+        }
+        setError(mensaje);
+      });
+  }, [id]);
+
+  const compras = datos?.compras ?? [];
+  const publicaciones = datos?.publicaciones ?? [];
+
+  const publicacionesAlpodox = useMemo(() => {
+    return publicaciones.filter((fila) => cuentaDe(fila) === "Alpodox");
+  }, [publicaciones]);
+
+  const publicacionesAlp = useMemo(() => {
+    return publicaciones.filter((fila) => cuentaDe(fila) === "ALP");
+  }, [publicaciones]);
+
+  async function enviarCompra(evento: FormEvent) {
+    evento.preventDefault();
+    setError("");
+    setGuardandoCompra(true);
+    try {
+      setDatos(
+        editandoId ? await actualizarCompra(editandoId, compra, id) : await agregarCompra(id, compra),
+      );
+      setCompra(compraVacia());
+      setEditandoId(null);
+      dialogCompra.current?.close();
+    } catch (causa: unknown) {
+      setError(causa instanceof Error ? causa.message : "No se pudo guardar la compra.");
+    } finally {
+      setGuardandoCompra(false);
+    }
+  }
+
+  async function enviarPublicacion(evento: FormEvent) {
+    evento.preventDefault();
+    setError("");
+    setGuardandoPublicacion(true);
+    const cuentaGuardada = publicacion.cuenta;
+    try {
+      setDatos(
+        editandoPublicacionId
+          ? await actualizarPublicacion(editandoPublicacionId, publicacion, id)
+          : await agregarPublicacion(id, publicacion),
+      );
+      setPublicacion(publicacionVacia(cuentaGuardada));
+      setCuentaNueva(cuentaGuardada);
+      setEditandoPublicacionId(null);
+      dialogPublicacion.current?.close();
+    } catch (causa: unknown) {
+      setError(causa instanceof Error ? causa.message : "No se pudo guardar la publicación.");
+    } finally {
+      setGuardandoPublicacion(false);
+    }
+  }
+
+  function abrirEditarPublicacion(fila: FilaPublicacionDetalle) {
+    const cuenta = cuentaDe(fila);
+    setCuentaNueva(cuenta);
+    setEditandoPublicacionId(fila.id);
+    setPublicacion(publicacionAForm(fila));
+    dialogPublicacion.current?.showModal();
+  }
+
+  function pedirEliminarPublicacion(fila: FilaPublicacionDetalle) {
+    if (!window.confirm("¿Eliminar esta publicación?")) return;
+    setError("");
+    eliminarPublicacion(fila.id, id)
+      .then(setDatos)
+      .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudo eliminar la publicación."));
+  }
+
+  function abrirNuevaPublicacion() {
+    setEditandoPublicacionId(null);
+    setPublicacion(publicacionVacia(cuentaNueva));
+    dialogPublicacion.current?.showModal();
+  }
+
+  async function pedirEliminar() {
+    if (!datos) return;
+    const mensaje = `¿Eliminar "${datos.nombre}"?\nNo se borra de la base: deja de mostrarse en el dashboard.`;
+    if (!window.confirm(mensaje)) return;
+    setError("");
+    setEliminando(true);
+    try {
+      await eliminarProducto(id);
+      window.location.assign("/");
+    } catch (causa: unknown) {
+      setError(causa instanceof Error ? causa.message : "No se pudo eliminar el producto.");
+      setEliminando(false);
+    }
+  }
+
+  if (!datos && !error) return <p>Cargando…</p>;
+  if (!datos) return <p className="error">{error || "No se pudo cargar el producto."}</p>;
+
+  return (
+    <section className="pantalla">
+      <header className="encabezado">
+        <div className="producto-cabeza">
+          {datos.imagen ? <img className="foto foto-grande" src={`/imagenes/${datos.imagen}`} alt="" /> : <span className="sin-foto">Sin foto</span>}
+          <div>
+            <h1>{datos.nombre}</h1>
+            <p>{datos.detalle}</p>
+          </div>
+        </div>
+        <div className="resumen">
+          <article>
+            <span>Unidades totales</span>
+            <strong>{Number.isFinite(datos.unidadesTotales) ? cantidad(datos.unidadesTotales) : "—"}</strong>
+          </article>
+          <article>
+            <span>Total invertido</span>
+            <strong>{Number.isFinite(datos.totalInvertido) ? moneda(datos.totalInvertido) : "—"}</strong>
+          </article>
+        </div>
+        <div className="acciones">
+          <button type="button" className="secundario" disabled={eliminando} onClick={() => void pedirEliminar()}>
+            {eliminando ? "Eliminando…" : "Eliminar producto"}
+          </button>
+          <a className="secundario enlace" href="/">Volver</a>
+        </div>
+      </header>
+
+      <div className="cuerpo cuerpo-detalle">
+      <div className="barra-grilla">
+        <h2>Compras</h2>
+        <button type="button" className="boton" onClick={() => { setEditandoId(null); setCompra(compraVacia()); dialogCompra.current?.showModal(); }}>
+          + Nueva compra
+        </button>
+      </div>
+      <p className="nota">El costo por unidad sale del precio del paquete. El envío del día se carga en Compras del proveedor y no entra en este costo ni en la ganancia de la publicación.</p>
+      <div className="tabla-wrap tabla-compras">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Proveedor</th>
+              <th>Unidades por paquete</th>
+              <th>Cantidad de paquetes</th>
+              <th>Costo por paquete</th>
+              <th>Costo total</th>
+              <th>Unidades totales</th>
+              <th>Costo por unidad</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {compras.map((fila) => (
+              <tr key={fila.id}>
+                <td>{dia(fila.fecha)}</td>
+                <td>{fila.proveedor || "Sin asignar"}</td>
+                <td>{cantidad(fila.unidadesPorPaquete)}</td>
+                <td>{cantidad(fila.cantidadPaquetes)}</td>
+                <td>{moneda(fila.costoPorPaquete)}</td>
+                <td>{moneda(fila.costoTotal)}</td>
+                <td>{cantidad(fila.unidadesTotales)}</td>
+                <td>{moneda(fila.costoPorUnidad)}</td>
+                <td>
+                  <button
+                    type="button"
+                    className="texto"
+                    onClick={() => {
+                      setEditandoId(fila.id);
+                      dialogCompra.current?.showModal();
+                      setCompra({
+                        fecha: fila.fecha,
+                        proveedor: fila.proveedor || "",
+                        unidadesPorPaquete: String(fila.unidadesPorPaquete),
+                        cantidadPaquetes: String(fila.cantidadPaquetes),
+                        costoPorPaquete: String(fila.costoPorPaquete),
+                      });
+                    }}
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    className="texto"
+                    onClick={() => {
+                      if (!window.confirm("¿Eliminar esta compra?")) return;
+                      setError("");
+                      eliminarCompra(fila.id, id)
+                        .then(setDatos)
+                        .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudo eliminar la compra."));
+                    }}
+                  >
+                    Eliminar
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="barra-grilla">
+        <h2>Publicaciones en Mercado Libre</h2>
+        <button type="button" className="boton" onClick={abrirNuevaPublicacion}>
+          + Nueva publicación
+        </button>
+      </div>
+      <div className="publicaciones-cuentas">
+        <section>
+          <h3>Alpodox</h3>
+          <TablaPublicaciones filas={publicacionesAlpodox} onEditar={abrirEditarPublicacion} onEliminar={pedirEliminarPublicacion} />
+        </section>
+        <section>
+          <h3>ALP</h3>
+          <TablaPublicaciones filas={publicacionesAlp} onEditar={abrirEditarPublicacion} onEliminar={pedirEliminarPublicacion} />
+        </section>
+      </div>
+
+      {error && <p className="error">{error}</p>}
+      </div>
+
+      <dialog ref={dialogCompra} className="modal" onClick={(evento) => { if (evento.target === dialogCompra.current) dialogCompra.current?.close(); }}>
+      <form className="formulario modal-contenido" onSubmit={enviarCompra}>
+        <fieldset>
+          <legend>{editandoId ? "Editar compra" : "Nueva compra"}</legend>
+          <div className="grilla">
+            <label>
+              Fecha
+              <input type="date" value={compra.fecha} onChange={(evento) => setCompra({ ...compra, fecha: evento.target.value })} required />
+            </label>
+            <SelectorProveedor value={compra.proveedor} onChange={(proveedor) => setCompra({ ...compra, proveedor })} />
+            <label>
+              Unidades por paquete
+              <input inputMode="decimal" value={compra.unidadesPorPaquete} onChange={(evento) => setCompra({ ...compra, unidadesPorPaquete: evento.target.value })} required />
+            </label>
+            <label>
+              Cantidad de paquetes
+              <input inputMode="decimal" value={compra.cantidadPaquetes} onChange={(evento) => setCompra({ ...compra, cantidadPaquetes: evento.target.value })} required />
+            </label>
+            <label>
+              Costo por paquete
+              <input inputMode="decimal" value={compra.costoPorPaquete} onChange={(evento) => setCompra({ ...compra, costoPorPaquete: evento.target.value })} required />
+            </label>
+          </div>
+        </fieldset>
+        <button className="boton" type="submit" disabled={guardandoCompra}>{guardandoCompra ? "Guardando…" : editandoId ? "Guardar cambios" : "Agregar compra"}</button>
+        <button type="button" className="secundario" onClick={() => { setEditandoId(null); setCompra(compraVacia()); dialogCompra.current?.close(); }}>
+          Cerrar
+        </button>
+      </form>
+      </dialog>
+
+      <dialog ref={dialogPublicacion} className="modal" onClick={(evento) => { if (evento.target === dialogPublicacion.current) dialogPublicacion.current?.close(); }}>
+      <form className="formulario modal-contenido" onSubmit={enviarPublicacion}>
+        <fieldset>
+          <legend>{editandoPublicacionId ? "Editar publicación" : "Nueva publicación"}</legend>
+          <div className="grilla">
+            <label>
+              Cuenta
+              <select
+                value={publicacion.cuenta}
+                onChange={(evento) => {
+                  const cuenta = evento.target.value as CuentaMl;
+                  setCuentaNueva(cuenta);
+                  setPublicacion({ ...publicacion, cuenta });
+                }}
+              >
+                <option value="Alpodox">Alpodox</option>
+                <option value="ALP">ALP</option>
+              </select>
+            </label>
+            <label>
+              Número de publicación
+              <input value={publicacion.numeroPublicacion} onChange={(evento) => setPublicacion({ ...publicacion, numeroPublicacion: evento.target.value })} placeholder="1871743749" required />
+            </label>
+            <label>
+              Título
+              <input value={publicacion.titulo} onChange={(evento) => setPublicacion({ ...publicacion, titulo: evento.target.value })} required />
+            </label>
+            <label>
+              Unidades por paquete de venta
+              <input inputMode="decimal" value={publicacion.unidadesPorPaqueteVenta} onChange={(evento) => setPublicacion({ ...publicacion, unidadesPorPaqueteVenta: evento.target.value })} required />
+            </label>
+            <label>
+              Precio publicado
+              <input inputMode="decimal" value={publicacion.precioPublicado} onChange={(evento) => setPublicacion({ ...publicacion, precioPublicado: evento.target.value })} required />
+            </label>
+            <label>
+              Total recibido
+              <input inputMode="decimal" value={publicacion.totalRecibido} onChange={(evento) => setPublicacion({ ...publicacion, totalRecibido: evento.target.value })} required />
+            </label>
+          </div>
+        </fieldset>
+        <div className="acciones">
+          <button className="boton" type="submit" disabled={guardandoPublicacion}>
+            {guardandoPublicacion ? "Guardando…" : editandoPublicacionId ? "Guardar cambios" : "Agregar publicación"}
+          </button>
+          <button
+            type="button"
+            className="secundario"
+            onClick={() => {
+              setEditandoPublicacionId(null);
+              setPublicacion(publicacionVacia(cuentaNueva));
+              dialogPublicacion.current?.close();
+            }}
+          >
+            Cerrar
+          </button>
+        </div>
+      </form>
+      </dialog>
+    </section>
+  );
+}

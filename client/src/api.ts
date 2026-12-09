@@ -1,0 +1,526 @@
+export type CuentaMl = "Alpodox" | "ALP";
+
+export type OrigenProducto = "compra" | "fabricacion";
+
+export type FilaDashboard = {
+  productoId: string;
+  nombre: string;
+  detalle: string;
+  proveedor: string;
+  origen: OrigenProducto;
+  imagen: string | null;
+  numerosPublicacion: string;
+  titulo: string;
+  costoPorUnidad: number;
+  costoPaqueteVenta: number;
+  ganancia: number;
+  relacion: number;
+};
+
+export type FilaCompraProveedor = {
+  compraId: string;
+  productoId: string;
+  fecha: string;
+  nombre: string;
+  detalle: string;
+  unidadesPorPaquete: number;
+  cantidadPaquetes: number;
+  costoPorPaquete: number;
+  costoTotal: number;
+  unidadesTotales: number;
+  costoPorUnidad: number;
+  paquetesPosibles: number | null;
+  unidadesPorPaqueteVenta: number | null;
+  costoBase: number | null;
+  precioPublicado: number | null;
+  totalRecibido: number | null;
+  ganancia: number | null;
+};
+
+export type BloqueProveedor = {
+  fecha: string;
+  filas: FilaCompraProveedor[];
+  envio: number;
+  total: number;
+};
+
+export type VistaProveedor = {
+  proveedor: string;
+  bloques: BloqueProveedor[];
+  cantidadCompras: number;
+  totalInvertido: number;
+};
+
+export type ResumenDashboard = {
+  cantidadProductos: number;
+  cantidadPublicaciones: number;
+  totalInvertido: number;
+  filas: FilaDashboard[];
+  proveedores: string[];
+};
+
+export type FilaCompra = {
+  id: string;
+  fecha: string;
+  proveedor: string;
+  unidadesPorPaquete: number;
+  cantidadPaquetes: number;
+  costoPorPaquete: number;
+  costoTotal: number;
+  unidadesTotales: number;
+  costoPorUnidad: number;
+};
+
+export type FilaPublicacionDetalle = {
+  id: string;
+  cuenta: CuentaMl;
+  numeroPublicacion: string | null;
+  titulo: string;
+  unidadesPorPaqueteVenta: number;
+  precioPublicado: number;
+  totalRecibido: number;
+  ganancia: number;
+  relacion: number;
+};
+
+export type DetalleProducto = {
+  id: string;
+  nombre: string;
+  detalle: string;
+  imagen: string | null;
+  origen?: OrigenProducto;
+  compras: FilaCompra[];
+  publicaciones: FilaPublicacionDetalle[];
+  unidadesTotales: number;
+  totalInvertido: number;
+};
+
+export type Presentacion = {
+  id: string;
+  nombre: string;
+  cantidadDiscos: number;
+};
+
+export type CostoFabricacion = {
+  id: string;
+  presentacionId: string;
+  concepto: string;
+  costo: number;
+};
+
+export type DetalleFabricacion = {
+  id: string;
+  nombre: string;
+  detalle: string;
+  imagen: string | null;
+  origen: "fabricacion";
+  grano: number;
+  diametroMm: number;
+  presentacion: Presentacion;
+  costoFabricacion: number;
+  costoPorUnidad: number;
+  costos: CostoFabricacion[];
+  publicaciones: FilaPublicacionDetalle[];
+};
+
+export type Gasto = {
+  id: string;
+  fecha: string;
+  categoria: string;
+  descripcion: string;
+  cantidad: number;
+  precio: number;
+  pagadoPor: string;
+  total: number;
+};
+
+export type Proveedor = {
+  id: string;
+  nombre: string;
+};
+
+export type ProveedorResumen = Proveedor & {
+  cantidadCompras: number;
+  totalInvertido: number;
+};
+
+export type CompraForm = {
+  fecha: string;
+  proveedor: string;
+  unidadesPorPaquete: string;
+  cantidadPaquetes: string;
+  costoPorPaquete: string;
+};
+
+export type PublicacionForm = {
+  cuenta: CuentaMl;
+  numeroPublicacion: string;
+  titulo: string;
+  unidadesPorPaqueteVenta: string;
+  precioPublicado: string;
+  totalRecibido: string;
+};
+
+const pesos = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 2 });
+const numero = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 });
+
+export function moneda(valor: number): string {
+  return pesos.format(valor);
+}
+
+export function cantidad(valor: number): string {
+  return numero.format(valor);
+}
+
+function normalizarFilaDashboard(fila: FilaDashboard): FilaDashboard {
+  const proveedor = fila.proveedor?.trim() || "Sin asignar";
+  const origen: OrigenProducto = fila.origen === "fabricacion" ? "fabricacion" : "compra";
+  const costoPaqueteVenta =
+    typeof fila.costoPaqueteVenta === "number" && Number.isFinite(fila.costoPaqueteVenta)
+      ? fila.costoPaqueteVenta
+      : fila.costoPorUnidad;
+  return { ...fila, proveedor, origen, numerosPublicacion: fila.numerosPublicacion || "—", costoPaqueteVenta };
+}
+
+function normalizarDetalleFabricacion(cuerpo: DetalleFabricacion): DetalleFabricacion {
+  if (!cuerpo.id || cuerpo.origen !== "fabricacion" || !Array.isArray(cuerpo.costos) || !Array.isArray(cuerpo.publicaciones)) {
+    throw new Error("La API devolvió un producto incompleto. Reiniciá el servidor (npm run dev).");
+  }
+  return {
+    ...cuerpo,
+    publicaciones: cuerpo.publicaciones.map((fila) => ({
+      ...fila,
+      cuenta: fila.cuenta === "ALP" ? "ALP" : "Alpodox",
+    })),
+  };
+}
+
+export async function obtenerDashboard(): Promise<ResumenDashboard> {
+  const respuesta = await fetch("/api/dashboard");
+  if (!respuesta.ok) throw new Error("No se pudo leer el tablero.");
+  const cuerpo = (await respuesta.json()) as ResumenDashboard;
+  return {
+    ...cuerpo,
+    filas: Array.isArray(cuerpo.filas) ? cuerpo.filas.map(normalizarFilaDashboard) : [],
+  };
+}
+
+function normalizarDetalleProducto(cuerpo: DetalleProducto): DetalleProducto {
+  if (!cuerpo.id || !Array.isArray(cuerpo.compras) || !Array.isArray(cuerpo.publicaciones)) {
+    throw new Error("La API devolvió un producto incompleto. Reiniciá el servidor (npm run dev).");
+  }
+  return {
+    ...cuerpo,
+    compras: cuerpo.compras,
+    publicaciones: cuerpo.publicaciones.map((fila) => ({
+      ...fila,
+      cuenta: fila.cuenta === "ALP" ? "ALP" : "Alpodox",
+    })),
+  };
+}
+
+async function detalleDesdeRespuesta(
+  respuesta: Response,
+  mensajeError: string,
+  productoIdFallback?: string,
+): Promise<DetalleProducto> {
+  const cuerpo = (await respuesta.json()) as DetalleProducto & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? mensajeError);
+  try {
+    return normalizarDetalleProducto(cuerpo);
+  } catch {
+    if (productoIdFallback) return obtenerProducto(productoIdFallback);
+    throw new Error("La API devolvió un producto incompleto. Reiniciá el servidor (npm run dev).");
+  }
+}
+
+export async function actualizarPublicacion(
+  id: string,
+  publicacion: PublicacionForm,
+  productoId?: string,
+): Promise<DetalleProducto> {
+  const respuesta = await fetch(`/api/publicaciones/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(publicacion),
+  });
+  return detalleDesdeRespuesta(respuesta, "No se pudo guardar la publicación.", productoId);
+}
+
+export async function eliminarPublicacion(id: string, productoId?: string): Promise<DetalleProducto> {
+  const respuesta = await fetch(`/api/publicaciones/${id}`, { method: "DELETE" });
+  return detalleDesdeRespuesta(respuesta, "No se pudo eliminar la publicación.", productoId);
+}
+
+export async function obtenerProducto(id: string): Promise<DetalleProducto> {
+  const respuesta = await fetch(`/api/productos/${id}`);
+  const cuerpo = (await respuesta.json()) as DetalleProducto & { error?: string; origen?: string };
+  if (!respuesta.ok) {
+    if (cuerpo.origen === "fabricacion") {
+      throw new Error("fabricacion");
+    }
+    throw new Error(cuerpo.error ?? "No se pudo leer el producto.");
+  }
+  return normalizarDetalleProducto(cuerpo);
+}
+
+export async function obtenerFabricacion(id: string): Promise<DetalleFabricacion> {
+  const respuesta = await fetch(`/api/productos/${id}/fabricacion`);
+  const cuerpo = (await respuesta.json()) as DetalleFabricacion & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo leer el producto.");
+  return normalizarDetalleFabricacion(cuerpo);
+}
+
+export async function listarPresentaciones(): Promise<Presentacion[]> {
+  const respuesta = await fetch("/api/presentaciones");
+  if (!respuesta.ok) throw new Error("No se pudieron leer los envases.");
+  const cuerpo = (await respuesta.json()) as { presentaciones: Presentacion[] };
+  return cuerpo.presentaciones ?? [];
+}
+
+async function fabricacionDesdeRespuesta(
+  respuesta: Response,
+  mensajeError: string,
+  productoIdFallback?: string,
+): Promise<DetalleFabricacion> {
+  const cuerpo = (await respuesta.json()) as DetalleFabricacion & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? mensajeError);
+  try {
+    return normalizarDetalleFabricacion(cuerpo);
+  } catch {
+    if (productoIdFallback) return obtenerFabricacion(productoIdFallback);
+    throw new Error("La API devolvió un producto incompleto. Reiniciá el servidor (npm run dev).");
+  }
+}
+
+export async function agregarPublicacionFabricacion(id: string, publicacion: PublicacionForm): Promise<DetalleFabricacion> {
+  const respuesta = await fetch(`/api/productos/${id}/publicaciones`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(publicacion),
+  });
+  return fabricacionDesdeRespuesta(respuesta, "No se pudo guardar la publicación.", id);
+}
+
+export async function actualizarPublicacionFabricacion(
+  id: string,
+  publicacion: PublicacionForm,
+  productoId?: string,
+): Promise<DetalleFabricacion> {
+  const respuesta = await fetch(`/api/publicaciones/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(publicacion),
+  });
+  return fabricacionDesdeRespuesta(respuesta, "No se pudo guardar la publicación.", productoId);
+}
+
+export async function eliminarPublicacionFabricacion(id: string, productoId?: string): Promise<DetalleFabricacion> {
+  const respuesta = await fetch(`/api/publicaciones/${id}`, { method: "DELETE" });
+  return fabricacionDesdeRespuesta(respuesta, "No se pudo eliminar la publicación.", productoId);
+}
+
+export async function crearCostoFabricacion(
+  presentacionId: string,
+  datos: { concepto: string; costo: string },
+): Promise<void> {
+  const respuesta = await fetch(`/api/presentaciones/${presentacionId}/costos-fabricacion`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(datos),
+  });
+  const cuerpo = (await respuesta.json()) as { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el concepto.");
+}
+
+export async function actualizarCostoFabricacion(
+  id: string,
+  datos: { concepto: string; costo: string },
+): Promise<void> {
+  const respuesta = await fetch(`/api/costos-fabricacion/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(datos),
+  });
+  const cuerpo = (await respuesta.json()) as { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el concepto.");
+}
+
+export async function eliminarCostoFabricacion(id: string): Promise<void> {
+  const respuesta = await fetch(`/api/costos-fabricacion/${id}`, { method: "DELETE" });
+  const cuerpo = (await respuesta.json()) as { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo eliminar el concepto.");
+}
+
+export async function listarProveedores(): Promise<ProveedorResumen[]> {
+  const respuesta = await fetch("/api/proveedores");
+  if (!respuesta.ok) throw new Error("No se pudo leer el catálogo de proveedores.");
+  const cuerpo = (await respuesta.json()) as { proveedores: ProveedorResumen[] };
+  return cuerpo.proveedores ?? [];
+}
+
+export async function crearProveedor(nombre: string): Promise<Proveedor> {
+  const respuesta = await fetch("/api/proveedores", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nombre }),
+  });
+  const cuerpo = (await respuesta.json()) as Proveedor & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo dar de alta el proveedor.");
+  return cuerpo;
+}
+
+export async function obtenerProveedor(nombre: string): Promise<VistaProveedor> {
+  const respuesta = await fetch(`/api/proveedores/${encodeURIComponent(nombre)}`);
+  if (!respuesta.ok) throw new Error("No se pudieron leer las compras del proveedor.");
+  return respuesta.json();
+}
+
+export async function guardarEnvioCompra(nombre: string, fecha: string, costo: string): Promise<VistaProveedor> {
+  const respuesta = await fetch(`/api/proveedores/${encodeURIComponent(nombre)}/envios`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fecha, costo }),
+  });
+  const cuerpo = (await respuesta.json()) as VistaProveedor & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el envío.");
+  return cuerpo;
+}
+
+export async function actualizarCompra(id: string, compra: CompraForm, productoId?: string): Promise<DetalleProducto> {
+  const respuesta = await fetch(`/api/compras/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(compra),
+  });
+  return detalleDesdeRespuesta(respuesta, "No se pudo guardar la compra.", productoId);
+}
+
+export async function eliminarCompra(id: string, productoId?: string): Promise<DetalleProducto> {
+  const respuesta = await fetch(`/api/compras/${id}`, { method: "DELETE" });
+  return detalleDesdeRespuesta(respuesta, "No se pudo eliminar la compra.", productoId);
+}
+
+export async function actualizarProducto(
+  id: string,
+  datos: { nombre: string; detalle: string },
+): Promise<void> {
+  const respuesta = await fetch(`/api/productos/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(datos),
+  });
+  const cuerpo = (await respuesta.json()) as { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el producto.");
+}
+
+export async function eliminarProducto(id: string): Promise<void> {
+  const respuesta = await fetch(`/api/productos/${id}`, { method: "DELETE" });
+  const cuerpo = (await respuesta.json()) as { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo eliminar el producto.");
+}
+
+export async function agregarCompra(id: string, compra: CompraForm): Promise<DetalleProducto> {
+  const respuesta = await fetch(`/api/productos/${id}/compras`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(compra),
+  });
+  return detalleDesdeRespuesta(respuesta, "No se pudo guardar la compra.", id);
+}
+
+export type ResumenGastos = {
+  gastos: Gasto[];
+  recuperadoVentas: number;
+};
+
+export async function obtenerGastos(): Promise<ResumenGastos> {
+  const respuesta = await fetch("/api/gastos");
+  if (!respuesta.ok) throw new Error("No se pudieron leer los gastos.");
+  return respuesta.json();
+}
+
+export async function crearGasto(gasto: Omit<Gasto, "id" | "total">): Promise<ResumenGastos> {
+  const respuesta = await fetch("/api/gastos", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(gasto),
+  });
+  const cuerpo = (await respuesta.json()) as ResumenGastos & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el gasto.");
+  return { gastos: cuerpo.gastos ?? [], recuperadoVentas: cuerpo.recuperadoVentas ?? 0 };
+}
+
+export async function actualizarGasto(id: string, gasto: Omit<Gasto, "id" | "total">): Promise<ResumenGastos> {
+  const respuesta = await fetch(`/api/gastos/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(gasto),
+  });
+  const cuerpo = (await respuesta.json()) as ResumenGastos & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el gasto.");
+  return { gastos: cuerpo.gastos ?? [], recuperadoVentas: cuerpo.recuperadoVentas ?? 0 };
+}
+
+export async function eliminarGasto(id: string): Promise<ResumenGastos> {
+  const respuesta = await fetch(`/api/gastos/${id}`, { method: "DELETE" });
+  const cuerpo = (await respuesta.json()) as ResumenGastos & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo eliminar el gasto.");
+  return { gastos: cuerpo.gastos ?? [], recuperadoVentas: cuerpo.recuperadoVentas ?? 0 };
+}
+
+export async function crearProducto(form: FormData): Promise<void> {
+  const respuesta = await fetch("/api/productos", { method: "POST", body: form });
+  const cuerpo = (await respuesta.json()) as { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar.");
+}
+
+export async function listarEtiquetas(): Promise<string[]> {
+  const respuesta = await fetch("/api/etiquetas");
+  if (!respuesta.ok) throw new Error("No se pudieron leer las etiquetas.");
+  const cuerpo = (await respuesta.json()) as { archivos: string[] };
+  return cuerpo.archivos;
+}
+
+export async function subirEtiquetas(archivos: File[]): Promise<string[]> {
+  const form = new FormData();
+  for (const archivo of archivos) form.append("archivos", archivo);
+  const respuesta = await fetch("/api/etiquetas", { method: "POST", body: form });
+  const cuerpo = (await respuesta.json()) as { error?: string; archivos?: string[] };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudieron guardar los PDF.");
+  return cuerpo.archivos ?? [];
+}
+
+export async function recortarEtiquetas(): Promise<void> {
+  const respuesta = await fetch("/api/etiquetas/recortar", { method: "POST" });
+  const cuerpo = (await respuesta.json()) as { error?: string };
+  throw new Error(cuerpo.error ?? "El recorte todavía no está armado.");
+}
+
+export function hoy(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export async function agregarPublicacion(id: string, publicacion: PublicacionForm): Promise<DetalleProducto> {
+  const respuesta = await fetch(`/api/productos/${id}/publicaciones`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(publicacion),
+  });
+  return detalleDesdeRespuesta(respuesta, "No se pudo guardar la publicación.", id);
+}
+
+export function compraVacia(): CompraForm {
+  return { fecha: hoy(), proveedor: "", unidadesPorPaquete: "", cantidadPaquetes: "", costoPorPaquete: "" };
+}
+
+export function publicacionVacia(cuenta: CuentaMl = "Alpodox"): PublicacionForm {
+  return {
+    cuenta,
+    numeroPublicacion: "",
+    titulo: "",
+    unidadesPorPaqueteVenta: "",
+    precioPublicado: "",
+    totalRecibido: "",
+  };
+}

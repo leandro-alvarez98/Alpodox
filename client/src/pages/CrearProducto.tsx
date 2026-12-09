@@ -1,0 +1,296 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { SelectorProveedor } from "../components/SelectorProveedor";
+import {
+  compraVacia,
+  crearProducto,
+  listarPresentaciones,
+  publicacionVacia,
+  type CompraForm,
+  type Presentacion,
+  type PublicacionForm,
+} from "../api";
+
+export function CrearProducto() {
+  const [fabricacion, setFabricacion] = useState(false);
+  const [nombre, setNombre] = useState("");
+  const [detalle, setDetalle] = useState("");
+  const [imagen, setImagen] = useState<File | null>(null);
+  const [compras, setCompras] = useState<CompraForm[]>([compraVacia()]);
+  const [publicaciones, setPublicaciones] = useState<PublicacionForm[]>([publicacionVacia()]);
+  const [grano, setGrano] = useState("");
+  const [diametroMm, setDiametroMm] = useState("");
+  const [presentacionId, setPresentacionId] = useState("");
+  const [presentaciones, setPresentaciones] = useState<Presentacion[]>([]);
+  const [error, setError] = useState("");
+  const [guardando, setGuardando] = useState(false);
+
+  useEffect(() => {
+    if (!fabricacion) return;
+    listarPresentaciones()
+      .then((lista) => {
+        setPresentaciones(lista);
+        setPresentacionId((actual) => actual || lista[0]?.id || "");
+      })
+      .catch((causa: unknown) =>
+        setError(causa instanceof Error ? causa.message : "No se pudieron leer los envases."),
+      );
+  }, [fabricacion]);
+
+  function actualizarCompra(indice: number, campo: keyof CompraForm, valor: string) {
+    setCompras((lista) => lista.map((item, i) => (i === indice ? { ...item, [campo]: valor } : item)));
+  }
+
+  function actualizar(indice: number, campo: keyof PublicacionForm, valor: string) {
+    setPublicaciones((lista) => lista.map((item, i) => (i === indice ? { ...item, [campo]: valor } : item)));
+  }
+
+  async function enviar(evento: FormEvent) {
+    evento.preventDefault();
+    setError("");
+    if (!imagen) {
+      setError("Subí una foto del producto.");
+      return;
+    }
+    const form = new FormData();
+    form.set("nombre", nombre);
+    form.set("detalle", detalle);
+    form.set("origen", fabricacion ? "fabricacion" : "compra");
+    if (fabricacion) {
+      form.set("grano", grano);
+      form.set("diametroMm", diametroMm);
+      form.set("presentacionId", presentacionId);
+    } else {
+      form.set(
+        "compras",
+        JSON.stringify(
+          compras.map((compra) => ({
+            fecha: compra.fecha,
+            proveedor: compra.proveedor,
+            unidadesPorPaquete: compra.unidadesPorPaquete,
+            cantidadPaquetes: compra.cantidadPaquetes,
+            costoPorPaquete: compra.costoPorPaquete,
+          })),
+        ),
+      );
+    }
+    form.set("publicaciones", JSON.stringify(publicaciones));
+    form.set("imagen", imagen);
+    setGuardando(true);
+    try {
+      await crearProducto(form);
+      window.location.assign("/");
+    } catch (causa: unknown) {
+      setError(causa instanceof Error ? causa.message : "No se pudo guardar.");
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <section className="pantalla">
+      <header className="encabezado">
+        <div>
+          <h1>Crear producto</h1>
+          <p>
+            Los productos de compra llevan proveedor en cada compra. Los de fabricación propia cargan grano, diámetro y
+            envase; el costo se detalla después en la pantalla del producto.
+          </p>
+        </div>
+      </header>
+
+      <form className="formulario cuerpo" onSubmit={enviar}>
+        <fieldset>
+          <legend>Producto</legend>
+          <div className="grilla">
+            <label className="checkbox-fila">
+              <input
+                type="checkbox"
+                checked={fabricacion}
+                onChange={(evento) => setFabricacion(evento.target.checked)}
+              />
+              Fabricación propia (sin compras a proveedores)
+            </label>
+            <label>
+              Producto
+              <input value={nombre} onChange={(evento) => setNombre(evento.target.value)} required />
+            </label>
+            <label>
+              Detalle
+              <input value={detalle} onChange={(evento) => setDetalle(evento.target.value)} required />
+            </label>
+            <label>
+              Foto
+              <input type="file" accept="image/*" onChange={(evento) => setImagen(evento.target.files?.[0] ?? null)} required />
+            </label>
+          </div>
+        </fieldset>
+
+        {fabricacion ? (
+          <fieldset>
+            <legend>Discos abrasivos</legend>
+            <div className="grilla">
+              <label>
+                Grano
+                <input inputMode="numeric" value={grano} onChange={(evento) => setGrano(evento.target.value)} required />
+              </label>
+              <label>
+                Diámetro (mm)
+                <input
+                  inputMode="decimal"
+                  value={diametroMm}
+                  onChange={(evento) => setDiametroMm(evento.target.value)}
+                  required
+                />
+              </label>
+              <label>
+                Envase
+                <select value={presentacionId} onChange={(evento) => setPresentacionId(evento.target.value)} required>
+                  {presentaciones.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.nombre} ({item.cantidadDiscos} discos)
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </fieldset>
+        ) : (
+          <fieldset>
+            <legend>Compras</legend>
+            {compras.map((compra, indice) => (
+              <div className="publicacion" key={indice}>
+                <div className="grilla">
+                  <label>
+                    Fecha
+                    <input
+                      type="date"
+                      value={compra.fecha}
+                      onChange={(evento) => actualizarCompra(indice, "fecha", evento.target.value)}
+                      required
+                    />
+                  </label>
+                  <SelectorProveedor
+                    value={compra.proveedor}
+                    onChange={(proveedor) => actualizarCompra(indice, "proveedor", proveedor)}
+                  />
+                  <label>
+                    Unidades por paquete
+                    <input
+                      inputMode="decimal"
+                      value={compra.unidadesPorPaquete}
+                      onChange={(evento) => actualizarCompra(indice, "unidadesPorPaquete", evento.target.value)}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Cantidad de paquetes
+                    <input
+                      inputMode="decimal"
+                      value={compra.cantidadPaquetes}
+                      onChange={(evento) => actualizarCompra(indice, "cantidadPaquetes", evento.target.value)}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Costo por paquete
+                    <input
+                      inputMode="decimal"
+                      value={compra.costoPorPaquete}
+                      onChange={(evento) => actualizarCompra(indice, "costoPorPaquete", evento.target.value)}
+                      required
+                    />
+                  </label>
+                </div>
+                {compras.length > 1 && (
+                  <button type="button" className="texto" onClick={() => setCompras((lista) => lista.filter((_, i) => i !== indice))}>
+                    Quitar esta compra
+                  </button>
+                )}
+              </div>
+            ))}
+            <button type="button" className="secundario" onClick={() => setCompras((lista) => [...lista, compraVacia()])}>
+              Agregar otra compra
+            </button>
+          </fieldset>
+        )}
+
+        <fieldset>
+          <legend>Publicaciones</legend>
+          {publicaciones.map((publicacion, indice) => (
+            <div className="publicacion" key={indice}>
+              <div className="grilla">
+                <label>
+                  Cuenta
+                  <select value={publicacion.cuenta} onChange={(evento) => actualizar(indice, "cuenta", evento.target.value)}>
+                    <option value="Alpodox">Alpodox</option>
+                    <option value="ALP">ALP</option>
+                  </select>
+                </label>
+                <label>
+                  Número de publicación
+                  <input
+                    value={publicacion.numeroPublicacion}
+                    onChange={(evento) => actualizar(indice, "numeroPublicacion", evento.target.value)}
+                    placeholder="1871743749"
+                  />
+                </label>
+                <label>
+                  Título
+                  <input
+                    value={publicacion.titulo}
+                    onChange={(evento) => actualizar(indice, "titulo", evento.target.value)}
+                    placeholder="Disco grano 120"
+                    required
+                  />
+                </label>
+                <label>
+                  Unidades por paquete de venta
+                  <input
+                    inputMode="decimal"
+                    value={publicacion.unidadesPorPaqueteVenta}
+                    onChange={(evento) => actualizar(indice, "unidadesPorPaqueteVenta", evento.target.value)}
+                    required
+                  />
+                </label>
+                <label>
+                  Precio publicado
+                  <input
+                    inputMode="decimal"
+                    value={publicacion.precioPublicado}
+                    onChange={(evento) => actualizar(indice, "precioPublicado", evento.target.value)}
+                    required
+                  />
+                </label>
+                <label>
+                  Total recibido
+                  <input
+                    inputMode="decimal"
+                    value={publicacion.totalRecibido}
+                    onChange={(evento) => actualizar(indice, "totalRecibido", evento.target.value)}
+                    required
+                  />
+                </label>
+              </div>
+              {publicaciones.length > 1 && (
+                <button
+                  type="button"
+                  className="texto"
+                  onClick={() => setPublicaciones((lista) => lista.filter((_, i) => i !== indice))}
+                >
+                  Quitar esta publicación
+                </button>
+              )}
+            </div>
+          ))}
+          <button type="button" className="secundario" onClick={() => setPublicaciones((lista) => [...lista, publicacionVacia()])}>
+            Agregar otra publicación
+          </button>
+        </fieldset>
+
+        {error && <p className="error">{error}</p>}
+        <button className="boton" type="submit" disabled={guardando}>
+          {guardando ? "Guardando…" : "Guardar producto"}
+        </button>
+      </form>
+    </section>
+  );
+}
