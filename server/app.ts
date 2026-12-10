@@ -1,8 +1,8 @@
 import express from "express";
-import { rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import multer from "multer";
-import { corregirResolucion } from "./corregirVideo.js";
+import { corregirCarpeta, corregirResolucion } from "./corregirVideo.js";
 import { actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, crearCostoFabricacion, crearGasto, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCompra, eliminarCostoFabricacion, eliminarGasto, eliminarProducto, eliminarPublicacion, guardarEnvioCompra, listarEtiquetas, listarGastos, listarPresentaciones, listarProveedoresResumen, origenDeProducto, recuperadoEnVentas, resumen, subirEtiqueta, subirImagen, urlImagen, vistaProveedor } from "./db.js";
 import { abrirSesion, cerrarSesion, claveCorrecta, exigirSesion, haySesion } from "./sesion.js";
 import type { CompraInput, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, GastoInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
@@ -502,6 +502,15 @@ app.post("/api/etiquetas", pdfs.array("archivos"), async (req, res) => {
   }
 });
 
+app.post("/api/videos/corregir-carpeta", async (req, res) => {
+  try {
+    const archivos = await corregirCarpeta(String(req.body?.carpeta ?? ""));
+    res.json({ archivos });
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo corregir la carpeta.") });
+  }
+});
+
 app.post("/api/videos/corregir", subirVideo, async (req, res) => {
   const archivo = req.file;
   if (!archivo) {
@@ -515,13 +524,12 @@ app.post("/api/videos/corregir", subirVideo, async (req, res) => {
       res.json({ estado: "ya_servia" });
       return;
     }
+    const contenido = readFileSync(resultado.temporal);
+    rmSync(archivo.path, { force: true });
+    rmSync(resultado.temporal, { force: true });
     res.setHeader("X-Alpodox-Video", "corregido");
     res.type("video/mp4");
-    res.sendFile(resultado.temporal, (error) => {
-      rmSync(archivo.path, { force: true });
-      rmSync(resultado.temporal, { force: true });
-      if (error) console.error(error);
-    });
+    res.send(contenido);
   } catch (error) {
     rmSync(archivo.path, { force: true });
     res.status(400).json({ error: mensajeDeError(error, "No se pudo corregir el video.") });

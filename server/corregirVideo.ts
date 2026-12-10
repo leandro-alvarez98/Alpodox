@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -83,10 +83,42 @@ export type ResultadoVideo =
   | { estado: "ya_servia"; archivo: string }
   | { estado: "corregido"; archivo: string; temporal: string };
 
-export async function corregirResolucion(origen: string): Promise<ResultadoVideo> {
-  if (process.env.VERCEL) {
-    throw new Error("La corrección de videos solo funciona con Alpodox abierto en esta PC.");
+export type ResultadoArchivo = {
+  nombre: string;
+  estado: "corregido" | "ya_servia" | "error";
+  detalle: string;
+};
+
+export async function corregirCarpeta(carpeta: string): Promise<ResultadoArchivo[]> {
+  const ruta = carpeta.trim();
+  if (!ruta || !existsSync(ruta) || !statSync(ruta).isDirectory()) {
+    throw new Error("Esa carpeta no está en esta PC.");
   }
+  const nombres = readdirSync(ruta).filter((nombre) => nombre.toLowerCase().endsWith(".mp4"));
+  const resultados: ResultadoArchivo[] = [];
+  for (const nombre of nombres) {
+    const origen = path.join(ruta, nombre);
+    try {
+      const resultado = await corregirResolucion(origen);
+      if (resultado.estado === "ya_servia") {
+        resultados.push({ nombre, estado: "ya_servia", detalle: "Ya supera 480×854. No se modificó." });
+        continue;
+      }
+      copyFileSync(resultado.temporal, origen);
+      rmSync(resultado.temporal, { force: true });
+      resultados.push({ nombre, estado: "corregido", detalle: "Resolución corregida. El archivo original quedó reemplazado." });
+    } catch (error) {
+      resultados.push({
+        nombre,
+        estado: "error",
+        detalle: error instanceof Error ? error.message : "No se pudo corregir.",
+      });
+    }
+  }
+  return resultados;
+}
+
+export async function corregirResolucion(origen: string): Promise<ResultadoVideo> {
   const { ffmpeg, ffprobe } = binarios();
   const { ancho, alto } = await medir(ffprobe, origen);
   if (ancho > MIN_ANCHO && alto > MIN_ALTO) return { estado: "ya_servia", archivo: origen };

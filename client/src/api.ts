@@ -520,17 +520,40 @@ export async function subirEtiquetas(archivos: File[]): Promise<string[]> {
   return cuerpo.archivos ?? [];
 }
 
+export type ResultadoVideoCarpeta = {
+  nombre: string;
+  estado: "corregido" | "ya_servia" | "error";
+  detalle: string;
+};
+
+export async function corregirCarpetaVideos(carpeta: string): Promise<ResultadoVideoCarpeta[]> {
+  const respuesta = await pedir("/api/videos/corregir-carpeta", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ carpeta }),
+  });
+  const cuerpo = (await respuesta.json()) as { archivos?: ResultadoVideoCarpeta[]; error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo corregir la carpeta.");
+  return cuerpo.archivos ?? [];
+}
+
 export async function corregirVideo(archivo: File): Promise<{ estado: "ya_servia" } | { estado: "corregido"; blob: Blob }> {
   const form = new FormData();
   form.append("video", archivo, archivo.name);
   const respuesta = await pedir("/api/videos/corregir", { method: "POST", body: form });
   const tipo = respuesta.headers.get("content-type") ?? "";
-  if (tipo.includes("application/json")) {
-    const cuerpo = (await respuesta.json()) as { estado?: string; error?: string };
-    if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo corregir el video.");
+  if (!respuesta.ok || tipo.includes("application/json")) {
+    const texto = await respuesta.text();
+    let mensaje = texto.trim().slice(0, 300);
+    try {
+      const cuerpo = JSON.parse(texto) as { error?: string };
+      if (cuerpo.error) mensaje = cuerpo.error;
+    } catch {
+      // el cuerpo no es JSON; se muestra el texto o el estado.
+    }
+    if (!respuesta.ok) throw new Error(mensaje || `No se pudo corregir el video (${respuesta.status}).`);
     return { estado: "ya_servia" };
   }
-  if (!respuesta.ok) throw new Error("No se pudo corregir el video.");
   return { estado: "corregido", blob: await respuesta.blob() };
 }
 

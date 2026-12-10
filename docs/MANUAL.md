@@ -74,6 +74,6 @@ Herramienta para trabajar etiquetas de envío de Mercado Libre. Los PDF se suben
 
 Para subir a Mercado Libre un video bajado de WhatsApp. Esos archivos suelen quedar en 464×832 y Mercado Libre pide más de 480×854.
 
-Elegís uno o más mp4 y **Corregir resolución** los pasa a 720×1292. El archivo original se reemplaza, porque sin esa resolución no se puede publicar.
+En esta PC escribís la carpeta (por defecto `E:\ALPODOX\Videos Alpodox`) y **Corregir resolución** pasa a 720×1292 los mp4 que no superan 480×854. El archivo original se reemplaza. Los que ya sirven no se modifican.
 
-Hay que tener Alpodox abierto en esta PC. En el sitio publicado no corre: ahí no está ffmpeg y el envío del video se corta.
+En el sitio publicado no corre: esa computadora no tiene los videos ni ffmpeg. La pantalla lo avisa y no intenta corregirlos.
