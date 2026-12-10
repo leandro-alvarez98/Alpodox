@@ -12,7 +12,7 @@ En el celular se instala como app: en el navegador, **Agregar a pantalla de inic
 
 Todo está en Supabase: la base y los archivos. La app corre en Vercel y en local apunta a los mismos datos, así que lo que se carga en un lugar se ve en el otro.
 
-Las fotos de los productos son públicas (se ven en la app). Las etiquetas de envío quedan en un depósito privado: son PDFs con datos de clientes y solo la app, con sesión iniciada, puede subirlos y listarlos.
+Las fotos de los productos son públicas (se ven en la app). Las etiquetas de envío no se suben: se recortan en la PC donde está la carpeta, porque el PDF trae datos del cliente.
 
 ## Dashboard
 
@@ -68,7 +68,11 @@ Las compras de medias a Halfsock figuran acá como **un solo total por fecha** (
 
 ## Recortar etiquetas
 
-Herramienta para trabajar etiquetas de envío de Mercado Libre. Los PDF se suben y quedan guardados en un depósito privado (tienen datos de clientes). Cada archivo no puede pasar de 4 MB. El recorte se arma cuando haya un ejemplo de cómo tiene que quedar la etiqueta.
+Para imprimir solo la etiqueta de Mercado Libre. El PDF bajado trae dos páginas: la etiqueta en la primera y una segunda que no se imprime. El recorte achica la página al rectángulo de la etiqueta, sin pasarla a imagen, para que la impresora no la pixele.
+
+En esta PC escribís la carpeta (por defecto `E:\ALPODOX\Etiquetas`) y **Recortar etiquetas** procesa todos los PDF de una vez. De cada uno queda una sola página achicada y el archivo original se reemplaza. Los que ya son solo la etiqueta no se modifican. Si uno falla, el resto sigue.
+
+En el sitio publicado no corre: esa computadora no tiene los PDF. La pantalla lo avisa y no intenta recortarlos.
 
 ## Corregir videos
 

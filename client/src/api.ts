@@ -504,22 +504,6 @@ export async function crearProducto(form: FormData): Promise<void> {
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar.");
 }
 
-export async function listarEtiquetas(): Promise<string[]> {
-  const respuesta = await pedir("/api/etiquetas");
-  if (!respuesta.ok) throw new Error("No se pudieron leer las etiquetas.");
-  const cuerpo = (await respuesta.json()) as { archivos: string[] };
-  return cuerpo.archivos;
-}
-
-export async function subirEtiquetas(archivos: File[]): Promise<string[]> {
-  const form = new FormData();
-  for (const archivo of archivos) form.append("archivos", archivo);
-  const respuesta = await pedir("/api/etiquetas", { method: "POST", body: form });
-  const cuerpo = (await respuesta.json()) as { error?: string; archivos?: string[] };
-  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudieron guardar los PDF.");
-  return cuerpo.archivos ?? [];
-}
-
 export type ResultadoVideoCarpeta = {
   nombre: string;
   estado: "corregido" | "ya_servia" | "error";
@@ -557,10 +541,15 @@ export async function corregirVideo(archivo: File): Promise<{ estado: "ya_servia
   return { estado: "corregido", blob: await respuesta.blob() };
 }
 
-export async function recortarEtiquetas(): Promise<void> {
-  const respuesta = await pedir("/api/etiquetas/recortar", { method: "POST" });
-  const cuerpo = (await respuesta.json()) as { error?: string };
-  throw new Error(cuerpo.error ?? "El recorte todavía no está armado.");
+export async function recortarCarpetaEtiquetas(carpeta: string): Promise<ResultadoVideoCarpeta[]> {
+  const respuesta = await pedir("/api/etiquetas/recortar-carpeta", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ carpeta }),
+  });
+  const cuerpo = (await respuesta.json()) as { archivos?: ResultadoVideoCarpeta[]; error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo recortar la carpeta.");
+  return cuerpo.archivos ?? [];
 }
 
 export function hoy(): string {

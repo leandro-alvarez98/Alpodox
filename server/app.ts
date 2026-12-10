@@ -3,7 +3,8 @@ import { readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import multer from "multer";
 import { corregirCarpeta, corregirResolucion } from "./corregirVideo.js";
-import { actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, crearCostoFabricacion, crearGasto, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCompra, eliminarCostoFabricacion, eliminarGasto, eliminarProducto, eliminarPublicacion, guardarEnvioCompra, listarEtiquetas, listarGastos, listarPresentaciones, listarProveedoresResumen, origenDeProducto, recuperadoEnVentas, resumen, subirEtiqueta, subirImagen, urlImagen, vistaProveedor } from "./db.js";
+import { recortarCarpeta } from "./recortarEtiqueta.js";
+import { actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, crearCostoFabricacion, crearGasto, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCompra, eliminarCostoFabricacion, eliminarGasto, eliminarProducto, eliminarPublicacion, guardarEnvioCompra, listarGastos, listarPresentaciones, listarProveedoresResumen, origenDeProducto, recuperadoEnVentas, resumen, subirImagen, urlImagen, vistaProveedor } from "./db.js";
 import { abrirSesion, cerrarSesion, claveCorrecta, exigirSesion, haySesion } from "./sesion.js";
 import type { CompraInput, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, GastoInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
 
@@ -46,14 +47,6 @@ function subirVideo(req: express.Request, res: express.Response, next: express.N
     next(error);
   });
 }
-
-const pdfs = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: LIMITE_ARCHIVO },
-  fileFilter: (_req, file, cb) => {
-    cb(null, file.mimetype === "application/pdf" || file.originalname.toLowerCase().endsWith(".pdf"));
-  },
-});
 
 function fechaValida(valor: unknown, nombre: string): string {
   const texto = String(valor ?? "").trim();
@@ -484,21 +477,12 @@ app.delete("/api/publicaciones/:id", async (req, res) => {
   }
 });
 
-app.get("/api/etiquetas", async (_req, res) => {
-  res.json({ archivos: await listarEtiquetas() });
-});
-
-app.post("/api/etiquetas", pdfs.array("archivos"), async (req, res) => {
-  const archivos = (req.files as Express.Multer.File[] | undefined) ?? [];
-  if (archivos.length === 0) {
-    res.status(400).json({ error: "Elegí al menos un PDF." });
-    return;
-  }
+app.post("/api/etiquetas/recortar-carpeta", async (req, res) => {
   try {
-    for (const archivo of archivos) await subirEtiqueta(archivo);
-    res.status(201).json({ archivos: await listarEtiquetas() });
+    const archivos = await recortarCarpeta(String(req.body?.carpeta ?? ""));
+    res.json({ archivos });
   } catch (error) {
-    res.status(400).json({ error: mensajeDeError(error, "No se pudieron guardar las etiquetas.") });
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo recortar la carpeta.") });
   }
 });
 
@@ -534,12 +518,6 @@ app.post("/api/videos/corregir", subirVideo, async (req, res) => {
     rmSync(archivo.path, { force: true });
     res.status(400).json({ error: mensajeDeError(error, "No se pudo corregir el video.") });
   }
-});
-
-app.post("/api/etiquetas/recortar", (_req, res) => {
-  res.status(400).json({
-    error: "Falta el ejemplo de cómo debe quedar la etiqueta. El recorte todavía no está armado.",
-  });
 });
 
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

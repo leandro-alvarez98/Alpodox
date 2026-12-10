@@ -1,6 +1,6 @@
 import path from "node:path";
 import { costoTotal, costoUnitarioPromedio, ganancia, relacionGanancia, totalInvertido, unidadesDeCompra } from "./calculos.js";
-import { BUCKET_ETIQUETAS, BUCKET_IMAGENES, sql, storage } from "./conexion.js";
+import { BUCKET_IMAGENES, sql, storage } from "./conexion.js";
 import type { BloqueProveedor, Compra, CompraInput, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, FilaCompraProveedor, FilaDashboard, FilaPublicacionDetalle, Gasto, GastoInput, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
 
 const PROVEEDOR_SIN_ASIGNAR = "Sin asignar";
@@ -615,26 +615,3 @@ export function urlImagen(nombre: string): string {
   return storage.from(BUCKET_IMAGENES).getPublicUrl(nombre).data.publicUrl;
 }
 
-export async function subirEtiqueta(archivo: Express.Multer.File): Promise<void> {
-  // multer entrega el nombre en latin1; Storage solo acepta claves ASCII.
-  const original = Buffer.from(archivo.originalname, "latin1").toString("utf8");
-  const base = path
-    .basename(original)
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^\w.\- ()]/g, "_");
-  const nombre = base.toLowerCase().endsWith(".pdf") ? base : `${base}.pdf`;
-  const { error } = await storage
-    .from(BUCKET_ETIQUETAS)
-    .upload(nombre, archivo.buffer, { contentType: "application/pdf", upsert: true });
-  if (error) throw new Error(`No se pudo guardar ${nombre}: ${error.message}`);
-}
-
-export async function listarEtiquetas(): Promise<string[]> {
-  const { data, error } = await storage.from(BUCKET_ETIQUETAS).list("", { limit: 1000 });
-  if (error) throw new Error(`No se pudieron listar las etiquetas: ${error.message}`);
-  return data
-    .map((item) => item.name)
-    .filter((nombre) => nombre.toLowerCase().endsWith(".pdf"))
-    .sort((a, b) => a.localeCompare(b, "es"));
-}

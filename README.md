@@ -25,7 +25,7 @@ Compran productos en distintas páginas y proveedores, y también fabrican. El p
 
 Las publicaciones de Mercado Libre se arman seguido, en las dos cuentas. Cada publicación lleva imágenes y videos.
 
-Las etiquetas de envío se descargan de Mercado Libre. Para imprimir solo la etiqueta, hoy se recortan a mano en Adobe Acrobat.
+Las etiquetas de envío se descargan de Mercado Libre. Con Alpodox abierto en la PC, Recortar etiquetas deja solo la primera página, del tamaño de la etiqueta, y reemplaza el PDF.
 
 El control del negocio está en un Excel manual. Ahí se anotan las compras a cada proveedor, los gastos y el cálculo de costos y beneficios. Ese cálculo incluye costos que Mercado Libre no contempla, para ver la rentabilidad real de cada producto.
 

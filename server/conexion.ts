@@ -26,4 +26,3 @@ export const storage = createClient(variable("SUPABASE_URL"), variable("SUPABASE
 }).storage;
 
 export const BUCKET_IMAGENES = "imagenes";
-export const BUCKET_ETIQUETAS = "etiquetas";
