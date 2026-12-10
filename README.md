@@ -32,3 +32,16 @@ El control del negocio está en un Excel manual. Ahí se anotan las compras a ca
 ## Manual de la app
 
 Qué hace cada pantalla y para qué sirve: [docs/MANUAL.md](docs/MANUAL.md). Actualizarlo cuando cambien funcionalidades visibles.
+
+## Cómo correrla en local
+
+Los datos viven en Supabase, también en local. Copiá `.env.example` a `.env` y completá los valores (la URL de la base, la clave secreta de Supabase, la contraseña de la app y el secreto de sesión).
+
+```bash
+npm install
+npm run dev
+```
+
+Abre el front en `http://localhost:5173` y la API en el puerto 3001.
+
+`npm run build` arma el front en `dist/`. `npm run migrar:supabase` copia la base SQLite de `data/alpodox.db` a Supabase (ya se corrió; queda por si hay que repetir la carga desde cero).

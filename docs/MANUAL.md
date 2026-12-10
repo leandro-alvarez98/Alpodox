@@ -2,6 +2,18 @@
 
 Documento de producto: qué hace cada pantalla y para qué sirve. Actualizarlo cuando cambie una funcionalidad visible para el usuario.
 
+## Acceso
+
+La app pide una contraseña compartida. Es la misma para todos los que la usan, y la sesión queda abierta 30 días. **Salir**, en el menú, la cierra en ese dispositivo.
+
+En el celular se instala como app: en el navegador, **Agregar a pantalla de inicio** (en iPhone, el botón Compartir). Queda con ícono propio y se abre sin la barra del navegador.
+
+## Dónde viven los datos
+
+Todo está en Supabase: la base y los archivos. La app corre en Vercel y en local apunta a los mismos datos, así que lo que se carga en un lugar se ve en el otro.
+
+Las fotos de los productos son públicas (se ven en la app). Las etiquetas de envío quedan en un depósito privado: son PDFs con datos de clientes y solo la app, con sesión iniciada, puede subirlos y listarlos.
+
 ## Dashboard
 
 Lista productos con resumen de costos y ganancia de la publicación principal. Cada fila es un producto. El detalle muestra todas las publicaciones por cuenta.
@@ -31,6 +43,7 @@ Alta de producto con foto y publicaciones.
 
 - Por defecto: compras iniciales con proveedor en cada línea.
 - Con **Fabricación propia**: sin compras; cargás grano, diámetro y envase (cantidad de discos). El detalle de costos se completa en la pantalla de fabricación.
+- La foto se achica sola antes de subirla (lado más largo de 1600 px, en JPEG). El archivo no puede pasar de 4 MB.
 
 ## Proveedores
 
@@ -55,4 +68,12 @@ Las compras de medias a Halfsock figuran acá como **un solo total por fecha** (
 
 ## Recortar etiquetas
 
-Herramienta para trabajar etiquetas de envío de Mercado Libre.
+Herramienta para trabajar etiquetas de envío de Mercado Libre. Los PDF se suben y quedan guardados en un depósito privado (tienen datos de clientes). Cada archivo no puede pasar de 4 MB. El recorte se arma cuando haya un ejemplo de cómo tiene que quedar la etiqueta.
+
+## Corregir videos
+
+Para subir a Mercado Libre un video bajado de WhatsApp. Esos archivos suelen quedar en 464×832 y Mercado Libre pide más de 480×854.
+
+Elegís uno o más mp4 y **Corregir resolución** los pasa a 720×1292. El archivo original se reemplaza, porque sin esa resolución no se puede publicar.
+
+Hay que tener Alpodox abierto en esta PC. En el sitio publicado no corre: ahí no está ffmpeg y el envío del video se corta.

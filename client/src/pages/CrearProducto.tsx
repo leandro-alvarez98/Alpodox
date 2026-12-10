@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { achicarImagen } from "../achicarImagen";
 import { SelectorProveedor } from "../components/SelectorProveedor";
 import {
   compraVacia,
@@ -74,9 +75,9 @@ export function CrearProducto() {
       );
     }
     form.set("publicaciones", JSON.stringify(publicaciones));
-    form.set("imagen", imagen);
     setGuardando(true);
     try {
+      form.set("imagen", await achicarImagen(imagen));
       await crearProducto(form);
       window.location.assign("/");
     } catch (causa: unknown) {

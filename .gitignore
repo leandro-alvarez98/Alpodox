@@ -1,8 +1,12 @@
 node_modules/
 dist/
 Documentos/
+.env
+.vercel/
 data/alpodox.db-*
 data/imagenes/*
 !data/imagenes/.gitkeep
 data/etiquetas/*
 !data/etiquetas/.gitkeep
+.vercel
+.env*

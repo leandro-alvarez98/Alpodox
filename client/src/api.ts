@@ -164,6 +164,35 @@ export type PublicacionForm = {
 const pesos = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 2 });
 const numero = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 });
 
+export const EVENTO_SESION_VENCIDA = "alpodox:sesion-vencida";
+
+async function pedir(ruta: string, init?: RequestInit): Promise<Response> {
+  const respuesta = await fetch(ruta, init);
+  if (respuesta.status === 401) window.dispatchEvent(new Event(EVENTO_SESION_VENCIDA));
+  return respuesta;
+}
+
+export async function haySesion(): Promise<boolean> {
+  const respuesta = await fetch("/api/sesion");
+  if (!respuesta.ok) return false;
+  const cuerpo = (await respuesta.json()) as { activa?: boolean };
+  return cuerpo.activa === true;
+}
+
+export async function iniciarSesion(clave: string): Promise<void> {
+  const respuesta = await fetch("/api/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ clave }),
+  });
+  const cuerpo = (await respuesta.json()) as { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo iniciar sesión.");
+}
+
+export async function cerrarSesion(): Promise<void> {
+  await fetch("/api/logout", { method: "POST" });
+}
+
 export function moneda(valor: number): string {
   return pesos.format(valor);
 }
@@ -196,7 +225,7 @@ function normalizarDetalleFabricacion(cuerpo: DetalleFabricacion): DetalleFabric
 }
 
 export async function obtenerDashboard(): Promise<ResumenDashboard> {
-  const respuesta = await fetch("/api/dashboard");
+  const respuesta = await pedir("/api/dashboard");
   if (!respuesta.ok) throw new Error("No se pudo leer el tablero.");
   const cuerpo = (await respuesta.json()) as ResumenDashboard;
   return {
@@ -239,7 +268,7 @@ export async function actualizarPublicacion(
   publicacion: PublicacionForm,
   productoId?: string,
 ): Promise<DetalleProducto> {
-  const respuesta = await fetch(`/api/publicaciones/${id}`, {
+  const respuesta = await pedir(`/api/publicaciones/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(publicacion),
@@ -248,12 +277,12 @@ export async function actualizarPublicacion(
 }
 
 export async function eliminarPublicacion(id: string, productoId?: string): Promise<DetalleProducto> {
-  const respuesta = await fetch(`/api/publicaciones/${id}`, { method: "DELETE" });
+  const respuesta = await pedir(`/api/publicaciones/${id}`, { method: "DELETE" });
   return detalleDesdeRespuesta(respuesta, "No se pudo eliminar la publicación.", productoId);
 }
 
 export async function obtenerProducto(id: string): Promise<DetalleProducto> {
-  const respuesta = await fetch(`/api/productos/${id}`);
+  const respuesta = await pedir(`/api/productos/${id}`);
   const cuerpo = (await respuesta.json()) as DetalleProducto & { error?: string; origen?: string };
   if (!respuesta.ok) {
     if (cuerpo.origen === "fabricacion") {
@@ -265,14 +294,14 @@ export async function obtenerProducto(id: string): Promise<DetalleProducto> {
 }
 
 export async function obtenerFabricacion(id: string): Promise<DetalleFabricacion> {
-  const respuesta = await fetch(`/api/productos/${id}/fabricacion`);
+  const respuesta = await pedir(`/api/productos/${id}/fabricacion`);
   const cuerpo = (await respuesta.json()) as DetalleFabricacion & { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo leer el producto.");
   return normalizarDetalleFabricacion(cuerpo);
 }
 
 export async function listarPresentaciones(): Promise<Presentacion[]> {
-  const respuesta = await fetch("/api/presentaciones");
+  const respuesta = await pedir("/api/presentaciones");
   if (!respuesta.ok) throw new Error("No se pudieron leer los envases.");
   const cuerpo = (await respuesta.json()) as { presentaciones: Presentacion[] };
   return cuerpo.presentaciones ?? [];
@@ -294,7 +323,7 @@ async function fabricacionDesdeRespuesta(
 }
 
 export async function agregarPublicacionFabricacion(id: string, publicacion: PublicacionForm): Promise<DetalleFabricacion> {
-  const respuesta = await fetch(`/api/productos/${id}/publicaciones`, {
+  const respuesta = await pedir(`/api/productos/${id}/publicaciones`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(publicacion),
@@ -307,7 +336,7 @@ export async function actualizarPublicacionFabricacion(
   publicacion: PublicacionForm,
   productoId?: string,
 ): Promise<DetalleFabricacion> {
-  const respuesta = await fetch(`/api/publicaciones/${id}`, {
+  const respuesta = await pedir(`/api/publicaciones/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(publicacion),
@@ -316,7 +345,7 @@ export async function actualizarPublicacionFabricacion(
 }
 
 export async function eliminarPublicacionFabricacion(id: string, productoId?: string): Promise<DetalleFabricacion> {
-  const respuesta = await fetch(`/api/publicaciones/${id}`, { method: "DELETE" });
+  const respuesta = await pedir(`/api/publicaciones/${id}`, { method: "DELETE" });
   return fabricacionDesdeRespuesta(respuesta, "No se pudo eliminar la publicación.", productoId);
 }
 
@@ -324,7 +353,7 @@ export async function crearCostoFabricacion(
   presentacionId: string,
   datos: { concepto: string; costo: string },
 ): Promise<void> {
-  const respuesta = await fetch(`/api/presentaciones/${presentacionId}/costos-fabricacion`, {
+  const respuesta = await pedir(`/api/presentaciones/${presentacionId}/costos-fabricacion`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(datos),
@@ -337,7 +366,7 @@ export async function actualizarCostoFabricacion(
   id: string,
   datos: { concepto: string; costo: string },
 ): Promise<void> {
-  const respuesta = await fetch(`/api/costos-fabricacion/${id}`, {
+  const respuesta = await pedir(`/api/costos-fabricacion/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(datos),
@@ -347,20 +376,20 @@ export async function actualizarCostoFabricacion(
 }
 
 export async function eliminarCostoFabricacion(id: string): Promise<void> {
-  const respuesta = await fetch(`/api/costos-fabricacion/${id}`, { method: "DELETE" });
+  const respuesta = await pedir(`/api/costos-fabricacion/${id}`, { method: "DELETE" });
   const cuerpo = (await respuesta.json()) as { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo eliminar el concepto.");
 }
 
 export async function listarProveedores(): Promise<ProveedorResumen[]> {
-  const respuesta = await fetch("/api/proveedores");
+  const respuesta = await pedir("/api/proveedores");
   if (!respuesta.ok) throw new Error("No se pudo leer el catálogo de proveedores.");
   const cuerpo = (await respuesta.json()) as { proveedores: ProveedorResumen[] };
   return cuerpo.proveedores ?? [];
 }
 
 export async function crearProveedor(nombre: string): Promise<Proveedor> {
-  const respuesta = await fetch("/api/proveedores", {
+  const respuesta = await pedir("/api/proveedores", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ nombre }),
@@ -371,13 +400,13 @@ export async function crearProveedor(nombre: string): Promise<Proveedor> {
 }
 
 export async function obtenerProveedor(nombre: string): Promise<VistaProveedor> {
-  const respuesta = await fetch(`/api/proveedores/${encodeURIComponent(nombre)}`);
+  const respuesta = await pedir(`/api/proveedores/${encodeURIComponent(nombre)}`);
   if (!respuesta.ok) throw new Error("No se pudieron leer las compras del proveedor.");
   return respuesta.json();
 }
 
 export async function guardarEnvioCompra(nombre: string, fecha: string, costo: string): Promise<VistaProveedor> {
-  const respuesta = await fetch(`/api/proveedores/${encodeURIComponent(nombre)}/envios`, {
+  const respuesta = await pedir(`/api/proveedores/${encodeURIComponent(nombre)}/envios`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ fecha, costo }),
@@ -388,7 +417,7 @@ export async function guardarEnvioCompra(nombre: string, fecha: string, costo: s
 }
 
 export async function actualizarCompra(id: string, compra: CompraForm, productoId?: string): Promise<DetalleProducto> {
-  const respuesta = await fetch(`/api/compras/${id}`, {
+  const respuesta = await pedir(`/api/compras/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(compra),
@@ -397,7 +426,7 @@ export async function actualizarCompra(id: string, compra: CompraForm, productoI
 }
 
 export async function eliminarCompra(id: string, productoId?: string): Promise<DetalleProducto> {
-  const respuesta = await fetch(`/api/compras/${id}`, { method: "DELETE" });
+  const respuesta = await pedir(`/api/compras/${id}`, { method: "DELETE" });
   return detalleDesdeRespuesta(respuesta, "No se pudo eliminar la compra.", productoId);
 }
 
@@ -405,7 +434,7 @@ export async function actualizarProducto(
   id: string,
   datos: { nombre: string; detalle: string },
 ): Promise<void> {
-  const respuesta = await fetch(`/api/productos/${id}`, {
+  const respuesta = await pedir(`/api/productos/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(datos),
@@ -415,13 +444,13 @@ export async function actualizarProducto(
 }
 
 export async function eliminarProducto(id: string): Promise<void> {
-  const respuesta = await fetch(`/api/productos/${id}`, { method: "DELETE" });
+  const respuesta = await pedir(`/api/productos/${id}`, { method: "DELETE" });
   const cuerpo = (await respuesta.json()) as { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo eliminar el producto.");
 }
 
 export async function agregarCompra(id: string, compra: CompraForm): Promise<DetalleProducto> {
-  const respuesta = await fetch(`/api/productos/${id}/compras`, {
+  const respuesta = await pedir(`/api/productos/${id}/compras`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(compra),
@@ -435,13 +464,13 @@ export type ResumenGastos = {
 };
 
 export async function obtenerGastos(): Promise<ResumenGastos> {
-  const respuesta = await fetch("/api/gastos");
+  const respuesta = await pedir("/api/gastos");
   if (!respuesta.ok) throw new Error("No se pudieron leer los gastos.");
   return respuesta.json();
 }
 
 export async function crearGasto(gasto: Omit<Gasto, "id" | "total">): Promise<ResumenGastos> {
-  const respuesta = await fetch("/api/gastos", {
+  const respuesta = await pedir("/api/gastos", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(gasto),
@@ -452,7 +481,7 @@ export async function crearGasto(gasto: Omit<Gasto, "id" | "total">): Promise<Re
 }
 
 export async function actualizarGasto(id: string, gasto: Omit<Gasto, "id" | "total">): Promise<ResumenGastos> {
-  const respuesta = await fetch(`/api/gastos/${id}`, {
+  const respuesta = await pedir(`/api/gastos/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(gasto),
@@ -463,20 +492,20 @@ export async function actualizarGasto(id: string, gasto: Omit<Gasto, "id" | "tot
 }
 
 export async function eliminarGasto(id: string): Promise<ResumenGastos> {
-  const respuesta = await fetch(`/api/gastos/${id}`, { method: "DELETE" });
+  const respuesta = await pedir(`/api/gastos/${id}`, { method: "DELETE" });
   const cuerpo = (await respuesta.json()) as ResumenGastos & { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo eliminar el gasto.");
   return { gastos: cuerpo.gastos ?? [], recuperadoVentas: cuerpo.recuperadoVentas ?? 0 };
 }
 
 export async function crearProducto(form: FormData): Promise<void> {
-  const respuesta = await fetch("/api/productos", { method: "POST", body: form });
+  const respuesta = await pedir("/api/productos", { method: "POST", body: form });
   const cuerpo = (await respuesta.json()) as { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar.");
 }
 
 export async function listarEtiquetas(): Promise<string[]> {
-  const respuesta = await fetch("/api/etiquetas");
+  const respuesta = await pedir("/api/etiquetas");
   if (!respuesta.ok) throw new Error("No se pudieron leer las etiquetas.");
   const cuerpo = (await respuesta.json()) as { archivos: string[] };
   return cuerpo.archivos;
@@ -485,14 +514,28 @@ export async function listarEtiquetas(): Promise<string[]> {
 export async function subirEtiquetas(archivos: File[]): Promise<string[]> {
   const form = new FormData();
   for (const archivo of archivos) form.append("archivos", archivo);
-  const respuesta = await fetch("/api/etiquetas", { method: "POST", body: form });
+  const respuesta = await pedir("/api/etiquetas", { method: "POST", body: form });
   const cuerpo = (await respuesta.json()) as { error?: string; archivos?: string[] };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudieron guardar los PDF.");
   return cuerpo.archivos ?? [];
 }
 
+export async function corregirVideo(archivo: File): Promise<{ estado: "ya_servia" } | { estado: "corregido"; blob: Blob }> {
+  const form = new FormData();
+  form.append("video", archivo, archivo.name);
+  const respuesta = await pedir("/api/videos/corregir", { method: "POST", body: form });
+  const tipo = respuesta.headers.get("content-type") ?? "";
+  if (tipo.includes("application/json")) {
+    const cuerpo = (await respuesta.json()) as { estado?: string; error?: string };
+    if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo corregir el video.");
+    return { estado: "ya_servia" };
+  }
+  if (!respuesta.ok) throw new Error("No se pudo corregir el video.");
+  return { estado: "corregido", blob: await respuesta.blob() };
+}
+
 export async function recortarEtiquetas(): Promise<void> {
-  const respuesta = await fetch("/api/etiquetas/recortar", { method: "POST" });
+  const respuesta = await pedir("/api/etiquetas/recortar", { method: "POST" });
   const cuerpo = (await respuesta.json()) as { error?: string };
   throw new Error(cuerpo.error ?? "El recorte todavía no está armado.");
 }
@@ -502,7 +545,7 @@ export function hoy(): string {
 }
 
 export async function agregarPublicacion(id: string, publicacion: PublicacionForm): Promise<DetalleProducto> {
-  const respuesta = await fetch(`/api/productos/${id}/publicaciones`, {
+  const respuesta = await pedir(`/api/productos/${id}/publicaciones`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(publicacion),
