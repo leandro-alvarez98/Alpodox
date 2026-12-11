@@ -252,7 +252,7 @@ export function DetalleProducto({ id }: { id: string }) {
       <div className="barra-grilla">
         <h2>Compras</h2>
       </div>
-      <p className="nota">El costo por unidad sale del precio del paquete. El envío del día se carga en Compras del proveedor y no entra en este costo ni en la ganancia de la publicación.</p>
+      <p className="nota">El costo por unidad sale del precio del paquete. El envío y el descuento del día se cargan en Compras del proveedor y no entran en este costo ni en la ganancia de la publicación.</p>
       <div className="tabla-wrap tabla-compras">
         <table>
           <thead>

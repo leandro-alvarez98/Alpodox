@@ -149,6 +149,10 @@ export type Gasto = {
   precio: number;
   pagadoPor: string;
   total: number;
+  /** Si viene de una compra a proveedor, el monto lo calcula esa compra. */
+  proveedorId: string | null;
+  /** Nombre del proveedor cuando el gasto sale de una compra. */
+  proveedor: string | null;
 };
 
 export type GastoInput = {
@@ -200,8 +204,12 @@ export type BloqueProveedor = {
   filas: FilaCompraProveedor[];
   /** Flete de ese día. No se reparte en el costo por unidad. */
   envio: number;
-  /** Suma del costo de los paquetes más el envío del día. */
+  /** Descuento de ese día. No se reparte en el costo por unidad. */
+  descuento: number;
+  /** Costo de los paquetes, menos el descuento, más el envío. */
   total: number;
+  tieneFactura: boolean;
+  nombreFactura: string | null;
 };
 
 export type VistaProveedor = {

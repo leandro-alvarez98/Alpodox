@@ -41,7 +41,10 @@ export type BloqueProveedor = {
   fecha: string;
   filas: FilaCompraProveedor[];
   envio: number;
+  descuento: number;
   total: number;
+  tieneFactura: boolean;
+  nombreFactura: string | null;
 };
 
 export type VistaProveedor = {
@@ -133,6 +136,8 @@ export type Gasto = {
   precio: number;
   pagadoPor: string;
   total: number;
+  proveedorId: string | null;
+  proveedor: string | null;
 };
 
 export type Proveedor = {
@@ -438,6 +443,14 @@ export async function elegirCarpeta(carpeta: string): Promise<string> {
   return cuerpo.carpeta ?? "";
 }
 
+export async function eliminarProveedor(id: string): Promise<void> {
+  const respuesta = await pedir(`/api/proveedores/${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (!respuesta.ok) {
+    const cuerpo = (await respuesta.json()) as { error?: string };
+    throw new Error(cuerpo.error ?? "No se pudo eliminar el proveedor.");
+  }
+}
+
 export async function crearProveedor(nombre: string): Promise<Proveedor> {
   const respuesta = await pedir("/api/proveedores", {
     method: "POST",
@@ -455,11 +468,16 @@ export async function obtenerProveedor(nombre: string): Promise<VistaProveedor> 
   return respuesta.json();
 }
 
-export async function guardarEnvioCompra(nombre: string, fecha: string, costo: string): Promise<VistaProveedor> {
+export async function guardarEnvioCompra(
+  nombre: string,
+  fecha: string,
+  costo: string,
+  descuento: string,
+): Promise<VistaProveedor> {
   const respuesta = await pedir(`/api/proveedores/${encodeURIComponent(nombre)}/envios`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fecha, costo }),
+    body: JSON.stringify({ fecha, costo, descuento }),
   });
   const cuerpo = (await respuesta.json()) as VistaProveedor & { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el envío.");
@@ -478,6 +496,29 @@ export async function actualizarCompra(id: string, compra: CompraForm, productoI
 export async function eliminarCompra(id: string, productoId?: string): Promise<DetalleProducto> {
   const respuesta = await pedir(`/api/compras/${id}`, { method: "DELETE" });
   return detalleDesdeRespuesta(respuesta, "No se pudo eliminar la compra.", productoId);
+}
+
+export function urlFacturaDia(nombre: string, fecha: string): string {
+  return `/api/proveedores/${encodeURIComponent(nombre)}/facturas?fecha=${encodeURIComponent(fecha)}`;
+}
+
+export async function subirFacturaDia(nombre: string, fecha: string, archivo: File): Promise<void> {
+  const form = new FormData();
+  form.set("fecha", fecha);
+  form.set("factura", archivo);
+  const respuesta = await pedir(`/api/proveedores/${encodeURIComponent(nombre)}/facturas`, { method: "POST", body: form });
+  if (!respuesta.ok) {
+    const cuerpo = (await respuesta.json()) as { error?: string };
+    throw new Error(cuerpo.error ?? "No se pudo guardar la factura.");
+  }
+}
+
+export async function quitarFacturaDia(nombre: string, fecha: string): Promise<void> {
+  const respuesta = await pedir(`/api/proveedores/${encodeURIComponent(nombre)}/facturas?fecha=${encodeURIComponent(fecha)}`, { method: "DELETE" });
+  if (!respuesta.ok) {
+    const cuerpo = (await respuesta.json()) as { error?: string };
+    throw new Error(cuerpo.error ?? "No se pudo quitar la factura.");
+  }
 }
 
 export async function actualizarProducto(

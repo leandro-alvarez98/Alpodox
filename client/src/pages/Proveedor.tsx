@@ -8,6 +8,9 @@ import {
   guardarEnvioCompra,
   moneda,
   obtenerProveedor,
+  quitarFacturaDia,
+  subirFacturaDia,
+  urlFacturaDia,
   type CompraForm,
   type FilaCompraProveedor,
   type VistaProveedor,
@@ -31,12 +34,15 @@ export function Proveedor({ nombre }: { nombre: string }) {
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [envios, setEnvios] = useState<Record<string, string>>({});
+  const [descuentos, setDescuentos] = useState<Record<string, string>>({});
   const [guardandoEnvio, setGuardandoEnvio] = useState<string | null>(null);
+  const [subiendoFactura, setSubiendoFactura] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
 
   const aplicar = useCallback((vista: VistaProveedor) => {
     setDatos(vista);
     setEnvios(Object.fromEntries(vista.bloques.map((bloque) => [bloque.fecha, bloque.envio ? String(bloque.envio) : ""])));
+    setDescuentos(Object.fromEntries(vista.bloques.map((bloque) => [bloque.fecha, bloque.descuento ? String(bloque.descuento) : ""])));
   }, []);
 
   const recargar = useCallback(() => {
@@ -84,13 +90,35 @@ export function Proveedor({ nombre }: { nombre: string }) {
     setError("");
     setGuardandoEnvio(fecha);
     try {
-      const vista = await guardarEnvioCompra(nombre, fecha, envios[fecha] ?? "");
+      const vista = await guardarEnvioCompra(nombre, fecha, envios[fecha] ?? "", descuentos[fecha] ?? "");
       aplicar(vista);
     } catch (causa: unknown) {
       setError(causa instanceof Error ? causa.message : "No se pudo guardar el envío.");
     } finally {
       setGuardandoEnvio(null);
     }
+  }
+
+  async function adjuntarFactura(fecha: string, archivo: File | undefined) {
+    if (!archivo) return;
+    setError("");
+    setSubiendoFactura(fecha);
+    try {
+      await subirFacturaDia(nombre, fecha, archivo);
+      recargar();
+    } catch (causa: unknown) {
+      setError(causa instanceof Error ? causa.message : "No se pudo guardar la factura.");
+    } finally {
+      setSubiendoFactura(null);
+    }
+  }
+
+  function pedirQuitarFactura(fecha: string) {
+    if (!window.confirm("¿Quitar la factura de esta compra?")) return;
+    setError("");
+    quitarFacturaDia(nombre, fecha)
+      .then(() => recargar())
+      .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudo quitar la factura."));
   }
 
   function pedirEliminar(fila: FilaCompraProveedor) {
@@ -110,7 +138,7 @@ export function Proveedor({ nombre }: { nombre: string }) {
       <header className="encabezado">
         <div>
           <h1>Compras en {datos.proveedor}</h1>
-          <p>Cada bloque es una fecha de compra. El total gastado suma el costo de los paquetes y, si lo cargás, el envío de ese día. Ese envío no se reparte en el costo de cada producto. La rentabilidad y las publicaciones están en el detalle de cada producto.</p>
+          <p>Cada bloque es una fecha de compra. El total gastado suma el costo de los paquetes, resta el descuento del día y suma el envío. Ninguno de los dos se reparte en el costo de cada producto. La rentabilidad y las publicaciones están en el detalle de cada producto.</p>
         </div>
         <a className="secundario enlace" href="/proveedores">Volver</a>
       </header>
@@ -125,7 +153,7 @@ export function Proveedor({ nombre }: { nombre: string }) {
           <strong>{moneda(datos.totalInvertido)}</strong>
         </article>
       </div>
-      <p className="nota">Suma del costo de los paquetes más los envíos cargados por fecha. El costo por unidad del producto no incluye el envío.</p>
+      <p className="nota">Suma del costo de los paquetes, menos los descuentos y más los envíos de cada fecha. El costo por unidad del producto no incluye el envío ni el descuento.</p>
 
       <div className="cuerpo">
       {error && <p className="error">{error}</p>}
@@ -147,9 +175,27 @@ export function Proveedor({ nombre }: { nombre: string }) {
                 onChange={(evento) => setEnvios({ ...envios, [bloque.fecha]: evento.target.value })}
               />
             </label>
+            <label>
+              Descuento del día
+              <input
+                inputMode="decimal"
+                value={descuentos[bloque.fecha] ?? ""}
+                placeholder="0"
+                onChange={(evento) => setDescuentos({ ...descuentos, [bloque.fecha]: evento.target.value })}
+              />
+            </label>
             <button type="submit" className="texto" disabled={guardandoEnvio === bloque.fecha}>
-              {guardandoEnvio === bloque.fecha ? "Guardando…" : "Guardar envío"}
+              {guardandoEnvio === bloque.fecha ? "Guardando…" : "Guardar"}
             </button>
+            <FacturaDia
+              proveedor={datos.proveedor}
+              fecha={bloque.fecha}
+              tieneFactura={bloque.tieneFactura}
+              nombreFactura={bloque.nombreFactura}
+              subiendo={subiendoFactura === bloque.fecha}
+              onAdjuntar={(archivo) => void adjuntarFactura(bloque.fecha, archivo)}
+              onQuitar={() => pedirQuitarFactura(bloque.fecha)}
+            />
           </form>
           <div className="tabla-wrap acotada">
             <table>
@@ -227,6 +273,51 @@ export function Proveedor({ nombre }: { nombre: string }) {
         </form>
       </dialog>
     </section>
+  );
+}
+
+function FacturaDia({
+  proveedor,
+  fecha,
+  tieneFactura,
+  nombreFactura,
+  subiendo,
+  onAdjuntar,
+  onQuitar,
+}: {
+  proveedor: string;
+  fecha: string;
+  tieneFactura: boolean;
+  nombreFactura: string | null;
+  subiendo: boolean;
+  onAdjuntar: (archivo: File | undefined) => void;
+  onQuitar: () => void;
+}) {
+  const factura = useRef<HTMLInputElement>(null);
+  return (
+    <div className="factura-dia">
+      <input
+        ref={factura}
+        type="file"
+        accept="application/pdf,image/jpeg,image/png,image/webp"
+        hidden
+        onChange={(evento) => {
+          onAdjuntar(evento.target.files?.[0]);
+          evento.target.value = "";
+        }}
+      />
+      <button type="button" className="texto" disabled={subiendo} onClick={() => factura.current?.click()}>
+        {subiendo ? "Subiendo…" : "Adjuntar factura"}
+      </button>
+      {tieneFactura && (
+        <>
+          <a className="texto enlace" href={urlFacturaDia(proveedor, fecha)} target="_blank" rel="noreferrer" title={nombreFactura ?? undefined}>
+            Ver
+          </a>
+          <button type="button" className="texto" onClick={onQuitar}>Quitar</button>
+        </>
+      )}
+    </div>
   );
 }
 

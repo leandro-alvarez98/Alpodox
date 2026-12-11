@@ -5,7 +5,7 @@ import multer from "multer";
 import { corregirCarpeta, corregirResolucion } from "./corregirVideo.js";
 import { elegirCarpeta } from "./elegirCarpeta.js";
 import { recortarCarpeta } from "./recortarEtiqueta.js";
-import { actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, crearCategoriaGasto, crearCostoFabricacion, crearGasto, crearPagador, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCompra, eliminarCostoFabricacion, eliminarGasto, eliminarProducto, eliminarPublicacion, guardarEnvioCompra, listarCategoriasGasto, listarGastos, listarPagadores, listarPresentaciones, listarProveedoresResumen, origenDeProducto, recuperadoEnVentas, resumen, subirImagen, urlImagen, vistaProveedor } from "./db.js";
+import { actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, crearCategoriaGasto, crearCostoFabricacion, crearGasto, crearPagador, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCompra, eliminarCostoFabricacion, eliminarGasto, eliminarProducto, eliminarProveedor, eliminarPublicacion, extensionFactura, guardarEnvioCompra, guardarFacturaDia, leerFacturaDia, listarCategoriasGasto, listarGastos, listarPagadores, listarPresentaciones, listarProveedoresResumen, origenDeProducto, quitarFacturaDia, recuperadoEnVentas, resumen, subirImagen, urlImagen, vistaProveedor } from "./db.js";
 import { abrirSesion, cerrarSesion, claveCorrecta, exigirSesion, haySesion } from "./sesion.js";
 import type { CompraInput, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, GastoInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
 
@@ -22,6 +22,14 @@ const imagenes = multer({
   limits: { fileSize: LIMITE_ARCHIVO },
   fileFilter: (_req, file, cb) => {
     cb(null, file.mimetype.startsWith("image/"));
+  },
+});
+
+const facturasUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: LIMITE_ARCHIVO },
+  fileFilter: (_req, file, cb) => {
+    cb(null, Boolean(extensionFactura(file)));
   },
 });
 
@@ -385,6 +393,15 @@ app.get("/api/proveedores", async (_req, res) => {
   res.json({ proveedores: await listarProveedoresResumen() });
 });
 
+app.delete("/api/proveedores/:id", async (req, res) => {
+  try {
+    await eliminarProveedor(req.params.id);
+    res.status(204).end();
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo eliminar el proveedor.") });
+  }
+});
+
 app.post("/api/proveedores", async (req, res) => {
   try {
     const nombre = String((req.body as { nombre?: string }).nombre ?? "");
@@ -402,14 +419,52 @@ app.get("/api/proveedores/:nombre", async (req, res) => {
 app.patch("/api/proveedores/:nombre/envios", async (req, res) => {
   try {
     const nombre = decodeURIComponent(req.params.nombre);
-    const cuerpo = req.body as { fecha?: unknown; costo?: unknown };
+    const cuerpo = req.body as { fecha?: unknown; costo?: unknown; descuento?: unknown };
     const fecha = fechaValida(cuerpo.fecha, "Fecha");
     const textoCosto = String(cuerpo.costo ?? "").trim();
+    const textoDescuento = String(cuerpo.descuento ?? "").trim();
     const costo = textoCosto ? numeroNoNegativo(cuerpo.costo, "Envío") : 0;
-    await guardarEnvioCompra(nombre, fecha, costo);
+    const descuento = textoDescuento ? numeroNoNegativo(cuerpo.descuento, "Descuento") : 0;
+    await guardarEnvioCompra(nombre, fecha, costo, descuento);
     res.json(await vistaProveedor(nombre));
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar el envío.") });
+  }
+});
+
+app.post("/api/proveedores/:nombre/facturas", facturasUpload.single("factura"), async (req, res) => {
+  try {
+    const nombre = decodeURIComponent(String(req.params.nombre));
+    const fecha = fechaValida((req.body as { fecha?: unknown }).fecha, "Fecha");
+    if (!req.file) throw new Error("Elegí un PDF o una imagen de la factura.");
+    await guardarFacturaDia(nombre, fecha, req.file);
+    res.status(204).end();
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar la factura.") });
+  }
+});
+
+app.get("/api/proveedores/:nombre/facturas", async (req, res) => {
+  try {
+    const nombre = decodeURIComponent(String(req.params.nombre));
+    const fecha = fechaValida(req.query.fecha, "Fecha");
+    const factura = await leerFacturaDia(nombre, fecha);
+    res.setHeader("Content-Type", factura.tipo);
+    res.setHeader("Content-Disposition", `inline; filename="${factura.nombre.replace(/"/g, "")}"`);
+    res.send(factura.datos);
+  } catch (error) {
+    res.status(404).json({ error: mensajeDeError(error, "No se pudo abrir la factura.") });
+  }
+});
+
+app.delete("/api/proveedores/:nombre/facturas", async (req, res) => {
+  try {
+    const nombre = decodeURIComponent(String(req.params.nombre));
+    const fecha = fechaValida(req.query.fecha, "Fecha");
+    await quitarFacturaDia(nombre, fecha);
+    res.status(204).end();
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo quitar la factura.") });
   }
 });
 

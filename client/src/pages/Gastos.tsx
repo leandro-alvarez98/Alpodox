@@ -12,6 +12,7 @@ import {
   moneda,
   obtenerGastos,
   type Gasto,
+  type ItemCatalogo,
 } from "../api";
 
 function dia(fecha: string): string {
@@ -40,11 +41,16 @@ function gastoAForm(gasto: Gasto) {
 
 export function Gastos() {
   const [gastos, setGastos] = useState<Gasto[]>([]);
+  const [categorias, setCategorias] = useState<ItemCatalogo[]>([]);
   const [recuperado, setRecuperado] = useState(0);
   const [form, setForm] = useState(vacio);
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const [textoBorrador, setTextoBorrador] = useState("");
+  const [proveedor, setProveedor] = useState("");
+  const [categoria, setCategoria] = useState("");
+  const [texto, setTexto] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
 
   function aplicarResumen(res: { gastos: Gasto[]; recuperadoVentas: number }) {
@@ -56,6 +62,9 @@ export function Gastos() {
     obtenerGastos()
       .then(aplicarResumen)
       .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudieron leer los gastos."));
+    listarCategoriasGasto()
+      .then(setCategorias)
+      .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudieron leer las categorías."));
   }, []);
 
   function abrirNuevo() {
@@ -93,11 +102,45 @@ export function Gastos() {
     }
   }
 
-  const gastado = useMemo(() => gastos.reduce((suma, gasto) => suma + gasto.total, 0), [gastos]);
-  const inversionCeci = useMemo(() => totalPorPagador(gastos, "Ceci"), [gastos]);
-  const inversionRicardo = useMemo(() => totalPorPagador(gastos, "Ricardo"), [gastos]);
-  const inversionLeandro = useMemo(() => totalPorPagador(gastos, "Leandro"), [gastos]);
-  const reinversion = useMemo(() => totalPorPagador(gastos, "Alpodox"), [gastos]);
+  const proveedores = useMemo(() => {
+    const nombres = new Set<string>();
+    for (const gasto of gastos) {
+      if (gasto.proveedor) nombres.add(gasto.proveedor);
+    }
+    return [...nombres].sort((a, b) => a.localeCompare(b, "es"));
+  }, [gastos]);
+
+  const visibles = useMemo(() => {
+    const busqueda = texto.trim().toLowerCase();
+    return gastos.filter((gasto) => {
+      if (proveedor && gasto.proveedor !== proveedor) return false;
+      if (categoria && gasto.categoria !== categoria) return false;
+      if (busqueda && !gasto.descripcion.toLowerCase().includes(busqueda)) return false;
+      return true;
+    });
+  }, [gastos, proveedor, categoria, texto]);
+
+  const hayFiltros = Boolean(proveedor || categoria || texto.trim() || textoBorrador.trim());
+
+  function aplicarFiltros(evento: FormEvent) {
+    evento.preventDefault();
+    setTexto(textoBorrador);
+  }
+
+  function limpiarFiltros() {
+    setTextoBorrador("");
+    setProveedor("");
+    setCategoria("");
+    setTexto("");
+  }
+
+  const gastado = useMemo(() => visibles.reduce((suma, gasto) => suma + gasto.total, 0), [visibles]);
+  const inversionCeci = useMemo(() => totalPorPagador(visibles, "Ceci"), [visibles]);
+  const inversionRicardo = useMemo(() => totalPorPagador(visibles, "Ricardo"), [visibles]);
+  const inversionLeandro = useMemo(() => totalPorPagador(visibles, "Leandro"), [visibles]);
+  const reinversion = useMemo(() => totalPorPagador(visibles, "Alpodox"), [visibles]);
+
+  const deCompra = Boolean(editandoId && gastos.some((gasto) => gasto.id === editandoId && gasto.proveedorId));
 
   return (
     <section className="pantalla">
@@ -137,6 +180,41 @@ export function Gastos() {
         </div>
       </header>
 
+      <form className="filtros" onSubmit={aplicarFiltros}>
+        <label>
+          Proveedor
+          <select value={proveedor} onChange={(evento) => setProveedor(evento.target.value)}>
+            <option value="">Todos</option>
+            {proveedores.map((nombre) => (
+              <option key={nombre} value={nombre}>{nombre}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Categoría
+          <select value={categoria} onChange={(evento) => setCategoria(evento.target.value)}>
+            <option value="">Todas</option>
+            {categorias.map((item) => (
+              <option key={item.id} value={item.nombre}>{item.nombre}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Buscar
+          <input
+            value={textoBorrador}
+            onChange={(evento) => setTextoBorrador(evento.target.value)}
+            placeholder="Descripción"
+          />
+        </label>
+        <div className="filtros-acciones">
+          <button type="submit" className="secundario">Buscar</button>
+          <button type="button" className="secundario" onClick={limpiarFiltros} disabled={!hayFiltros}>
+            Limpiar filtros
+          </button>
+        </div>
+      </form>
+
       <div className="barra-grilla">
         <h2>Movimientos</h2>
         <button type="button" className="boton" onClick={abrirNuevo}>+ Nuevo gasto</button>
@@ -146,6 +224,13 @@ export function Gastos() {
 
       {gastos.length === 0 ? (
         <p className="vacio">Todavía no hay gastos cargados.</p>
+      ) : visibles.length === 0 ? (
+        <p className="vacio">
+          Ningún gasto coincide con los filtros.{" "}
+          <button type="button" className="texto" onClick={limpiarFiltros}>
+            Limpiar filtros
+          </button>
+        </p>
       ) : (
         <div className="tabla-wrap">
           <table>
@@ -162,11 +247,14 @@ export function Gastos() {
               </tr>
             </thead>
             <tbody>
-              {gastos.map((gasto) => (
+              {visibles.map((gasto) => (
                 <tr key={gasto.id}>
                   <td>{dia(gasto.fecha)}</td>
                   <td>{gasto.categoria}</td>
-                  <td>{gasto.descripcion}</td>
+                  <td>
+                    {gasto.descripcion}
+                    {gasto.proveedorId && <span className="nota"> Sale de la compra. El monto se actualiza con los productos, el descuento y el envío.</span>}
+                  </td>
                   <td>{gasto.cantidad}</td>
                   <td>{moneda(gasto.precio)}</td>
                   <td>{gasto.pagadoPor}</td>
@@ -183,19 +271,21 @@ export function Gastos() {
                     >
                       Editar
                     </button>
-                    <button
-                      type="button"
-                      className="texto"
-                      onClick={() => {
-                        if (!window.confirm("¿Eliminar este gasto?")) return;
-                        setError("");
-                        eliminarGasto(gasto.id)
-                          .then(aplicarResumen)
-                          .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudo eliminar el gasto."));
-                      }}
-                    >
-                      Eliminar
-                    </button>
+                    {!gasto.proveedorId && (
+                      <button
+                        type="button"
+                        className="texto"
+                        onClick={() => {
+                          if (!window.confirm("¿Eliminar este gasto?")) return;
+                          setError("");
+                          eliminarGasto(gasto.id)
+                            .then(aplicarResumen)
+                            .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudo eliminar el gasto."));
+                        }}
+                      >
+                        Eliminar
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -212,7 +302,7 @@ export function Gastos() {
           <div className="grilla">
             <label>
               Fecha
-              <input type="date" value={form.fecha} onChange={(evento) => setForm({ ...form, fecha: evento.target.value })} required />
+              <input type="date" value={form.fecha} onChange={(evento) => setForm({ ...form, fecha: evento.target.value })} required readOnly={deCompra} />
             </label>
             <SelectorCatalogo
               etiqueta="Categoría"
@@ -230,11 +320,11 @@ export function Gastos() {
             </label>
             <label>
               Cantidad
-              <input inputMode="decimal" value={form.cantidad} onChange={(evento) => setForm({ ...form, cantidad: evento.target.value })} required />
+              <input inputMode="decimal" value={form.cantidad} onChange={(evento) => setForm({ ...form, cantidad: evento.target.value })} required readOnly={deCompra} />
             </label>
             <label>
               Precio
-              <input inputMode="decimal" value={form.precio} onChange={(evento) => setForm({ ...form, precio: evento.target.value })} required />
+              <input inputMode="decimal" value={form.precio} onChange={(evento) => setForm({ ...form, precio: evento.target.value })} required readOnly={deCompra} />
             </label>
             <SelectorCatalogo
               etiqueta="Pagado por"

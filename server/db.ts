@@ -1,6 +1,6 @@
 import path from "node:path";
 import { costoTotal, costoUnitarioPromedio, ganancia, relacionGanancia, totalInvertido, unidadesDeCompra } from "./calculos.js";
-import { BUCKET_IMAGENES, sql, storage } from "./conexion.js";
+import { BUCKET_FACTURAS, BUCKET_IMAGENES, sql, storage } from "./conexion.js";
 import type { BloqueProveedor, Compra, CompraInput, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, FilaCompraProveedor, FilaDashboard, FilaPublicacionDetalle, Gasto, GastoInput, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
 
 const PROVEEDOR_SIN_ASIGNAR = "Sin asignar";
@@ -86,57 +86,78 @@ async function listarCompras(filtro: { productoId?: string; proveedorId?: string
     ORDER BY c.fecha DESC, c.orden DESC`)];
 }
 
-async function enviosPorProveedor(proveedorId: string): Promise<Map<string, number>> {
-  const filas = await sql<{ fecha: string; costo: number }[]>`
-    SELECT fecha, costo FROM envios_compra WHERE proveedor_id = ${proveedorId}`;
-  return new Map(filas.map((fila) => [fila.fecha, fila.costo]));
+type AjusteDia = { costo: number; descuento: number; facturaPath: string | null };
+
+async function ajustesPorProveedor(proveedorId: string): Promise<Map<string, AjusteDia>> {
+  const filas = await sql<{ fecha: string; costo: number; descuento: number; facturaPath: string | null }[]>`
+    SELECT fecha, costo, descuento, factura_path FROM envios_compra WHERE proveedor_id = ${proveedorId}`;
+  return new Map(filas.map((fila) => [fila.fecha, { costo: Number(fila.costo), descuento: Number(fila.descuento), facturaPath: fila.facturaPath }]));
 }
 
-function totalEnviosEnFechas(envios: Map<string, number>, fechas: Iterable<string>): number {
+function totalAjustesEnFechas(ajustes: Map<string, AjusteDia>, fechas: Iterable<string>): number {
   let suma = 0;
-  for (const fecha of fechas) suma += envios.get(fecha) ?? 0;
+  for (const fecha of fechas) {
+    const ajuste = ajustes.get(fecha);
+    if (ajuste) suma += ajuste.costo - ajuste.descuento;
+  }
   return suma;
 }
 
-export async function guardarEnvioCompra(nombreProveedor: string, fecha: string, costo: number): Promise<void> {
+export async function guardarEnvioCompra(
+  nombreProveedor: string,
+  fecha: string,
+  costo: number,
+  descuento: number,
+): Promise<void> {
   const registro = await proveedorPorNombre(nombreProveedor);
   if (!registro) throw new Error("No se encontró el proveedor.");
   if (!Number.isFinite(costo) || costo < 0) throw new Error("El envío tiene que ser un número mayor o igual a 0.");
+  if (!Number.isFinite(descuento) || descuento < 0) throw new Error("El descuento tiene que ser un número mayor o igual a 0.");
   const [hayCompra] = await sql`
     SELECT 1 FROM compras WHERE proveedor_id = ${registro.id} AND fecha = ${fecha} LIMIT 1`;
   if (!hayCompra) throw new Error("Esa fecha no tiene compras de este proveedor.");
-  if (costo === 0) {
-    await sql`DELETE FROM envios_compra WHERE proveedor_id = ${registro.id} AND fecha = ${fecha}`;
+  if (costo === 0 && descuento === 0) {
+    const [fila] = await sql<{ facturaPath: string | null }[]>`
+      SELECT factura_path FROM envios_compra WHERE proveedor_id = ${registro.id} AND fecha = ${fecha}`;
+    if (!fila?.facturaPath) {
+      await sql`DELETE FROM envios_compra WHERE proveedor_id = ${registro.id} AND fecha = ${fecha}`;
+    } else {
+      await sql`UPDATE envios_compra SET costo = 0, descuento = 0 WHERE proveedor_id = ${registro.id} AND fecha = ${fecha}`;
+    }
+    await reflejarGastoDelDia(registro.id, fecha);
     return;
   }
   await sql`
-    INSERT INTO envios_compra (id, proveedor_id, fecha, costo)
-    VALUES (${crypto.randomUUID()}, ${registro.id}, ${fecha}, ${costo})
-    ON CONFLICT (proveedor_id, fecha) DO UPDATE SET costo = excluded.costo`;
+    INSERT INTO envios_compra (id, proveedor_id, fecha, costo, descuento)
+    VALUES (${crypto.randomUUID()}, ${registro.id}, ${fecha}, ${costo}, ${descuento})
+    ON CONFLICT (proveedor_id, fecha) DO UPDATE SET costo = excluded.costo, descuento = excluded.descuento`;
+  await reflejarGastoDelDia(registro.id, fecha);
 }
 
 export async function listarProveedoresResumen(): Promise<ProveedorResumen[]> {
-  const [catalogo, todas, envios] = await Promise.all([
+  const [catalogo, todas, ajustes] = await Promise.all([
     sql<Proveedor[]>`
       SELECT id, nombre FROM proveedores
       WHERE lower(nombre) <> lower(${PROVEEDOR_SIN_ASIGNAR})
       ORDER BY lower(nombre) COLLATE "C"`,
     sql<{ proveedorId: string; fecha: string; cantidadPaquetes: number; costoPorPaquete: number }[]>`
       SELECT proveedor_id, fecha, cantidad_paquetes, costo_por_paquete FROM compras`,
-    sql<{ proveedorId: string; fecha: string; costo: number }[]>`
-      SELECT proveedor_id, fecha, costo FROM envios_compra`,
+    sql<{ proveedorId: string; fecha: string; costo: number; descuento: number }[]>`
+      SELECT proveedor_id, fecha, costo, descuento FROM envios_compra`,
   ]);
   return catalogo.map((proveedor) => {
     const comprasProveedor = todas.filter((compra) => compra.proveedorId === proveedor.id);
     const fechas = new Set(comprasProveedor.map((compra) => compra.fecha));
-    const enviosProveedor = new Map(
-      envios.filter((envio) => envio.proveedorId === proveedor.id).map((envio) => [envio.fecha, envio.costo]),
+    const ajustesProveedor = new Map(
+      ajustes
+        .filter((ajuste) => ajuste.proveedorId === proveedor.id)
+        .map((ajuste) => [ajuste.fecha, { costo: Number(ajuste.costo), descuento: Number(ajuste.descuento), facturaPath: null }]),
     );
     return {
       id: proveedor.id,
       nombre: proveedor.nombre,
-      cantidadCompras: comprasProveedor.length,
-      totalInvertido: totalInvertido(comprasProveedor) + totalEnviosEnFechas(enviosProveedor, fechas),
+      cantidadCompras: fechas.size,
+      totalInvertido: totalInvertido(comprasProveedor) + totalAjustesEnFechas(ajustesProveedor, fechas),
     };
   });
 }
@@ -151,6 +172,19 @@ export async function crearProveedor(nombre: string): Promise<Proveedor> {
   const proveedor: Proveedor = { id: crypto.randomUUID(), nombre: texto };
   await sql`INSERT INTO proveedores (id, nombre) VALUES (${proveedor.id}, ${proveedor.nombre})`;
   return proveedor;
+}
+
+export async function eliminarProveedor(id: string): Promise<void> {
+  const [registro] = await sql<Proveedor[]>`SELECT id, nombre FROM proveedores WHERE id = ${id}`;
+  if (!registro) throw new Error("No se encontró el proveedor.");
+  if (registro.nombre.toLowerCase() === PROVEEDOR_SIN_ASIGNAR.toLowerCase()) {
+    throw new Error(`"${PROVEEDOR_SIN_ASIGNAR}" no se puede eliminar.`);
+  }
+  const [compra] = await sql`SELECT 1 FROM compras WHERE proveedor_id = ${id} LIMIT 1`;
+  if (compra) throw new Error("No se puede eliminar: tiene compras cargadas.");
+  await sql`DELETE FROM gastos WHERE proveedor_id = ${id}`;
+  await sql`DELETE FROM envios_compra WHERE proveedor_id = ${id}`;
+  await sql`DELETE FROM proveedores WHERE id = ${id}`;
 }
 
 function proveedoresDeProducto(comprasProducto: Compra[]): string {
@@ -271,6 +305,11 @@ export async function crearProducto(input: NuevoProducto, imagen: string | null)
     await tx`INSERT INTO compras ${tx(compras)}`;
     await tx`INSERT INTO publicaciones ${tx(publicaciones)}`;
   });
+  const dias = new Set(compras.map((compra) => `${compra.proveedorId}|${compra.fecha}`));
+  for (const dia of dias) {
+    const corte = dia.indexOf("|");
+    await reflejarGastoDelDia(dia.slice(0, corte), dia.slice(corte + 1));
+  }
 }
 
 export async function crearProductoFabricacion(input: NuevoProductoFabricacion, imagen: string | null): Promise<void> {
@@ -446,9 +485,9 @@ export async function vistaProveedor(nombre: string): Promise<VistaProveedor> {
     return { proveedor: nombre.trim(), bloques: [], cantidadCompras: 0, totalInvertido: 0 };
   }
 
-  const [lista, envios, listaPublicaciones, productos] = await Promise.all([
+  const [lista, ajustes, listaPublicaciones, productos] = await Promise.all([
     listarCompras({ proveedorId: registro.id }),
-    enviosPorProveedor(registro.id),
+    ajustesPorProveedor(registro.id),
     listarPublicaciones(),
     sql<(Pick<Producto, "id" | "nombre" | "detalle"> & { eliminado: boolean })[]>`
       SELECT id, nombre, detalle, eliminado FROM productos`,
@@ -492,17 +531,25 @@ export async function vistaProveedor(nombre: string): Promise<VistaProveedor> {
 
   const bloques: BloqueProveedor[] = [...porFecha.entries()]
     .map(([fecha, filas]) => {
-      const envio = envios.get(fecha) ?? 0;
+      const ajuste = ajustes.get(fecha) ?? { costo: 0, descuento: 0, facturaPath: null };
       const mercaderia = filas.reduce((suma, fila) => suma + fila.costoTotal, 0);
-      return { fecha, filas, envio, total: mercaderia + envio };
+      return {
+        fecha,
+        filas,
+        envio: ajuste.costo,
+        descuento: ajuste.descuento,
+        total: mercaderia - ajuste.descuento + ajuste.costo,
+        tieneFactura: Boolean(ajuste.facturaPath),
+        nombreFactura: ajuste.facturaPath ? path.basename(ajuste.facturaPath) : null,
+      };
     })
     .sort((a, b) => b.fecha.localeCompare(a.fecha));
 
   return {
     proveedor: registro.nombre,
     bloques,
-    cantidadCompras: lista.length,
-    totalInvertido: totalInvertido(lista) + totalEnviosEnFechas(envios, porFecha.keys()),
+    cantidadCompras: bloques.length,
+    totalInvertido: totalInvertido(lista) + totalAjustesEnFechas(ajustes, porFecha.keys()),
   };
 }
 
@@ -513,13 +560,20 @@ async function productoDeCompra(id: string): Promise<string> {
 }
 
 export async function actualizarCompra(id: string, compra: CompraInput): Promise<string> {
-  const productoId = await productoDeCompra(id);
+  const [anterior] = await sql<{ productoId: string; proveedorId: string; fecha: string }[]>`
+    SELECT producto_id, proveedor_id, fecha FROM compras WHERE id = ${id}`;
+  if (!anterior) throw new Error("No se encontró la compra.");
   const proveedorId = await resolverProveedorIdParaCompra(compra.proveedor);
   await sql`
     UPDATE compras SET fecha = ${compra.fecha}, proveedor_id = ${proveedorId}, unidades_por_paquete = ${compra.unidadesPorPaquete},
       cantidad_paquetes = ${compra.cantidadPaquetes}, costo_por_paquete = ${compra.costoPorPaquete}
     WHERE id = ${id}`;
-  return productoId;
+  if (anterior.proveedorId !== proveedorId || anterior.fecha !== compra.fecha) {
+    await limpiarDiaSinLineas(anterior.proveedorId, anterior.fecha);
+    await reflejarGastoDelDia(anterior.proveedorId, anterior.fecha);
+  }
+  await reflejarGastoDelDia(proveedorId, compra.fecha);
+  return anterior.productoId;
 }
 
 export async function eliminarCompra(id: string): Promise<string> {
@@ -527,7 +581,12 @@ export async function eliminarCompra(id: string): Promise<string> {
   const [{ n }] = await sql<{ n: number }[]>`
     SELECT COUNT(*)::int AS n FROM compras WHERE producto_id = ${productoId} AND id <> ${id}`;
   if (n === 0) throw new Error("El producto tiene que conservar al menos una compra.");
+  const [dia] = await sql<{ proveedorId: string; fecha: string }[]>`SELECT proveedor_id, fecha FROM compras WHERE id = ${id}`;
   await sql`DELETE FROM compras WHERE id = ${id}`;
+  if (dia) {
+    await limpiarDiaSinLineas(dia.proveedorId, dia.fecha);
+    await reflejarGastoDelDia(dia.proveedorId, dia.fecha);
+  }
   return productoId;
 }
 
@@ -542,6 +601,7 @@ export async function agregarCompra(productoId: string, compra: CompraInput): Pr
     INSERT INTO compras (id, producto_id, fecha, proveedor_id, unidades_por_paquete, cantidad_paquetes, costo_por_paquete)
     VALUES (${crypto.randomUUID()}, ${productoId}, ${compra.fecha}, ${proveedorId}, ${compra.unidadesPorPaquete},
       ${compra.cantidadPaquetes}, ${compra.costoPorPaquete})`;
+  await reflejarGastoDelDia(proveedorId, compra.fecha);
 }
 
 export async function agregarPublicacion(productoId: string, publicacion: PublicacionInput): Promise<void> {
@@ -551,9 +611,51 @@ export async function agregarPublicacion(productoId: string, publicacion: Public
   await sql`INSERT INTO publicaciones ${sql(filasNuevasPublicacion(productoId, [publicacion]))}`;
 }
 
+const PROVEEDOR_SIN_GASTO_AUTOMATICO = "temu";
+
+async function reflejarGastoDelDia(proveedorId: string, fecha: string): Promise<void> {
+  const [proveedor] = await sql<{ nombre: string }[]>`SELECT nombre FROM proveedores WHERE id = ${proveedorId}`;
+  if (!proveedor || proveedor.nombre.trim().toLowerCase() === PROVEEDOR_SIN_GASTO_AUTOMATICO) return;
+  const [hayLineas] = await sql`SELECT 1 FROM compras WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha} LIMIT 1`;
+  if (!hayLineas) {
+    await sql`DELETE FROM gastos WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha}`;
+    return;
+  }
+  const [mercaderiaFila] = await sql<{ mercaderia: number }[]>`
+    SELECT COALESCE(SUM(cantidad_paquetes * costo_por_paquete), 0) AS mercaderia
+    FROM compras WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha}`;
+  const [ajuste] = await sql<{ costo: number; descuento: number }[]>`
+    SELECT costo, descuento FROM envios_compra WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha}`;
+  const total = Number(mercaderiaFila.mercaderia) - Number(ajuste?.descuento ?? 0) + Number(ajuste?.costo ?? 0);
+  const [existente] = await sql<{ id: string }[]>`
+    SELECT id FROM gastos WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha}`;
+  if (existente) {
+    await sql`
+      UPDATE gastos SET cantidad = 1, precio = ${total}, total = ${total}
+      WHERE id = ${existente.id}`;
+    return;
+  }
+  const descripciones = await sql<{ descripcion: string }[]>`
+    SELECT descripcion FROM gastos WHERE proveedor_id = ${proveedorId}`;
+  let numero = 0;
+  for (const fila of descripciones) {
+    const coincidencia = /^(\d+)/.exec(fila.descripcion.trim());
+    if (coincidencia) numero = Math.max(numero, Number(coincidencia[1]));
+  }
+  const categoria = await nombreDeCatalogo("categorias_gasto", "Productos", "La categoría");
+  const pagadoPor = await nombreDeCatalogo("pagadores", "Alpodox", "Pagado por");
+  const descripcion = `${numero + 1} compra en ${proveedor.nombre}`;
+  await sql`
+    INSERT INTO gastos (id, fecha, categoria, descripcion, cantidad, precio, pagado_por, total, proveedor_id)
+    VALUES (${crypto.randomUUID()}, ${fecha}, ${categoria}, ${descripcion}, 1, ${total}, ${pagadoPor}, ${total}, ${proveedorId})`;
+}
+
 export async function listarGastos(): Promise<Gasto[]> {
   return [...(await sql<Gasto[]>`
-    SELECT id, fecha, categoria, descripcion, cantidad, precio, pagado_por, total FROM gastos ORDER BY fecha DESC, orden DESC`)];
+    SELECT g.id, g.fecha, g.categoria, g.descripcion, g.cantidad, g.precio, g.pagado_por, g.total, g.proveedor_id, p.nombre AS proveedor
+    FROM gastos g
+    LEFT JOIN proveedores p ON p.id = g.proveedor_id
+    ORDER BY g.fecha DESC, g.orden DESC`)];
 }
 
 export async function recuperadoEnVentas(): Promise<number> {
@@ -629,17 +731,28 @@ export async function crearGasto(gasto: GastoInput): Promise<void> {
 
 export async function actualizarGasto(id: string, gasto: GastoInput): Promise<void> {
   const datos = await gastoDeCatalogo(gasto);
+  const [actual] = await sql<{ proveedorId: string | null; fecha: string }[]>`
+    SELECT proveedor_id, fecha FROM gastos WHERE id = ${id}`;
+  if (!actual) throw new Error("No se encontró el gasto.");
+  if (actual.proveedorId) {
+    await sql`
+      UPDATE gastos SET categoria = ${datos.categoria}, descripcion = ${datos.descripcion}, pagado_por = ${datos.pagadoPor}
+      WHERE id = ${id}`;
+    await reflejarGastoDelDia(actual.proveedorId, actual.fecha);
+    return;
+  }
   const total = datos.cantidad * datos.precio;
-  const resultado = await sql`
+  await sql`
     UPDATE gastos SET fecha = ${datos.fecha}, categoria = ${datos.categoria}, descripcion = ${datos.descripcion},
       cantidad = ${datos.cantidad}, precio = ${datos.precio}, pagado_por = ${datos.pagadoPor}, total = ${total}
     WHERE id = ${id}`;
-  if (resultado.count === 0) throw new Error("No se encontró el gasto.");
 }
 
 export async function eliminarGasto(id: string): Promise<void> {
-  const resultado = await sql`DELETE FROM gastos WHERE id = ${id}`;
-  if (resultado.count === 0) throw new Error("No se encontró el gasto.");
+  const [actual] = await sql<{ proveedorId: string | null }[]>`SELECT proveedor_id FROM gastos WHERE id = ${id}`;
+  if (!actual) throw new Error("No se encontró el gasto.");
+  if (actual.proveedorId) throw new Error("Este gasto sale de una compra. Se borra al quitar esa compra.");
+  await sql`DELETE FROM gastos WHERE id = ${id}`;
 }
 
 async function productoDePublicacion(id: string): Promise<string> {
@@ -682,5 +795,82 @@ export async function borrarImagen(nombre: string): Promise<void> {
 
 export function urlImagen(nombre: string): string {
   return storage.from(BUCKET_IMAGENES).getPublicUrl(nombre).data.publicUrl;
+}
+
+const TIPOS_FACTURA = new Map([
+  ["application/pdf", ".pdf"],
+  ["image/jpeg", ".jpg"],
+  ["image/png", ".png"],
+  ["image/webp", ".webp"],
+]);
+
+export function extensionFactura(archivo: Express.Multer.File): string | null {
+  return TIPOS_FACTURA.get(archivo.mimetype) ?? null;
+}
+
+function nombreFacturaSeguro(original: string, extension: string): string {
+  const base = path.basename(original, path.extname(original)).replace(/[^\w.\-áéíóúüñÁÉÍÓÚÜÑ ]+/g, "").trim().slice(0, 60);
+  return `${base || "factura"}${extension}`;
+}
+
+async function borrarFacturaArchivo(ruta: string): Promise<void> {
+  await storage.from(BUCKET_FACTURAS).remove([ruta]);
+}
+
+async function diaDeCompra(nombreProveedor: string, fecha: string): Promise<{ proveedorId: string; facturaPath: string | null }> {
+  const registro = await proveedorPorNombre(nombreProveedor);
+  if (!registro) throw new Error("No se encontró el proveedor.");
+  const [hayCompra] = await sql`
+    SELECT 1 FROM compras WHERE proveedor_id = ${registro.id} AND fecha = ${fecha} LIMIT 1`;
+  if (!hayCompra) throw new Error("Esa fecha no tiene compras de este proveedor.");
+  const [fila] = await sql<{ facturaPath: string | null }[]>`
+    SELECT factura_path FROM envios_compra WHERE proveedor_id = ${registro.id} AND fecha = ${fecha}`;
+  return { proveedorId: registro.id, facturaPath: fila?.facturaPath ?? null };
+}
+
+async function limpiarDiaSinLineas(proveedorId: string, fecha: string): Promise<void> {
+  const [hay] = await sql`SELECT 1 FROM compras WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha} LIMIT 1`;
+  if (hay) return;
+  const [fila] = await sql<{ facturaPath: string | null }[]>`
+    SELECT factura_path FROM envios_compra WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha}`;
+  await sql`DELETE FROM envios_compra WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha}`;
+  if (fila?.facturaPath) await borrarFacturaArchivo(fila.facturaPath);
+}
+
+export async function guardarFacturaDia(nombreProveedor: string, fecha: string, archivo: Express.Multer.File): Promise<void> {
+  const extension = extensionFactura(archivo);
+  if (!extension) throw new Error("La factura tiene que ser PDF, JPEG, PNG o WebP.");
+  const dia = await diaDeCompra(nombreProveedor, fecha);
+  const ruta = `${dia.proveedorId}/${fecha}/${crypto.randomUUID()}-${nombreFacturaSeguro(archivo.originalname, extension)}`;
+  const { error } = await storage.from(BUCKET_FACTURAS).upload(ruta, archivo.buffer, { contentType: archivo.mimetype });
+  if (error) throw new Error(`No se pudo guardar la factura: ${error.message}`);
+  await sql`
+    INSERT INTO envios_compra (id, proveedor_id, fecha, costo, descuento, factura_path)
+    VALUES (${crypto.randomUUID()}, ${dia.proveedorId}, ${fecha}, 0, 0, ${ruta})
+    ON CONFLICT (proveedor_id, fecha) DO UPDATE SET factura_path = excluded.factura_path`;
+  if (dia.facturaPath && dia.facturaPath !== ruta) await borrarFacturaArchivo(dia.facturaPath);
+}
+
+export async function quitarFacturaDia(nombreProveedor: string, fecha: string): Promise<void> {
+  const dia = await diaDeCompra(nombreProveedor, fecha);
+  if (!dia.facturaPath) return;
+  await sql`
+    UPDATE envios_compra SET factura_path = NULL
+    WHERE proveedor_id = ${dia.proveedorId} AND fecha = ${fecha}`;
+  await borrarFacturaArchivo(dia.facturaPath);
+  await sql`
+    DELETE FROM envios_compra
+    WHERE proveedor_id = ${dia.proveedorId} AND fecha = ${fecha} AND costo = 0 AND descuento = 0 AND factura_path IS NULL`;
+}
+
+export async function leerFacturaDia(nombreProveedor: string, fecha: string): Promise<{ datos: Buffer; tipo: string; nombre: string }> {
+  const dia = await diaDeCompra(nombreProveedor, fecha);
+  if (!dia.facturaPath) throw new Error("Esta compra no tiene factura.");
+  const { data, error } = await storage.from(BUCKET_FACTURAS).download(dia.facturaPath);
+  if (error || !data) throw new Error("No se pudo abrir la factura.");
+  const nombre = path.basename(dia.facturaPath).replace(/^[0-9a-f-]{36}-/i, "") || "factura";
+  const extension = path.extname(nombre).toLowerCase();
+  const tipo = [...TIPOS_FACTURA.entries()].find(([, ext]) => ext === extension)?.[0] ?? "application/octet-stream";
+  return { datos: Buffer.from(await data.arrayBuffer()), tipo, nombre };
 }
 

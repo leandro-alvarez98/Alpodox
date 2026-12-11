@@ -28,7 +28,7 @@ Vista de un producto comprado a proveedores: compras del producto y publicacione
 
 - Al lado de la foto, **Cambiar foto** reemplaza la imagen. Si todavía no hay foto, el mismo botón la carga.
 - Junto a las unidades totales se ve el **precio promedio**: lo invertido en mercadería dividido por las unidades compradas. No es el precio publicado.
-- **Compras**: historial de compras con costos por unidad, lo más reciente arriba. Ese costo es solo el de la mercadería (precio del paquete dividido por las unidades). El envío del día no se prorratea acá. **+ Nueva compra** está en la cabecera de la grilla.
+- **Compras**: historial de compras con costos por unidad, lo más reciente arriba. Ese costo es solo el de la mercadería (precio del paquete dividido por las unidades). El envío y el descuento del día no se prorratean acá. **+ Nueva compra** está en la cabecera de la grilla.
 - **Publicaciones**: precio publicado, total recibido, ganancia y relación ganancia/costo. En medias, la publicación es un pack de 3 pares: la ganancia usa el costo de esos 3 pares, sin el flete. **+ Nueva publicación** está en la cabecera de cada cuenta.
 - En esta pantalla no se elimina el producto: eso se hace desde el dashboard.
 - Las grillas tienen altura fija; si hay muchas filas, el scroll es dentro de cada tabla.
@@ -52,24 +52,34 @@ Alta de producto con foto y publicaciones.
 
 Listado de proveedores y acceso a las compras de cada uno. Los productos de fabricación propia **no** aparecen en estas grillas.
 
+- **Compras** es la cantidad de veces que se compró: una por fecha, no la cantidad de productos de ese día.
+- **Total invertido** suma la mercadería de esas fechas, resta el descuento del día y suma el envío.
+- **Agregar nuevo proveedor** abre un cuadro para escribir el nombre.
+- El tacho borra un proveedor que todavía no tiene compras. Si ya tiene, no se puede borrar.
+
 ## Compras del proveedor (`/proveedor/...`)
 
 Registro y consulta de lo comprado a **un proveedor**, agrupado **por fecha**.
 
 - Cada bloque es un día de compra en ese proveedor. El día más reciente queda arriba.
-- Junto a la fecha aparece **total gastado = $…**: costo de los paquetes de ese día más el **envío del día**, si se cargó.
-- El envío se escribe una sola vez en el día (por ejemplo el flete de Halfsock). No se reparte entre productos y no cambia el costo por par ni la ganancia del detalle. Si queda en cero, el total es solo la mercadería (dedales, cintas y el resto).
-- El **total invertido** del proveedor incluye esos envíos. El total invertido de un producto no: ahí sigue siendo solo mercadería.
+- Junto a la fecha aparece **total gastado = $…**: costo de los paquetes de ese día, menos el **descuento del día**, más el **envío del día**.
+- El envío y el descuento se escriben una sola vez en el día (por ejemplo el flete de Halfsock o el descuento de Mega Cuper por superar el mínimo). No se reparten entre productos y no cambian el costo por par ni la ganancia del detalle. Si los dos quedan en cero, el total es solo la mercadería.
+- El **total invertido** del proveedor incluye esos envíos y resta esos descuentos. El total invertido de un producto no: ahí sigue siendo solo mercadería, al precio de lista.
 - La grilla muestra el detalle de cada línea: producto, cantidades y costos de compra (y datos de pack de venta cuando existen).
+- Cada compra del día guarda **una sola factura** (PDF o foto, hasta 4 MB), junto al envío y al descuento. No es por producto: el comprobante cubre todas las líneas de esa fecha. **Adjuntar** la sube; si ya hay una, subir otra la reemplaza. **Ver** la abre y **Quitar** la saca.
 - **Precio publicado**, **total recibido** y **ganancia** no van en esta pantalla; están en el **detalle del producto**.
 
 ## Gastos
 
 Gastos del negocio fuera del detalle de cada producto. Lo más reciente queda arriba.
 
-**Categoría** y **Pagado por** se eligen de un catálogo. Si falta una opción, se da de alta desde el mismo formulario. Un gasto nuevo propone **Alpodox** como quien paga. Las compras a proveedores no se cargan acá: viven en el producto y en Compras del proveedor.
+**Proveedor**, **Categoría** y el buscador de texto achican la lista y los totales de esta pantalla (gastado, inversiones y reinversión). El buscador mira la descripción y se aplica con **Buscar**. Recuperado en ventas no cambia: no es un gasto.
 
-Las compras de medias a Halfsock figuran acá como **un solo total por fecha** (categoría Medias: 12/08/2026 y 20/10/2026), solo la mercadería. El detalle por modelo, el costo por par y la ganancia del pack de 3 están en el producto y en Compras de Halfsock. Esos gastos no se borran al cargar los productos.
+**Categoría** y **Pagado por** se eligen de un catálogo. Si falta una opción, se da de alta desde el mismo formulario. Un gasto nuevo propone **Alpodox** como quien paga.
+
+Una compra a un proveedor (todos los productos de una misma fecha) suma **una sola fila** acá. El total es la mercadería, menos el descuento del día, más el envío. Al cambiar esas compras, el monto de la fila se actualiza solo. La descripción y quién pagó se pueden editar; la fila no se borra desde Gastos: se va cuando se quita la compra. El resto de los gastos (impuestos, envases, publicidad) sigue uno a uno.
+
+Las compras de Temu todavía no se enlazan: faltan productos cargados. Las de Halfsock quedan en categoría Medias e incluyen el envío del día. El detalle por modelo sigue en el producto y en Compras del proveedor.
 
 ## Recortar etiquetas
 
