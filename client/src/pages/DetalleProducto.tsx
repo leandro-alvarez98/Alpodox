@@ -55,8 +55,18 @@ function TablaPublicaciones({
   onEliminar: (fila: FilaPublicacionDetalle) => void;
 }) {
   return (
-    <div className="tabla-wrap tabla-publicaciones-acotada">
+    <div className="tabla-wrap tabla-publicaciones-acotada tabla-ajusta">
       <table className="tabla-publicaciones">
+        <colgroup>
+          <col className="col-numero" />
+          <col className="col-texto" />
+          <col className="col-pack" />
+          <col className="col-monto" />
+          <col className="col-monto" />
+          <col className="col-monto" />
+          <col className="col-relacion" />
+          <col className="col-acciones" />
+        </colgroup>
         <thead>
           <tr>
             <th>Número</th>
@@ -256,16 +266,27 @@ export function DetalleProducto({ id }: { id: string }) {
         <h2>Compras</h2>
       </div>
       <p className="nota">El costo por unidad sale del precio del paquete. El envío y el descuento del día se cargan en Compras del proveedor y no entran en este costo ni en la ganancia de la publicación.</p>
-      <div className="tabla-wrap tabla-compras">
+      <div className="tabla-wrap tabla-compras tabla-ajusta">
         <table>
+          <colgroup>
+            <col className="col-fecha" />
+            <col className="col-texto" />
+            <col className="col-cant col-oculta-1200" />
+            <col className="col-cant" />
+            <col className="col-monto" />
+            <col className="col-monto col-oculta-1200" />
+            <col className="col-cant" />
+            <col className="col-monto" />
+            <col className="col-acciones" />
+          </colgroup>
           <thead>
             <tr>
               <th>Fecha</th>
               <th>Proveedor</th>
-              <th>Unidades por paquete</th>
+              <th className="col-oculta-1200">Unidades por paquete</th>
               <th>Cantidad de paquetes</th>
               <th>Costo por paquete</th>
-              <th>Costo total</th>
+              <th className="col-oculta-1200">Costo total</th>
               <th>Unidades totales</th>
               <th>Costo por unidad</th>
               <th className="th-accion">
@@ -280,10 +301,10 @@ export function DetalleProducto({ id }: { id: string }) {
               <tr key={fila.id}>
                 <td>{dia(fila.fecha)}</td>
                 <td>{fila.proveedor || "Sin asignar"}</td>
-                <td>{cantidad(fila.unidadesPorPaquete)}</td>
+                <td className="col-oculta-1200">{cantidad(fila.unidadesPorPaquete)}</td>
                 <td>{cantidad(fila.cantidadPaquetes)}</td>
                 <td>{moneda(fila.costoPorPaquete)}</td>
-                <td>{moneda(fila.costoTotal)}</td>
+                <td className="col-oculta-1200">{moneda(fila.costoTotal)}</td>
                 <td>{cantidad(fila.unidadesTotales)}</td>
                 <td>{moneda(fila.costoPorUnidad)}</td>
                 <td>

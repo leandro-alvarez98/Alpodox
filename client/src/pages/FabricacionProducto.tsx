@@ -46,8 +46,18 @@ function TablaPublicaciones({
   onEliminar: (fila: FilaPublicacionDetalle) => void;
 }) {
   return (
-    <div className="tabla-wrap tabla-publicaciones-acotada">
+    <div className="tabla-wrap tabla-publicaciones-acotada tabla-ajusta">
       <table className="tabla-publicaciones">
+        <colgroup>
+          <col className="col-numero" />
+          <col className="col-texto" />
+          <col className="col-pack" />
+          <col className="col-monto" />
+          <col className="col-monto" />
+          <col className="col-monto" />
+          <col className="col-relacion" />
+          <col className="col-acciones" />
+        </colgroup>
         <thead>
           <tr>
             <th>Número</th>

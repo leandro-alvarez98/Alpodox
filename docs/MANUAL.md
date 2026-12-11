@@ -31,14 +31,14 @@ Vista de un producto comprado a proveedores: compras del producto y publicacione
 - **Compras**: historial de compras con costos por unidad, lo más reciente arriba. Ese costo es solo el de la mercadería (precio del paquete dividido por las unidades). El envío y el descuento del día no se prorratean acá. **+ Nueva compra** está en la cabecera de la grilla.
 - **Publicaciones**: precio publicado, total recibido, ganancia y relación ganancia/costo. Se ven de a una cuenta, con las pestañas **Alpodox** y **ALP**, para que la grilla use todo el ancho (en el celular y en pantallas angostas). En medias, la publicación es un pack de 3 pares: la ganancia usa el costo de esos 3 pares, sin el flete. **+ Nueva publicación** carga en la cuenta que está abierta.
 - En esta pantalla no se elimina el producto: eso se hace desde el dashboard.
-- Las grillas tienen altura fija; si hay muchas filas, el scroll es dentro de cada tabla.
+- Las grillas entran en el ancho de la pantalla: si el título es largo, sigue en la línea de abajo. En una ventana más chica (menos de 1200 px) la página se recorre hacia abajo y, en compras, no se muestran unidades por paquete ni costo total. Si hay muchas filas, el scroll es dentro de cada tabla.
 
 ## Fabricación propia del producto (`/producto/.../fabricacion`)
 
 Vista de productos que fabrican (discos abrasivos y otros que marques como fabricación propia). No tiene compras ni proveedor. La foto se cambia con **Cambiar foto**, al lado de la imagen.
 
 - **Costos del envase**: conceptos y montos que suman el costo de fabricación (como en el Excel: bolsas, etiqueta, potes, etc.). La tabla es **compartida** por todos los discos del mismo envase (100 o 30 unidades); al cambiar un costo se recalcula la ganancia de todas esas variantes.
-- **Publicaciones**: mismas columnas que en el detalle de compra, también con pestañas **Alpodox** y **ALP** (una cuenta a la vez, a ancho completo). El costo base sale de la receta del envase, no de compras.
+- **Publicaciones**: mismas columnas que en el detalle de compra, también con pestañas **Alpodox** y **ALP** (una cuenta a la vez, a ancho completo). En una ventana más chica la página se recorre hacia abajo, igual que en el detalle. El costo base sale de la receta del envase, no de compras.
 
 ## Crear producto
 
