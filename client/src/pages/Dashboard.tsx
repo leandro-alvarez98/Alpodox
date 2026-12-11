@@ -8,6 +8,7 @@ import {
   type FilaDashboard,
   type ResumenDashboard,
 } from "../api";
+import { achicarImagen } from "../achicarImagen";
 import { filtrarFilasDashboard, hayFiltrosDashboardActivos } from "../filtrarDashboard";
 
 export function Dashboard() {
@@ -20,6 +21,7 @@ export function Dashboard() {
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [nombreEdit, setNombreEdit] = useState("");
   const [detalleEdit, setDetalleEdit] = useState("");
+  const [imagenEdit, setImagenEdit] = useState<File | null>(null);
   const [guardando, setGuardando] = useState(false);
   const dialogEditar = useRef<HTMLDialogElement>(null);
 
@@ -67,6 +69,7 @@ export function Dashboard() {
     setEditandoId(fila.productoId);
     setNombreEdit(fila.nombre);
     setDetalleEdit(fila.detalle);
+    setImagenEdit(null);
     dialogEditar.current?.showModal();
   }
 
@@ -74,6 +77,7 @@ export function Dashboard() {
     setEditandoId(null);
     setNombreEdit("");
     setDetalleEdit("");
+    setImagenEdit(null);
     dialogEditar.current?.close();
   }
 
@@ -83,7 +87,8 @@ export function Dashboard() {
     setError("");
     setGuardando(true);
     try {
-      await actualizarProducto(editandoId, { nombre: nombreEdit, detalle: detalleEdit });
+      const imagen = imagenEdit ? await achicarImagen(imagenEdit) : null;
+      await actualizarProducto(editandoId, { nombre: nombreEdit, detalle: detalleEdit, imagen });
       cerrarEditar();
       recargar();
     } catch (causa: unknown) {
@@ -254,6 +259,10 @@ export function Dashboard() {
             <label>
               Detalle
               <input value={detalleEdit} onChange={(evento) => setDetalleEdit(evento.target.value)} />
+            </label>
+            <label>
+              Foto
+              <input type="file" accept="image/*" onChange={(evento) => setImagenEdit(evento.target.files?.[0] ?? null)} />
             </label>
           </div>
           <div className="acciones">

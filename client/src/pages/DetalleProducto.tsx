@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { achicarImagen } from "../achicarImagen";
+import { CambiarFoto } from "../components/CambiarFoto";
 import { SelectorProveedor } from "../components/SelectorProveedor";
 import {
   actualizarCompra,
+  actualizarProducto,
   actualizarPublicacion,
   agregarCompra,
   agregarPublicacion,
@@ -9,7 +12,6 @@ import {
   eliminarPublicacion,
   cantidad,
   compraVacia,
-  eliminarProducto,
   moneda,
   obtenerProducto,
   publicacionVacia,
@@ -43,10 +45,12 @@ function publicacionAForm(fila: FilaPublicacionDetalle): PublicacionForm {
 
 function TablaPublicaciones({
   filas,
+  onNueva,
   onEditar,
   onEliminar,
 }: {
   filas: FilaPublicacionDetalle[];
+  onNueva: () => void;
   onEditar: (fila: FilaPublicacionDetalle) => void;
   onEliminar: (fila: FilaPublicacionDetalle) => void;
 }) {
@@ -62,7 +66,9 @@ function TablaPublicaciones({
             <th>Total recibido</th>
             <th>Ganancia</th>
             <th>Ganancia / costo</th>
-            <th></th>
+            <th className="th-accion">
+              <button type="button" className="boton" onClick={onNueva}>+ Nueva publicación</button>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -102,7 +108,7 @@ export function DetalleProducto({ id }: { id: string }) {
   const [cuentaNueva, setCuentaNueva] = useState<CuentaMl>("Alpodox");
   const [publicacion, setPublicacion] = useState<PublicacionForm>(publicacionVacia());
   const [guardandoPublicacion, setGuardandoPublicacion] = useState(false);
-  const [eliminando, setEliminando] = useState(false);
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
   const dialogCompra = useRef<HTMLDialogElement>(null);
   const dialogPublicacion = useRef<HTMLDialogElement>(null);
 
@@ -188,24 +194,25 @@ export function DetalleProducto({ id }: { id: string }) {
       .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudo eliminar la publicación."));
   }
 
-  function abrirNuevaPublicacion() {
+  function abrirNuevaPublicacion(cuenta: CuentaMl) {
     setEditandoPublicacionId(null);
-    setPublicacion(publicacionVacia(cuentaNueva));
+    setCuentaNueva(cuenta);
+    setPublicacion(publicacionVacia(cuenta));
     dialogPublicacion.current?.showModal();
   }
 
-  async function pedirEliminar() {
+  async function cambiarFoto(archivo: File) {
     if (!datos) return;
-    const mensaje = `¿Eliminar "${datos.nombre}"?\nNo se borra de la base: deja de mostrarse en el dashboard.`;
-    if (!window.confirm(mensaje)) return;
     setError("");
-    setEliminando(true);
+    setSubiendoFoto(true);
     try {
-      await eliminarProducto(id);
-      window.location.assign("/");
+      const imagen = await achicarImagen(archivo);
+      await actualizarProducto(id, { nombre: datos.nombre, detalle: datos.detalle, imagen });
+      setDatos(await obtenerProducto(id));
     } catch (causa: unknown) {
-      setError(causa instanceof Error ? causa.message : "No se pudo eliminar el producto.");
-      setEliminando(false);
+      setError(causa instanceof Error ? causa.message : "No se pudo cambiar la foto.");
+    } finally {
+      setSubiendoFoto(false);
     }
   }
 
@@ -216,7 +223,7 @@ export function DetalleProducto({ id }: { id: string }) {
     <section className="pantalla">
       <header className="encabezado">
         <div className="producto-cabeza">
-          {datos.imagen ? <img className="foto foto-grande" src={`/imagenes/${datos.imagen}`} alt="" /> : <span className="sin-foto">Sin foto</span>}
+          <CambiarFoto imagen={datos.imagen} ocupado={subiendoFoto} onArchivo={(archivo) => void cambiarFoto(archivo)} />
           <div>
             <h1>{datos.nombre}</h1>
             <p>{datos.detalle}</p>
@@ -228,14 +235,15 @@ export function DetalleProducto({ id }: { id: string }) {
             <strong>{Number.isFinite(datos.unidadesTotales) ? cantidad(datos.unidadesTotales) : "—"}</strong>
           </article>
           <article>
+            <span>Precio promedio</span>
+            <strong>{Number.isFinite(datos.precioPromedio) ? moneda(datos.precioPromedio) : "—"}</strong>
+          </article>
+          <article>
             <span>Total invertido</span>
             <strong>{Number.isFinite(datos.totalInvertido) ? moneda(datos.totalInvertido) : "—"}</strong>
           </article>
         </div>
         <div className="acciones">
-          <button type="button" className="secundario" disabled={eliminando} onClick={() => void pedirEliminar()}>
-            {eliminando ? "Eliminando…" : "Eliminar producto"}
-          </button>
           <a className="secundario enlace" href="/">Volver</a>
         </div>
       </header>
@@ -243,9 +251,6 @@ export function DetalleProducto({ id }: { id: string }) {
       <div className="cuerpo cuerpo-detalle">
       <div className="barra-grilla">
         <h2>Compras</h2>
-        <button type="button" className="boton" onClick={() => { setEditandoId(null); setCompra(compraVacia()); dialogCompra.current?.showModal(); }}>
-          + Nueva compra
-        </button>
       </div>
       <p className="nota">El costo por unidad sale del precio del paquete. El envío del día se carga en Compras del proveedor y no entra en este costo ni en la ganancia de la publicación.</p>
       <div className="tabla-wrap tabla-compras">
@@ -260,7 +265,11 @@ export function DetalleProducto({ id }: { id: string }) {
               <th>Costo total</th>
               <th>Unidades totales</th>
               <th>Costo por unidad</th>
-              <th></th>
+              <th className="th-accion">
+                <button type="button" className="boton" onClick={() => { setEditandoId(null); setCompra(compraVacia()); dialogCompra.current?.showModal(); }}>
+                  + Nueva compra
+                </button>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -314,18 +323,15 @@ export function DetalleProducto({ id }: { id: string }) {
 
       <div className="barra-grilla">
         <h2>Publicaciones en Mercado Libre</h2>
-        <button type="button" className="boton" onClick={abrirNuevaPublicacion}>
-          + Nueva publicación
-        </button>
       </div>
       <div className="publicaciones-cuentas">
         <section>
           <h3>Alpodox</h3>
-          <TablaPublicaciones filas={publicacionesAlpodox} onEditar={abrirEditarPublicacion} onEliminar={pedirEliminarPublicacion} />
+          <TablaPublicaciones filas={publicacionesAlpodox} onNueva={() => abrirNuevaPublicacion("Alpodox")} onEditar={abrirEditarPublicacion} onEliminar={pedirEliminarPublicacion} />
         </section>
         <section>
           <h3>ALP</h3>
-          <TablaPublicaciones filas={publicacionesAlp} onEditar={abrirEditarPublicacion} onEliminar={pedirEliminarPublicacion} />
+          <TablaPublicaciones filas={publicacionesAlp} onNueva={() => abrirNuevaPublicacion("ALP")} onEditar={abrirEditarPublicacion} onEliminar={pedirEliminarPublicacion} />
         </section>
       </div>
 

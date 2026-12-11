@@ -3,8 +3,9 @@ import { readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import multer from "multer";
 import { corregirCarpeta, corregirResolucion } from "./corregirVideo.js";
+import { elegirCarpeta } from "./elegirCarpeta.js";
 import { recortarCarpeta } from "./recortarEtiqueta.js";
-import { actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, crearCostoFabricacion, crearGasto, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCompra, eliminarCostoFabricacion, eliminarGasto, eliminarProducto, eliminarPublicacion, guardarEnvioCompra, listarGastos, listarPresentaciones, listarProveedoresResumen, origenDeProducto, recuperadoEnVentas, resumen, subirImagen, urlImagen, vistaProveedor } from "./db.js";
+import { actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, crearCategoriaGasto, crearCostoFabricacion, crearGasto, crearPagador, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCompra, eliminarCostoFabricacion, eliminarGasto, eliminarProducto, eliminarPublicacion, guardarEnvioCompra, listarCategoriasGasto, listarGastos, listarPagadores, listarPresentaciones, listarProveedoresResumen, origenDeProducto, recuperadoEnVentas, resumen, subirImagen, urlImagen, vistaProveedor } from "./db.js";
 import { abrirSesion, cerrarSesion, claveCorrecta, exigirSesion, haySesion } from "./sesion.js";
 import type { CompraInput, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, GastoInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
 
@@ -295,16 +296,43 @@ app.delete("/api/costos-fabricacion/:id", async (req, res) => {
   }
 });
 
-app.patch("/api/productos/:id", async (req, res) => {
+app.patch("/api/productos/:id", (req, res, next) => {
+  const tipo = String(req.headers["content-type"] ?? "");
+  if (tipo.includes("multipart/form-data")) {
+    imagenes.single("imagen")(req, res, next);
+    return;
+  }
+  next();
+}, async (req, res) => {
+  let imagenNueva: string | null = null;
   try {
     const cuerpo = req.body as { nombre?: unknown; detalle?: unknown };
-    await actualizarProducto(req.params.id, {
+    if (req.file) imagenNueva = await subirImagen(req.file);
+    const anterior = await actualizarProducto(req.params.id, {
       nombre: String(cuerpo.nombre ?? ""),
       detalle: String(cuerpo.detalle ?? ""),
+      imagen: imagenNueva,
     });
+    if (anterior && imagenNueva && anterior !== imagenNueva) await borrarImagen(anterior).catch(() => undefined);
     res.json({ ok: true });
   } catch (error) {
+    if (imagenNueva) await borrarImagen(imagenNueva).catch(() => undefined);
     res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar el producto.") });
+  }
+});
+
+app.post("/api/sistema/elegir-carpeta", async (req, res) => {
+  const host = req.hostname;
+  if (host !== "localhost" && host !== "127.0.0.1") {
+    res.status(400).json({ error: "El explorador solo se abre con Alpodox en esta PC." });
+    return;
+  }
+  try {
+    const inicial = String((req.body as { carpeta?: unknown }).carpeta ?? "");
+    const carpeta = await elegirCarpeta(inicial);
+    res.json({ carpeta });
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo abrir el explorador.") });
   }
 });
 
@@ -326,6 +354,32 @@ function compraDesdeCuerpo(cuerpo: CompraInput): CompraInput {
     costoPorPaquete: numero(cuerpo.costoPorPaquete, "Costo por paquete"),
   };
 }
+
+app.get("/api/gastos/categorias", async (_req, res) => {
+  res.json({ categorias: await listarCategoriasGasto() });
+});
+
+app.post("/api/gastos/categorias", async (req, res) => {
+  try {
+    const nombre = String((req.body as { nombre?: string }).nombre ?? "");
+    res.status(201).json(await crearCategoriaGasto(nombre));
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo dar de alta la categoría.") });
+  }
+});
+
+app.get("/api/gastos/pagadores", async (_req, res) => {
+  res.json({ pagadores: await listarPagadores() });
+});
+
+app.post("/api/gastos/pagadores", async (req, res) => {
+  try {
+    const nombre = String((req.body as { nombre?: string }).nombre ?? "");
+    res.status(201).json(await crearPagador(nombre));
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo dar de alta el pagador.") });
+  }
+});
 
 app.get("/api/proveedores", async (_req, res) => {
   res.json({ proveedores: await listarProveedoresResumen() });

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { achicarImagen } from "../achicarImagen";
+import { CambiarFoto } from "../components/CambiarFoto";
 import {
+  actualizarProducto,
   actualizarCostoFabricacion,
   actualizarPublicacionFabricacion,
   agregarPublicacionFabricacion,
@@ -100,6 +103,7 @@ export function FabricacionProducto({ id }: { id: string }) {
   const [valorCosto, setValorCosto] = useState("");
   const [guardandoCosto, setGuardandoCosto] = useState(false);
   const [eliminando, setEliminando] = useState(false);
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
   const dialogPublicacion = useRef<HTMLDialogElement>(null);
   const dialogCosto = useRef<HTMLDialogElement>(null);
 
@@ -138,6 +142,21 @@ export function FabricacionProducto({ id }: { id: string }) {
       setError(causa instanceof Error ? causa.message : "No se pudo guardar la publicación.");
     } finally {
       setGuardandoPublicacion(false);
+    }
+  }
+
+  async function cambiarFoto(archivo: File) {
+    if (!datos) return;
+    setError("");
+    setSubiendoFoto(true);
+    try {
+      const imagen = await achicarImagen(archivo);
+      await actualizarProducto(id, { nombre: datos.nombre, detalle: datos.detalle, imagen });
+      recargar();
+    } catch (causa: unknown) {
+      setError(causa instanceof Error ? causa.message : "No se pudo cambiar la foto.");
+    } finally {
+      setSubiendoFoto(false);
     }
   }
 
@@ -250,13 +269,16 @@ export function FabricacionProducto({ id }: { id: string }) {
   return (
     <section className="pantalla">
       <header className="encabezado">
-        <div>
+        <div className="producto-cabeza">
+          <CambiarFoto imagen={datos.imagen} ocupado={subiendoFoto} onArchivo={(archivo) => void cambiarFoto(archivo)} />
+          <div>
           <h1>{datos.nombre}</h1>
           <p>
             Fabricación propia · grano {datos.grano} · {datos.diametroMm} mm · {datos.presentacion.nombre} (
             {datos.presentacion.cantidadDiscos} discos). Costo del envase: {moneda(datos.costoFabricacion)}.
           </p>
           <p className="detalle">{datos.detalle}</p>
+          </div>
         </div>
         <div className="acciones-encabezado">
           <a className="secundario enlace" href="/">

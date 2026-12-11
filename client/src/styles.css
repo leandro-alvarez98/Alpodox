@@ -221,6 +221,9 @@ th {
 .foto { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; background: #eee; }
 .foto-grande { width: 84px; height: 84px; }
 .producto-cabeza { display: flex; gap: 14px; align-items: center; }
+.foto-producto { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.boton-archivo { font-size: 0.78rem; padding: 4px 8px; }
+.th-accion { text-align: right; white-space: nowrap; }
 .enlace { text-decoration: none; }
 .barra-grilla {
   flex: none;
@@ -233,6 +236,7 @@ th {
 
 .barra-grilla h2 { margin: 0; }
 
+.sin-foto-grande { width: 84px; height: 84px; }
 .sin-foto {
   display: inline-flex;
   width: 56px;

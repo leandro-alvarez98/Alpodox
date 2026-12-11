@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { recortarCarpetaEtiquetas } from "../api";
+import { elegirCarpeta, recortarCarpetaEtiquetas } from "../api";
 
 const CARPETA_INICIAL = "E:\\ALPODOX\\Etiquetas";
 
@@ -13,6 +13,20 @@ export function Etiquetas() {
   const [avisos, setAvisos] = useState<{ nombre: string; texto: string }[]>([]);
   const [error, setError] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const [eligiendo, setEligiendo] = useState(false);
+
+  async function buscarCarpeta() {
+    setError("");
+    setEligiendo(true);
+    try {
+      const elegida = await elegirCarpeta(carpeta);
+      if (elegida) setCarpeta(elegida);
+    } catch (causa: unknown) {
+      setError(causa instanceof Error ? causa.message : "No se pudo abrir el explorador.");
+    } finally {
+      setEligiendo(false);
+    }
+  }
 
   async function recortar() {
     setError("");
@@ -54,9 +68,12 @@ export function Etiquetas() {
           <>
             <label>
               Carpeta
-              <input value={carpeta} onChange={(evento) => setCarpeta(evento.target.value)} disabled={ocupado} />
+              <input value={carpeta} onChange={(evento) => setCarpeta(evento.target.value)} disabled={ocupado || eligiendo} />
             </label>
             <div className="acciones">
+              <button className="secundario" type="button" onClick={() => void buscarCarpeta()} disabled={ocupado || eligiendo}>
+                {eligiendo ? "Abriendo…" : "Elegir carpeta"}
+              </button>
               <button className="boton" type="button" onClick={recortar} disabled={ocupado}>
                 {ocupado ? "Recortando…" : "Recortar etiquetas"}
               </button>

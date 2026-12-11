@@ -1,5 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { actualizarGasto, crearGasto, eliminarGasto, hoy, moneda, obtenerGastos, type Gasto } from "../api";
+import { SelectorCatalogo } from "../components/SelectorCatalogo";
+import {
+  actualizarGasto,
+  crearCategoriaGasto,
+  crearGasto,
+  crearPagador,
+  eliminarGasto,
+  hoy,
+  listarCategoriasGasto,
+  listarPagadores,
+  moneda,
+  obtenerGastos,
+  type Gasto,
+} from "../api";
 
 function dia(fecha: string): string {
   const [anio, mes, diaMes] = fecha.split("-");
@@ -7,7 +20,7 @@ function dia(fecha: string): string {
   return `${diaMes}/${mes}/${anio}`;
 }
 
-const vacio = { fecha: hoy(), categoria: "", descripcion: "", cantidad: "1", precio: "", pagadoPor: "" };
+const vacio = { fecha: hoy(), categoria: "", descripcion: "", cantidad: "1", precio: "", pagadoPor: "Alpodox" };
 
 function totalPorPagador(lista: Gasto[], pagador: string): number {
   const clave = pagador.trim().toLowerCase();
@@ -201,10 +214,16 @@ export function Gastos() {
               Fecha
               <input type="date" value={form.fecha} onChange={(evento) => setForm({ ...form, fecha: evento.target.value })} required />
             </label>
-            <label>
-              Categoría
-              <input value={form.categoria} onChange={(evento) => setForm({ ...form, categoria: evento.target.value })} required />
-            </label>
+            <SelectorCatalogo
+              etiqueta="Categoría"
+              value={form.categoria}
+              onChange={(categoria) => setForm({ ...form, categoria })}
+              cargar={listarCategoriasGasto}
+              crear={crearCategoriaGasto}
+              textoAlta="Agregar categoría"
+              placeholderAlta="Nombre de la categoría"
+              elegirPrimero
+            />
             <label>
               Descripción
               <input value={form.descripcion} onChange={(evento) => setForm({ ...form, descripcion: evento.target.value })} required />
@@ -217,10 +236,15 @@ export function Gastos() {
               Precio
               <input inputMode="decimal" value={form.precio} onChange={(evento) => setForm({ ...form, precio: evento.target.value })} required />
             </label>
-            <label>
-              Pagado por
-              <input value={form.pagadoPor} onChange={(evento) => setForm({ ...form, pagadoPor: evento.target.value })} />
-            </label>
+            <SelectorCatalogo
+              etiqueta="Pagado por"
+              value={form.pagadoPor}
+              onChange={(pagadoPor) => setForm({ ...form, pagadoPor })}
+              cargar={listarPagadores}
+              crear={crearPagador}
+              textoAlta="Agregar pagador"
+              placeholderAlta="Nombre de quien paga"
+            />
           </div>
           <div className="acciones">
             <button className="boton" type="submit" disabled={guardando}>

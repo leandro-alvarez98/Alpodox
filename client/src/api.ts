@@ -93,6 +93,7 @@ export type DetalleProducto = {
   publicaciones: FilaPublicacionDetalle[];
   unidadesTotales: number;
   totalInvertido: number;
+  precioPromedio: number;
 };
 
 export type Presentacion = {
@@ -388,6 +389,55 @@ export async function listarProveedores(): Promise<ProveedorResumen[]> {
   return cuerpo.proveedores ?? [];
 }
 
+export type ItemCatalogo = { id: string; nombre: string };
+
+export async function listarCategoriasGasto(): Promise<ItemCatalogo[]> {
+  const respuesta = await pedir("/api/gastos/categorias");
+  if (!respuesta.ok) throw new Error("No se pudo leer el catálogo de categorías.");
+  const cuerpo = (await respuesta.json()) as { categorias: ItemCatalogo[] };
+  return cuerpo.categorias ?? [];
+}
+
+export async function crearCategoriaGasto(nombre: string): Promise<ItemCatalogo> {
+  const respuesta = await pedir("/api/gastos/categorias", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nombre }),
+  });
+  const cuerpo = (await respuesta.json()) as ItemCatalogo & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo dar de alta la categoría.");
+  return cuerpo;
+}
+
+export async function listarPagadores(): Promise<ItemCatalogo[]> {
+  const respuesta = await pedir("/api/gastos/pagadores");
+  if (!respuesta.ok) throw new Error("No se pudo leer el catálogo de pagadores.");
+  const cuerpo = (await respuesta.json()) as { pagadores: ItemCatalogo[] };
+  return cuerpo.pagadores ?? [];
+}
+
+export async function crearPagador(nombre: string): Promise<ItemCatalogo> {
+  const respuesta = await pedir("/api/gastos/pagadores", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nombre }),
+  });
+  const cuerpo = (await respuesta.json()) as ItemCatalogo & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo dar de alta el pagador.");
+  return cuerpo;
+}
+
+export async function elegirCarpeta(carpeta: string): Promise<string> {
+  const respuesta = await pedir("/api/sistema/elegir-carpeta", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ carpeta }),
+  });
+  const cuerpo = (await respuesta.json()) as { carpeta?: string; error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo abrir el explorador.");
+  return cuerpo.carpeta ?? "";
+}
+
 export async function crearProveedor(nombre: string): Promise<Proveedor> {
   const respuesta = await pedir("/api/proveedores", {
     method: "POST",
@@ -432,13 +482,21 @@ export async function eliminarCompra(id: string, productoId?: string): Promise<D
 
 export async function actualizarProducto(
   id: string,
-  datos: { nombre: string; detalle: string },
+  datos: { nombre: string; detalle: string; imagen?: File | null },
 ): Promise<void> {
-  const respuesta = await pedir(`/api/productos/${id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(datos),
-  });
+  let cuerpoPeticion: BodyInit;
+  const init: RequestInit = { method: "PATCH" };
+  if (datos.imagen) {
+    const form = new FormData();
+    form.set("nombre", datos.nombre);
+    form.set("detalle", datos.detalle);
+    form.set("imagen", datos.imagen);
+    cuerpoPeticion = form;
+  } else {
+    init.headers = { "Content-Type": "application/json" };
+    cuerpoPeticion = JSON.stringify({ nombre: datos.nombre, detalle: datos.detalle });
+  }
+  const respuesta = await pedir(`/api/productos/${id}`, { ...init, body: cuerpoPeticion });
   const cuerpo = (await respuesta.json()) as { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el producto.");
 }
