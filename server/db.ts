@@ -237,7 +237,7 @@ export async function resumen(): Promise<ResumenDashboard> {
       origen,
       imagen: producto.imagen,
       numerosPublicacion: numeros.join(", ") || "—",
-      titulo: principal?.titulo ?? "—",
+      titulo: principal?.titulo.trim() || "—",
       costoPorUnidad,
       costoPaqueteVenta: base,
       ganancia: gananciaPublicacion,

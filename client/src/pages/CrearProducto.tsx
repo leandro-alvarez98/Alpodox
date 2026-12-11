@@ -48,10 +48,6 @@ export function CrearProducto() {
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
     setError("");
-    if (!imagen) {
-      setError("Subí una foto del producto.");
-      return;
-    }
     const form = new FormData();
     form.set("nombre", nombre);
     form.set("detalle", detalle);
@@ -77,7 +73,7 @@ export function CrearProducto() {
     form.set("publicaciones", JSON.stringify(publicaciones));
     setGuardando(true);
     try {
-      form.set("imagen", await achicarImagen(imagen));
+      if (imagen) form.set("imagen", await achicarImagen(imagen));
       await crearProducto(form);
       window.location.assign("/");
     } catch (causa: unknown) {
@@ -120,7 +116,7 @@ export function CrearProducto() {
             </label>
             <label>
               Foto
-              <input type="file" accept="image/*" onChange={(evento) => setImagen(evento.target.files?.[0] ?? null)} required />
+              <input type="file" accept="image/*" onChange={(evento) => setImagen(evento.target.files?.[0] ?? null)} />
             </label>
           </div>
         </fieldset>
@@ -240,7 +236,6 @@ export function CrearProducto() {
                     value={publicacion.titulo}
                     onChange={(evento) => actualizar(indice, "titulo", evento.target.value)}
                     placeholder="Disco grano 120"
-                    required
                   />
                 </label>
                 <label>

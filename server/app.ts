@@ -133,11 +133,6 @@ function leerPublicaciones(body: Record<string, unknown>): PublicacionInput[] {
     precioPublicado: numero(item.precioPublicado, `Precio publicado (${indice + 1})`),
     totalRecibido: numero(item.totalRecibido, `Total recibido (${indice + 1})`),
   }));
-  for (const [indice, publicacion] of publicaciones.entries()) {
-    if (!publicacion.titulo) {
-      throw new Error(`Falta el título de la publicación ${indice + 1}.`);
-    }
-  }
   return publicaciones;
 }
 
@@ -236,14 +231,10 @@ app.get("/api/dashboard", async (_req, res) => {
 app.post("/api/productos", imagenes.single("imagen"), async (req, res) => {
   let imagen: string | null = null;
   try {
-    if (!req.file) {
-      res.status(400).json({ error: "Subí una foto del producto." });
-      return;
-    }
     const cuerpo = req.body as Record<string, unknown>;
     const origen = String(cuerpo.origen ?? "compra").trim();
     const producto = origen === "fabricacion" ? leerProductoFabricacion(cuerpo) : leerProductoCompra(cuerpo);
-    imagen = await subirImagen(req.file);
+    imagen = req.file ? await subirImagen(req.file) : null;
     if (origen === "fabricacion") {
       await crearProductoFabricacion(producto as NuevoProductoFabricacion, imagen);
     } else {

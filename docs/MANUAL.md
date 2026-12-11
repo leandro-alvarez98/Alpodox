@@ -42,11 +42,11 @@ Vista de productos que fabrican (discos abrasivos y otros que marques como fabri
 
 ## Crear producto
 
-Alta de producto con foto y publicaciones.
+Alta de producto con compras y publicaciones. La foto y el título de cada publicación se pueden dejar vacíos y completarlos después.
 
 - Por defecto: compras iniciales con proveedor en cada línea.
 - Con **Fabricación propia**: sin compras; cargás grano, diámetro y envase (cantidad de discos). El detalle de costos se completa en la pantalla de fabricación.
-- La foto se achica sola antes de subirla (lado más largo de 1600 px, en JPEG). El archivo no puede pasar de 4 MB.
+- Si hay foto, se achica sola antes de subirla (lado más largo de 1600 px, en JPEG). El archivo no puede pasar de 4 MB.
 
 ## Proveedores
 
