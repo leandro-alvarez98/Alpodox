@@ -106,6 +106,7 @@ export function DetalleProducto({ id }: { id: string }) {
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [editandoPublicacionId, setEditandoPublicacionId] = useState<string | null>(null);
   const [cuentaNueva, setCuentaNueva] = useState<CuentaMl>("Alpodox");
+  const [cuentaVista, setCuentaVista] = useState<CuentaMl>("Alpodox");
   const [publicacion, setPublicacion] = useState<PublicacionForm>(publicacionVacia());
   const [guardandoPublicacion, setGuardandoPublicacion] = useState(false);
   const [subiendoFoto, setSubiendoFoto] = useState(false);
@@ -180,6 +181,7 @@ export function DetalleProducto({ id }: { id: string }) {
 
   function abrirEditarPublicacion(fila: FilaPublicacionDetalle) {
     const cuenta = cuentaDe(fila);
+    setCuentaVista(cuenta);
     setCuentaNueva(cuenta);
     setEditandoPublicacionId(fila.id);
     setPublicacion(publicacionAForm(fila));
@@ -195,6 +197,7 @@ export function DetalleProducto({ id }: { id: string }) {
   }
 
   function abrirNuevaPublicacion(cuenta: CuentaMl) {
+    setCuentaVista(cuenta);
     setEditandoPublicacionId(null);
     setCuentaNueva(cuenta);
     setPublicacion(publicacionVacia(cuenta));
@@ -325,14 +328,16 @@ export function DetalleProducto({ id }: { id: string }) {
         <h2>Publicaciones en Mercado Libre</h2>
       </div>
       <div className="publicaciones-cuentas">
-        <section>
-          <h3>Alpodox</h3>
-          <TablaPublicaciones filas={publicacionesAlpodox} onNueva={() => abrirNuevaPublicacion("Alpodox")} onEditar={abrirEditarPublicacion} onEliminar={pedirEliminarPublicacion} />
-        </section>
-        <section>
-          <h3>ALP</h3>
-          <TablaPublicaciones filas={publicacionesAlp} onNueva={() => abrirNuevaPublicacion("ALP")} onEditar={abrirEditarPublicacion} onEliminar={pedirEliminarPublicacion} />
-        </section>
+        <div className="pestanas-cuenta" role="tablist">
+          <button type="button" role="tab" aria-selected={cuentaVista === "Alpodox"} className={cuentaVista === "Alpodox" ? "boton" : "texto"} onClick={() => setCuentaVista("Alpodox")}>Alpodox</button>
+          <button type="button" role="tab" aria-selected={cuentaVista === "ALP"} className={cuentaVista === "ALP" ? "boton" : "texto"} onClick={() => setCuentaVista("ALP")}>ALP</button>
+        </div>
+        <TablaPublicaciones
+          filas={cuentaVista === "Alpodox" ? publicacionesAlpodox : publicacionesAlp}
+          onNueva={() => abrirNuevaPublicacion(cuentaVista)}
+          onEditar={abrirEditarPublicacion}
+          onEliminar={pedirEliminarPublicacion}
+        />
       </div>
 
       {error && <p className="error">{error}</p>}

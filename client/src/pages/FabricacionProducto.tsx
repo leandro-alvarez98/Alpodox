@@ -96,6 +96,7 @@ export function FabricacionProducto({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [editandoPublicacionId, setEditandoPublicacionId] = useState<string | null>(null);
   const [cuentaNueva, setCuentaNueva] = useState<CuentaMl>("Alpodox");
+  const [cuentaVista, setCuentaVista] = useState<CuentaMl>("Alpodox");
   const [publicacion, setPublicacion] = useState<PublicacionForm>(publicacionVacia());
   const [guardandoPublicacion, setGuardandoPublicacion] = useState(false);
   const [editandoCostoId, setEditandoCostoId] = useState<string | null>(null);
@@ -161,6 +162,7 @@ export function FabricacionProducto({ id }: { id: string }) {
   }
 
   function abrirNuevaPublicacion(cuenta: CuentaMl) {
+    setCuentaVista(cuenta);
     setEditandoPublicacionId(null);
     setCuentaNueva(cuenta);
     setPublicacion(publicacionVacia(cuenta));
@@ -168,6 +170,7 @@ export function FabricacionProducto({ id }: { id: string }) {
   }
 
   function abrirEditarPublicacion(fila: FilaPublicacionDetalle) {
+    setCuentaVista(cuentaDe(fila));
     setEditandoPublicacionId(fila.id);
     setCuentaNueva(cuentaDe(fila));
     setPublicacion(publicacionAForm(fila));
@@ -343,32 +346,21 @@ export function FabricacionProducto({ id }: { id: string }) {
         </section>
 
         <section className="publicaciones-cuentas">
-          <div>
-            <div className="barra-grilla">
-              <h2>Publicaciones · Alpodox</h2>
-              <button type="button" className="secundario" onClick={() => abrirNuevaPublicacion("Alpodox")}>
-                Nueva publicación
-              </button>
-            </div>
-            <TablaPublicaciones
-              filas={publicacionesAlpodox}
-              onEditar={abrirEditarPublicacion}
-              onEliminar={(fila) => void pedirEliminarPublicacion(fila)}
-            />
+          <div className="barra-grilla">
+            <h2>Publicaciones</h2>
+            <button type="button" className="secundario" onClick={() => abrirNuevaPublicacion(cuentaVista)}>
+              Nueva publicación
+            </button>
           </div>
-          <div>
-            <div className="barra-grilla">
-              <h2>Publicaciones · ALP</h2>
-              <button type="button" className="secundario" onClick={() => abrirNuevaPublicacion("ALP")}>
-                Nueva publicación
-              </button>
-            </div>
-            <TablaPublicaciones
-              filas={publicacionesAlp}
-              onEditar={abrirEditarPublicacion}
-              onEliminar={(fila) => void pedirEliminarPublicacion(fila)}
-            />
+          <div className="pestanas-cuenta" role="tablist">
+            <button type="button" role="tab" aria-selected={cuentaVista === "Alpodox"} className={cuentaVista === "Alpodox" ? "boton" : "texto"} onClick={() => setCuentaVista("Alpodox")}>Alpodox</button>
+            <button type="button" role="tab" aria-selected={cuentaVista === "ALP"} className={cuentaVista === "ALP" ? "boton" : "texto"} onClick={() => setCuentaVista("ALP")}>ALP</button>
           </div>
+          <TablaPublicaciones
+            filas={cuentaVista === "Alpodox" ? publicacionesAlpodox : publicacionesAlp}
+            onEditar={abrirEditarPublicacion}
+            onEliminar={(fila) => void pedirEliminarPublicacion(fila)}
+          />
         </section>
       </div>
 

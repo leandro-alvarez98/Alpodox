@@ -151,15 +151,20 @@ input, select {
 }
 
 .publicaciones-cuentas {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: minmax(0, 1fr);
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin-top: 8px;
   min-width: 0;
   flex: 1;
   min-height: 0;
-  align-items: stretch;
+}
+
+.pestanas-cuenta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: none;
 }
 
 .publicaciones-cuentas h3 {
@@ -182,7 +187,7 @@ input, select {
 
 .publicaciones-cuentas .tabla-publicaciones .celda-titulo {
   white-space: normal;
-  max-width: min(28vw, 220px);
+  max-width: min(40vw, 360px);
 }
 
 .publicaciones-cuentas .tabla-publicaciones th:last-child,
@@ -203,6 +208,37 @@ input, select {
 }
 
 table { width: max-content; min-width: 100%; border-collapse: collapse; }
+
+.tabla-dashboard {
+  overflow-x: hidden;
+}
+
+.tabla-dashboard table {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  table-layout: fixed;
+}
+
+.tabla-dashboard th,
+.tabla-dashboard td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.tabla-dashboard .col-foto { width: 72px; }
+.tabla-dashboard .col-proveedor { width: 11%; }
+.tabla-dashboard .col-monto { width: 7.5rem; }
+.tabla-dashboard .col-relacion { width: 6rem; }
+.tabla-dashboard .col-acciones { width: 11.5rem; }
+
+.tabla-dashboard td:nth-child(n + 5) {
+  white-space: nowrap;
+}
+
+.tabla-dashboard .celda-acciones {
+  white-space: nowrap;
+}
 
 th, td { text-align: left; padding: 10px 12px; vertical-align: middle; border-bottom: 1px solid #eee6da; white-space: nowrap; }
 
@@ -394,12 +430,16 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 
 @media (max-width: 800px) {
-  .resumen, .filtros, .grilla, .publicaciones-cuentas { grid-template-columns: 1fr; }
+  .col-oculta-angosta { display: none; }
+  .tabla-dashboard col.col-oculta-angosta { width: 0; }
+  .tabla-dashboard .col-monto { width: 6.5rem; }
+  .tabla-dashboard .col-acciones { width: 8.5rem; }
+  .resumen, .filtros, .grilla { grid-template-columns: 1fr; }
   .encabezado { flex-direction: column; align-items: flex-start; }
   nav { flex-wrap: wrap; }
   .app { height: auto; min-height: 100%; overflow: visible; }
   .pantalla, .cuerpo, .cuerpo-detalle { flex: none; overflow: visible; }
-  .publicaciones-cuentas { flex: none; grid-template-rows: none; }
+  .publicaciones-cuentas { flex: none; }
   .tabla-wrap,
   .publicaciones-cuentas .tabla-wrap.tabla-publicaciones-acotada { flex: none; max-height: 70vh; }
 }

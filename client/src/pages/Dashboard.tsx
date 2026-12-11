@@ -201,8 +201,19 @@ export function Dashboard() {
       )}
 
       {filas.length > 0 && (
-        <div className="tabla-wrap">
+        <div className="tabla-wrap tabla-dashboard">
           <table>
+            <colgroup>
+              <col className="col-foto" />
+              <col className="col-texto" />
+              <col className="col-proveedor" />
+              <col className="col-texto" />
+              <col className="col-monto" />
+              <col className="col-monto col-oculta-angosta" />
+              <col className="col-monto" />
+              <col className="col-relacion col-oculta-angosta" />
+              <col className="col-acciones" />
+            </colgroup>
             <thead>
               <tr>
                 <th>Foto</th>
@@ -210,9 +221,9 @@ export function Dashboard() {
                 <th>Proveedor</th>
                 <th>Publicación principal</th>
                 <th>Costo por unidad</th>
-                <th>Costo por paquete (venta)</th>
+                <th className="col-oculta-angosta">Costo por paquete (venta)</th>
                 <th>Ganancia</th>
-                <th>Ganancia / costo</th>
+                <th className="col-oculta-angosta">Ganancia / costo</th>
                 <th></th>
               </tr>
             </thead>
@@ -302,10 +313,10 @@ function Fila({
       <td>{fila.proveedor || "Sin asignar"}</td>
       <td>{fila.titulo}</td>
       <td>{moneda(fila.costoPorUnidad)}</td>
-      <td>{moneda(fila.costoPaqueteVenta)}</td>
+      <td className="col-oculta-angosta">{moneda(fila.costoPaqueteVenta)}</td>
       <td>{moneda(fila.ganancia)}</td>
-      <td>{cantidad(fila.relacion)}</td>
-      <td onClick={(evento) => evento.stopPropagation()}>
+      <td className="col-oculta-angosta">{cantidad(fila.relacion)}</td>
+      <td className="celda-acciones" onClick={(evento) => evento.stopPropagation()}>
         <button type="button" className="texto" onClick={onEditar}>Editar</button>
         <button type="button" className="texto" onClick={onEliminar}>Eliminar</button>
       </td>

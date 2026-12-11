@@ -16,7 +16,7 @@ Las fotos de los productos son públicas (se ven en la app). Las etiquetas de en
 
 ## Dashboard
 
-Lista productos con resumen de costos y ganancia de la publicación principal. Cada fila es un producto. El detalle muestra todas las publicaciones por cuenta.
+Lista productos con resumen de costos y ganancia de la publicación principal. Cada fila es un producto. La grilla entra en el ancho de la pantalla: si el nombre o la publicación son largos, el texto sigue en la línea de abajo. En el celular no se muestran el costo por paquete ni la relación ganancia/costo. El detalle muestra todas las publicaciones por cuenta.
 
 - **Editar** en la grilla: cambia nombre, detalle y, si elegís un archivo, la foto del producto (no abre el detalle).
 - **Eliminar**: baja lógica; deja de mostrarse pero no borra historial en la base.
@@ -29,7 +29,7 @@ Vista de un producto comprado a proveedores: compras del producto y publicacione
 - Al lado de la foto, **Cambiar foto** reemplaza la imagen. Si todavía no hay foto, el mismo botón la carga.
 - Junto a las unidades totales se ve el **precio promedio**: lo invertido en mercadería dividido por las unidades compradas. No es el precio publicado.
 - **Compras**: historial de compras con costos por unidad, lo más reciente arriba. Ese costo es solo el de la mercadería (precio del paquete dividido por las unidades). El envío y el descuento del día no se prorratean acá. **+ Nueva compra** está en la cabecera de la grilla.
-- **Publicaciones**: precio publicado, total recibido, ganancia y relación ganancia/costo. En medias, la publicación es un pack de 3 pares: la ganancia usa el costo de esos 3 pares, sin el flete. **+ Nueva publicación** está en la cabecera de cada cuenta.
+- **Publicaciones**: precio publicado, total recibido, ganancia y relación ganancia/costo. Se ven de a una cuenta, con las pestañas **Alpodox** y **ALP**, para que la grilla use todo el ancho (en el celular y en pantallas angostas). En medias, la publicación es un pack de 3 pares: la ganancia usa el costo de esos 3 pares, sin el flete. **+ Nueva publicación** carga en la cuenta que está abierta.
 - En esta pantalla no se elimina el producto: eso se hace desde el dashboard.
 - Las grillas tienen altura fija; si hay muchas filas, el scroll es dentro de cada tabla.
 
@@ -38,7 +38,7 @@ Vista de un producto comprado a proveedores: compras del producto y publicacione
 Vista de productos que fabrican (discos abrasivos y otros que marques como fabricación propia). No tiene compras ni proveedor. La foto se cambia con **Cambiar foto**, al lado de la imagen.
 
 - **Costos del envase**: conceptos y montos que suman el costo de fabricación (como en el Excel: bolsas, etiqueta, potes, etc.). La tabla es **compartida** por todos los discos del mismo envase (100 o 30 unidades); al cambiar un costo se recalcula la ganancia de todas esas variantes.
-- **Publicaciones**: mismas columnas que en el detalle de compra; el costo base sale de la receta del envase, no de compras.
+- **Publicaciones**: mismas columnas que en el detalle de compra, también con pestañas **Alpodox** y **ALP** (una cuenta a la vez, a ancho completo). El costo base sale de la receta del envase, no de compras.
 
 ## Crear producto
 
@@ -79,7 +79,7 @@ Gastos del negocio fuera del detalle de cada producto. Lo más reciente queda ar
 
 Una compra a un proveedor (todos los productos de una misma fecha) suma **una sola fila** acá. El total es la mercadería, menos el descuento del día, más el envío. Al cambiar esas compras, el monto de la fila se actualiza solo. La descripción y quién pagó se pueden editar; la fila no se borra desde Gastos: se va cuando se quita la compra. El resto de los gastos (impuestos, envases, publicidad) sigue uno a uno.
 
-Las compras de Temu todavía no se enlazan: faltan productos cargados. Las de Halfsock quedan en categoría Medias e incluyen el envío del día. El detalle por modelo sigue en el producto y en Compras del proveedor.
+Los vástagos de Temu ya están en el catálogo. Un día de compra en Temu no genera fila en Gastos: el gasto de Temu, si se anota, se carga a mano. Las de Halfsock quedan en categoría Medias e incluyen el envío del día. El detalle por modelo sigue en el producto y en Compras del proveedor.
 
 ## Recortar etiquetas
 
