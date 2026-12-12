@@ -194,7 +194,7 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
               <span>Publicaciones</span>
               <strong>{datos.cantidadPublicaciones}</strong>
             </article>
-            <article>
+            <article className="ancho">
               <span>Total invertido</span>
               <strong>{moneda(datos.totalInvertido)}</strong>
             </article>

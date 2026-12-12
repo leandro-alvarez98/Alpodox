@@ -79,9 +79,12 @@ export function Proveedores() {
   return (
     <section className="pantalla">
       <header className="encabezado">
-        <div>
-          <h1>Proveedores</h1>
-          <p>Cada proveedor tiene su propia grilla de compras. Compras es la cantidad de fechas. El total invertido suma la mercadería, resta el descuento del día y suma el envío.</p>
+        <div className="titulo-accion">
+          <div>
+            <h1>Proveedores</h1>
+            <p>Cada proveedor tiene su propia grilla de compras. Compras es la cantidad de fechas. El total invertido suma la mercadería, resta el descuento del día y suma el envío.</p>
+          </div>
+          <button type="button" className="boton" onClick={abrirAlta}>+ Proveedor</button>
         </div>
       </header>
 
@@ -100,7 +103,6 @@ export function Proveedores() {
 
       <div className="barra-grilla">
         <h2>Listado</h2>
-        <button type="button" className="boton" onClick={abrirAlta}>+ Proveedor</button>
       </div>
 
       <div className="tabla-wrap">

@@ -56,7 +56,7 @@ Listado de proveedores y acceso a las compras de cada uno. Los productos de fabr
 
 - **Compras** es la cantidad de veces que se compró: una por fecha, no la cantidad de productos de ese día.
 - **Total invertido** suma la mercadería de esas fechas, resta el descuento del día y suma el envío.
-- **+ Proveedor**, en la barra de la grilla, abre un cuadro para escribir el nombre.
+- **+ Proveedor**, a la derecha del título, abre un cuadro para escribir el nombre.
 - El tacho pide confirmación en un cuadro antes de borrar. Solo se puede borrar un proveedor que todavía no tiene compras. Si ya tiene, no se puede borrar.
 
 ## Compras del proveedor (`/proveedor/...`)
@@ -77,7 +77,7 @@ Registro de lo comprado a **un proveedor**, agrupado **por fecha**.
 
 ## Gastos
 
-Gastos del negocio fuera del detalle de cada producto. Lo más reciente queda arriba.
+Gastos del negocio fuera del detalle de cada producto. **+ Nuevo gasto** está a la derecha del título. Lo más reciente queda arriba.
 
 Arriba se ven **Total gastado** y **Reinversión (Alpodox)**: lo pagado por Alpodox. **Proveedor** y **Categoría** van juntos en una fila. El buscador mira la descripción y filtra al escribir. En el celular se oculta el texto bajo el título para que se vea la grilla.
 
