@@ -5,6 +5,7 @@ export type OrigenProducto = "compra" | "fabricacion";
 export type Proveedor = {
   id: string;
   nombre: string;
+  eliminado?: boolean;
 };
 
 export type ProveedorResumen = Proveedor & {

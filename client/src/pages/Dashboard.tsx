@@ -161,7 +161,7 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
           <button type="button" className="secundario" onClick={limpiarFiltros} disabled={!hayAlgoParaLimpiar}>
             Limpiar filtros
           </button>
-          <button type="button" className="boton" onClick={() => dialogAlta.current?.showModal()}>Crear producto</button>
+          <button type="button" className="boton alta-derecha" onClick={() => dialogAlta.current?.showModal()}>Crear producto</button>
           {filtrosAplicados.proveedor && (
             <a className="secundario enlace" href={`/proveedor/${encodeURIComponent(filtrosAplicados.proveedor)}`}>
               Ver compras de {filtrosAplicados.proveedor}

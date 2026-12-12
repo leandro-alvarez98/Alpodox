@@ -141,7 +141,7 @@ export function Gastos() {
               El total de cada fila es cantidad por precio. La reinversión suma los gastos pagados por Alpodox.
             </p>
           </div>
-          <button type="button" className="boton" onClick={abrirNuevo}>+ Nuevo gasto</button>
+          <button type="button" className="boton solo-celular" onClick={abrirNuevo}>+ Nuevo gasto</button>
         </div>
         <div className="resumen">
           <article>
@@ -191,10 +191,13 @@ export function Gastos() {
         </div>
       </form>
 
-      <div className="barra-grilla">
-        <h2>Movimientos</h2>
+      <div className="barra-nota">
+        <div>
+          <h2>Movimientos</h2>
+          <p className="nota nota-fija">Las filas que salen de una compra actualizan el monto con los productos, el descuento y el envío.</p>
+        </div>
+        <button type="button" className="boton solo-escritorio" onClick={abrirNuevo}>+ Nuevo gasto</button>
       </div>
-      <p className="nota nota-fija">Las filas que salen de una compra actualizan el monto con los productos, el descuento y el envío.</p>
 
       {error && <p className="error">{error}</p>}
 

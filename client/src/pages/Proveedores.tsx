@@ -84,7 +84,7 @@ export function Proveedores() {
             <h1>Proveedores</h1>
             <p>Cada proveedor tiene su propia grilla de compras. Compras es la cantidad de fechas. El total invertido suma la mercadería, resta el descuento del día y suma el envío.</p>
           </div>
-          <button type="button" className="boton" onClick={abrirAlta}>+ Proveedor</button>
+          <button type="button" className="boton boton-chico" onClick={abrirAlta}>+ Proveedor</button>
         </div>
       </header>
 
@@ -101,44 +101,33 @@ export function Proveedores() {
         </article>
       </div>
 
-      <div className="barra-grilla">
-        <h2>Listado</h2>
-      </div>
-
-      <div className="tabla-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Proveedor</th>
-              <th>Compras</th>
-              <th>Total invertido</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {lista.length === 0 && (
-              <tr>
-                <td colSpan={4}>No hay proveedores cargados.</td>
-              </tr>
-            )}
-            {lista.map((item) => (
-              <tr key={item.id}>
-                <td>
-                  <a href={`/proveedor/${encodeURIComponent(item.nombre)}`}>{item.nombre}</a>
-                </td>
-                <td>{cantidad(item.cantidadCompras)}</td>
-                <td>{moneda(item.totalInvertido)}</td>
-                <td>
-                  <button type="button" className="texto tacho" aria-label="Eliminar" onClick={() => pedirBorrar(item)}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M9 3h6l1 2h4v2H4V5h4l1-2zm1 6h2v9h-2V9zm4 0h2v9h-2V9zM7 9h2v9H7V9z" />
-                    </svg>
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="cuerpo">
+        {lista.length === 0 && <p className="vacio">No hay proveedores cargados.</p>}
+        <div className="tarjetas-fechas">
+          {lista.map((item) => (
+            <a key={item.id} className="tarjeta-fecha" href={`/proveedor/${encodeURIComponent(item.nombre)}`}>
+              <span className="tarjeta-cabeza">
+                <span>{item.nombre}</span>
+                <button
+                  type="button"
+                  className="texto tacho"
+                  aria-label="Eliminar"
+                  onClick={(evento) => {
+                    evento.preventDefault();
+                    evento.stopPropagation();
+                    pedirBorrar(item);
+                  }}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 3h6l1 2h4v2H4V5h4l1-2zm1 6h2v9h-2V9zm4 0h2v9h-2V9zM7 9h2v9H7V9z" />
+                  </svg>
+                </button>
+              </span>
+              <strong>{moneda(item.totalInvertido)}</strong>
+              <span>{cantidad(item.cantidadCompras)} compras</span>
+            </a>
+          ))}
+        </div>
       </div>
 
       <dialog ref={dialog} className="modal" onClick={(evento) => { if (evento.target === dialog.current) cerrarAlta(); }}>
@@ -179,7 +168,7 @@ export function Proveedores() {
             <h3>Eliminar proveedor</h3>
           </header>
           <p>
-            ¿Eliminar <strong>{aBorrar?.nombre}</strong>? Solo se puede si todavía no tiene compras.
+            ¿Ocultar <strong>{aBorrar?.nombre}</strong>? Deja de verse en los listados. Las compras ya cargadas conservan el nombre.
           </p>
           <div className="acciones">
             <button className="boton peligro" type="submit">Eliminar</button>

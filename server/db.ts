@@ -58,7 +58,8 @@ export async function origenDeProducto(productoId: string): Promise<OrigenProduc
 }
 
 async function proveedorPorNombre(nombre: string): Promise<Proveedor | undefined> {
-  const [fila] = await sql<Proveedor[]>`SELECT id, nombre FROM proveedores WHERE lower(nombre) = lower(${nombre.trim()})`;
+  const [fila] = await sql<Proveedor[]>`
+    SELECT id, nombre, eliminado FROM proveedores WHERE lower(nombre) = lower(${nombre.trim()})`;
   return fila;
 }
 
@@ -138,7 +139,7 @@ export async function listarProveedoresResumen(): Promise<ProveedorResumen[]> {
   const [catalogo, todas, ajustes] = await Promise.all([
     sql<Proveedor[]>`
       SELECT id, nombre FROM proveedores
-      WHERE lower(nombre) <> lower(${PROVEEDOR_SIN_ASIGNAR})
+      WHERE NOT eliminado AND lower(nombre) <> lower(${PROVEEDOR_SIN_ASIGNAR})
       ORDER BY lower(nombre) COLLATE "C"`,
     sql<{ proveedorId: string; fecha: string; cantidadPaquetes: number; costoPorPaquete: number }[]>`
       SELECT proveedor_id, fecha, cantidad_paquetes, costo_por_paquete FROM compras`,
@@ -168,7 +169,12 @@ export async function crearProveedor(nombre: string): Promise<Proveedor> {
   if (texto.toLowerCase() === PROVEEDOR_SIN_ASIGNAR.toLowerCase()) {
     throw new Error(`"${PROVEEDOR_SIN_ASIGNAR}" no se puede dar de alta.`);
   }
-  if (await proveedorPorNombre(texto)) throw new Error(`Ya existe el proveedor "${texto}".`);
+  const existente = await proveedorPorNombre(texto);
+  if (existente && !existente.eliminado) throw new Error(`Ya existe el proveedor "${texto}".`);
+  if (existente) {
+    await sql`UPDATE proveedores SET eliminado = false WHERE id = ${existente.id}`;
+    return { id: existente.id, nombre: existente.nombre };
+  }
   const proveedor: Proveedor = { id: crypto.randomUUID(), nombre: texto };
   await sql`INSERT INTO proveedores (id, nombre) VALUES (${proveedor.id}, ${proveedor.nombre})`;
   return proveedor;
@@ -181,10 +187,11 @@ export async function eliminarProveedor(id: string): Promise<void> {
     throw new Error(`"${PROVEEDOR_SIN_ASIGNAR}" no se puede eliminar.`);
   }
   const [compra] = await sql`SELECT 1 FROM compras WHERE proveedor_id = ${id} LIMIT 1`;
-  if (compra) throw new Error("No se puede eliminar: tiene compras cargadas.");
-  await sql`DELETE FROM gastos WHERE proveedor_id = ${id}`;
-  await sql`DELETE FROM envios_compra WHERE proveedor_id = ${id}`;
-  await sql`DELETE FROM proveedores WHERE id = ${id}`;
+  if (!compra) {
+    await sql`DELETE FROM gastos WHERE proveedor_id = ${id}`;
+    await sql`DELETE FROM envios_compra WHERE proveedor_id = ${id}`;
+  }
+  await sql`UPDATE proveedores SET eliminado = true WHERE id = ${id}`;
 }
 
 function proveedoresDeProducto(comprasProducto: Compra[]): string {

@@ -56,8 +56,9 @@ Listado de proveedores y acceso a las compras de cada uno. Los productos de fabr
 
 - **Compras** es la cantidad de veces que se compró: una por fecha, no la cantidad de productos de ese día.
 - **Total invertido** suma la mercadería de esas fechas, resta el descuento del día y suma el envío.
+- El listado son tarjetas: nombre, cantidad de compras y total invertido. Al abrir una vas a las compras de ese proveedor.
 - **+ Proveedor**, a la derecha del título, abre un cuadro para escribir el nombre.
-- El tacho pide confirmación en un cuadro antes de borrar. Solo se puede borrar un proveedor que todavía no tiene compras. Si ya tiene, no se puede borrar.
+- El tacho pide confirmación y oculta al proveedor. No borra el historial: las compras ya cargadas siguen mostrando el nombre. Si lo volvés a crear con el mismo nombre, vuelve a aparecer.
 
 ## Compras del proveedor (`/proveedor/...`)
 
