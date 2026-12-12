@@ -5,9 +5,10 @@ type Props = {
   value: string;
   onChange: (nombre: string) => void;
   etiqueta?: string;
+  permitirAlta?: boolean;
 };
 
-export function SelectorProveedor({ value, onChange, etiqueta = "Proveedor" }: Props) {
+export function SelectorProveedor({ value, onChange, etiqueta = "Proveedor", permitirAlta = true }: Props) {
   const [lista, setLista] = useState<Proveedor[]>([]);
   const [cargando, setCargando] = useState(true);
   const [mostrarAlta, setMostrarAlta] = useState(false);
@@ -61,11 +62,12 @@ export function SelectorProveedor({ value, onChange, etiqueta = "Proveedor" }: P
           ))}
         </select>
       </label>
-      {!mostrarAlta ? (
+      {permitirAlta && !mostrarAlta && (
         <button type="button" className="texto" onClick={() => setMostrarAlta(true)}>
           Agregar nuevo proveedor
         </button>
-      ) : (
+      )}
+      {permitirAlta && mostrarAlta && (
         <form className="alta-proveedor" onSubmit={enviarAlta}>
           <label>
             Nombre del proveedor

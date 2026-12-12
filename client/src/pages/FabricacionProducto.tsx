@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { achicarImagen } from "../achicarImagen";
+import { AccionesFila } from "../components/AccionesFila";
 import { CambiarFoto } from "../components/CambiarFoto";
 import {
   actualizarProducto,
@@ -86,12 +87,7 @@ function TablaPublicaciones({
               <td>{moneda(fila.ganancia)}</td>
               <td>{cantidad(fila.relacion)}</td>
               <td className="celda-acciones">
-                <button type="button" className="texto" onClick={() => onEditar(fila)}>
-                  Editar
-                </button>
-                <button type="button" className="texto" onClick={() => onEliminar(fila)}>
-                  Eliminar
-                </button>
+                <AccionesFila onEditar={() => onEditar(fila)} onEliminar={() => onEliminar(fila)} />
               </td>
             </tr>
           ))}
@@ -332,12 +328,7 @@ export function FabricacionProducto({ id }: { id: string }) {
                     <td>{fila.concepto}</td>
                     <td>{moneda(fila.costo)}</td>
                     <td>
-                      <button type="button" className="texto" onClick={() => abrirEditarCosto(fila)}>
-                        Editar
-                      </button>
-                      <button type="button" className="texto" onClick={() => void pedirEliminarCosto(fila)}>
-                        Eliminar
-                      </button>
+                      <AccionesFila onEditar={() => abrirEditarCosto(fila)} onEliminar={() => void pedirEliminarCosto(fila)} />
                     </td>
                   </tr>
                 ))}
@@ -358,8 +349,8 @@ export function FabricacionProducto({ id }: { id: string }) {
         <section className="publicaciones-cuentas">
           <div className="barra-grilla">
             <h2>Publicaciones</h2>
-            <button type="button" className="secundario" onClick={() => abrirNuevaPublicacion(cuentaVista)}>
-              Nueva publicación
+            <button type="button" className="boton" onClick={() => abrirNuevaPublicacion(cuentaVista)}>
+              + Nueva publicación
             </button>
           </div>
           <div className="pestanas-cuenta" role="tablist">

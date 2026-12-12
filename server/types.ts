@@ -222,6 +222,8 @@ export type VistaProveedor = {
 export type ResumenDashboard = {
   cantidadProductos: number;
   cantidadPublicaciones: number;
+  cantidadPublicacionesAlpodox: number;
+  cantidadPublicacionesAlp: number;
   totalInvertido: number;
   filas: FilaDashboard[];
   proveedores: string[];

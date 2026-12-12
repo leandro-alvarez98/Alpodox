@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { AccionesFila } from "../components/AccionesFila";
+import { CrearProducto } from "./CrearProducto";
 import {
   actualizarProducto,
   cantidad,
@@ -11,7 +13,7 @@ import {
 import { achicarImagen } from "../achicarImagen";
 import { filtrarFilasDashboard, hayFiltrosDashboardActivos } from "../filtrarDashboard";
 
-export function Dashboard() {
+export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
   const [datos, setDatos] = useState<ResumenDashboard | null>(null);
   const [error, setError] = useState("");
   const [nombreBorrador, setNombreBorrador] = useState("");
@@ -24,6 +26,7 @@ export function Dashboard() {
   const [imagenEdit, setImagenEdit] = useState<File | null>(null);
   const [guardando, setGuardando] = useState(false);
   const dialogEditar = useRef<HTMLDialogElement>(null);
+  const dialogAlta = useRef<HTMLDialogElement>(null);
 
   const recargar = useCallback(() => {
     obtenerDashboard()
@@ -34,6 +37,10 @@ export function Dashboard() {
   useEffect(() => {
     recargar();
   }, [recargar]);
+
+  useEffect(() => {
+    if (abrirAlta) dialogAlta.current?.showModal();
+  }, [abrirAlta]);
 
   const borrador = useMemo(
     () => ({ nombre: nombreBorrador, numero: numeroBorrador, proveedor: proveedorBorrador }),
@@ -64,8 +71,7 @@ export function Dashboard() {
     setFiltrosAplicados(vacio);
   }
 
-  function abrirEditar(fila: FilaDashboard, evento: MouseEvent) {
-    evento.stopPropagation();
+  function abrirEditar(fila: FilaDashboard) {
     setEditandoId(fila.productoId);
     setNombreEdit(fila.nombre);
     setDetalleEdit(fila.detalle);
@@ -115,30 +121,6 @@ export function Dashboard() {
 
   return (
     <section className="pantalla">
-      <header className="encabezado">
-        <div>
-          <h1>Dashboard</h1>
-          <p>Cada fila es un producto. Las publicaciones de cada cuenta se ven en el detalle.</p>
-        </div>
-        {datos && (
-          <div className="resumen">
-            <article>
-              <span>Productos</span>
-              <strong>{datos.cantidadProductos}</strong>
-            </article>
-            <article>
-              <span>Publicaciones</span>
-              <strong>{datos.cantidadPublicaciones}</strong>
-            </article>
-            <article>
-              <span>Total invertido</span>
-              <strong>{moneda(datos.totalInvertido)}</strong>
-            </article>
-          </div>
-        )}
-        <a className="boton" href="/nuevo">Crear producto</a>
-      </header>
-
       {error && <p className="error">{error}</p>}
 
       <form className="filtros" onSubmit={aplicarFiltros}>
@@ -179,6 +161,7 @@ export function Dashboard() {
           <button type="button" className="secundario" onClick={limpiarFiltros} disabled={!hayAlgoParaLimpiar}>
             Limpiar filtros
           </button>
+          <button type="button" className="boton" onClick={() => dialogAlta.current?.showModal()}>Crear producto</button>
           {filtrosAplicados.proveedor && (
             <a className="secundario enlace" href={`/proveedor/${encodeURIComponent(filtrosAplicados.proveedor)}`}>
               Ver compras de {filtrosAplicados.proveedor}
@@ -186,6 +169,38 @@ export function Dashboard() {
           )}
         </div>
       </form>
+
+      <div className="lista-dashboard">
+      <header className="encabezado">
+        <div>
+          <h1>Dashboard</h1>
+          <p>Cada fila es un producto. Las publicaciones de cada cuenta se ven en el detalle.</p>
+        </div>
+        {datos && (
+          <div className="resumen">
+            <article>
+              <span>Productos</span>
+              <strong>{datos.cantidadProductos}</strong>
+            </article>
+            <article>
+              <span>Publicaciones Alpodox</span>
+              <strong>{datos.cantidadPublicacionesAlpodox}</strong>
+            </article>
+            <article>
+              <span>Publicaciones ALP</span>
+              <strong>{datos.cantidadPublicacionesAlp}</strong>
+            </article>
+            <article>
+              <span>Publicaciones</span>
+              <strong>{datos.cantidadPublicaciones}</strong>
+            </article>
+            <article>
+              <span>Total invertido</span>
+              <strong>{moneda(datos.totalInvertido)}</strong>
+            </article>
+          </div>
+        )}
+      </header>
 
       {!datos && !error && <p>Cargando…</p>}
 
@@ -239,17 +254,55 @@ export function Dashboard() {
                       esFabricacion ? `/producto/${fila.productoId}/fabricacion` : `/producto/${fila.productoId}`,
                     );
                   }}
-                  onEditar={(evento) => abrirEditar(fila, evento)}
-                  onEliminar={(evento) => {
-                    evento.stopPropagation();
-                    void pedirEliminar(fila);
-                  }}
+                  onEditar={() => abrirEditar(fila)}
+                  onEliminar={() => void pedirEliminar(fila)}
                 />
               ))}
             </tbody>
           </table>
         </div>
       )}
+
+      {filas.length > 0 && (
+        <div className="tarjetas-productos">
+          {filas.map((fila) => {
+            const esFabricacion = fila.origen === "fabricacion" || fila.proveedor === "Fabricación propia";
+            const href = esFabricacion ? `/producto/${fila.productoId}/fabricacion` : `/producto/${fila.productoId}`;
+            return (
+              <a key={fila.productoId} className="tarjeta-producto" href={href}>
+                {fila.imagen ? <img className="foto" src={`/imagenes/${fila.imagen}`} alt="" /> : <span className="sin-foto">Sin foto</span>}
+                <strong>{fila.nombre}</strong>
+                <span className="acciones-fila" onClick={(evento) => evento.preventDefault()}>
+                  <AccionesFila
+                    onEditar={() => abrirEditar(fila)}
+                    onEliminar={() => void pedirEliminar(fila)}
+                  />
+                </span>
+              </a>
+            );
+          })}
+        </div>
+      )}
+      </div>
+
+      <dialog
+        ref={dialogAlta}
+        className="modal"
+        onCancel={(evento) => evento.preventDefault()}
+      >
+        <CrearProducto
+          enModal
+          alCerrar={() => {
+            dialogAlta.current?.close();
+            if (window.location.pathname.replace(/\/$/, "") === "/nuevo") window.location.assign("/");
+          }}
+          alGuardar={() => {
+            dialogAlta.current?.close();
+            if (window.location.pathname.replace(/\/$/, "") === "/nuevo") window.location.assign("/");
+            else recargar();
+          }}
+        />
+      </dialog>
 
       <dialog
         ref={dialogEditar}
@@ -298,8 +351,8 @@ function Fila({
 }: {
   fila: FilaDashboard;
   onAbrir: () => void;
-  onEditar: (evento: MouseEvent) => void;
-  onEliminar: (evento: MouseEvent) => void;
+  onEditar: () => void;
+  onEliminar: () => void;
 }) {
   return (
     <tr className="fila-click" onClick={onAbrir}>
@@ -317,8 +370,7 @@ function Fila({
       <td>{moneda(fila.ganancia)}</td>
       <td className="col-oculta-angosta">{cantidad(fila.relacion)}</td>
       <td className="celda-acciones" onClick={(evento) => evento.stopPropagation()}>
-        <button type="button" className="texto" onClick={onEditar}>Editar</button>
-        <button type="button" className="texto" onClick={onEliminar}>Eliminar</button>
+        <AccionesFila onEditar={onEditar} onEliminar={onEliminar} />
       </td>
     </tr>
   );

@@ -11,7 +11,15 @@ import {
   type PublicacionForm,
 } from "../api";
 
-export function CrearProducto() {
+export function CrearProducto({
+  enModal = false,
+  alGuardar,
+  alCerrar,
+}: {
+  enModal?: boolean;
+  alGuardar?: () => void;
+  alCerrar?: () => void;
+} = {}) {
   const [fabricacion, setFabricacion] = useState(false);
   const [nombre, setNombre] = useState("");
   const [detalle, setDetalle] = useState("");
@@ -75,37 +83,24 @@ export function CrearProducto() {
     try {
       if (imagen) form.set("imagen", await achicarImagen(imagen));
       await crearProducto(form);
-      window.location.assign("/");
+      if (alGuardar) alGuardar();
+      else window.location.assign("/");
     } catch (causa: unknown) {
       setError(causa instanceof Error ? causa.message : "No se pudo guardar.");
       setGuardando(false);
     }
   }
 
-  return (
-    <section className="pantalla">
-      <header className="encabezado">
-        <div>
-          <h1>Crear producto</h1>
-          <p>
-            Los productos de compra llevan proveedor en cada compra. Los de fabricación propia cargan grano, diámetro y
-            envase; el costo se detalla después en la pantalla del producto.
-          </p>
-        </div>
-      </header>
-
-      <form className="formulario cuerpo" onSubmit={enviar}>
+  const formulario = (
+      <form className={enModal ? "formulario modal-contenido" : "formulario cuerpo"} onSubmit={enviar}>
+        {enModal && (
+          <header className="modal-cabeza">
+            <h3>Crear producto</h3>
+          </header>
+        )}
         <fieldset>
           <legend>Producto</legend>
-          <div className="grilla">
-            <label className="checkbox-fila">
-              <input
-                type="checkbox"
-                checked={fabricacion}
-                onChange={(evento) => setFabricacion(evento.target.checked)}
-              />
-              Fabricación propia (sin compras a proveedores)
-            </label>
+          <div className="grilla dos">
             <label>
               Producto
               <input value={nombre} onChange={(evento) => setNombre(evento.target.value)} required />
@@ -118,13 +113,21 @@ export function CrearProducto() {
               Foto
               <input type="file" accept="image/*" onChange={(evento) => setImagen(evento.target.files?.[0] ?? null)} />
             </label>
+            <label className="checkbox-fila">
+              <input
+                type="checkbox"
+                checked={fabricacion}
+                onChange={(evento) => setFabricacion(evento.target.checked)}
+              />
+              Fabricación propia
+            </label>
           </div>
         </fieldset>
 
         {fabricacion ? (
           <fieldset>
             <legend>Discos abrasivos</legend>
-            <div className="grilla">
+            <div className="grilla tres">
               <label>
                 Grano
                 <input inputMode="numeric" value={grano} onChange={(evento) => setGrano(evento.target.value)} required />
@@ -155,7 +158,7 @@ export function CrearProducto() {
             <legend>Compras</legend>
             {compras.map((compra, indice) => (
               <div className="publicacion" key={indice}>
-                <div className="grilla">
+                <div className="grilla dos">
                   <label>
                     Fecha
                     <input
@@ -167,8 +170,11 @@ export function CrearProducto() {
                   </label>
                   <SelectorProveedor
                     value={compra.proveedor}
+                    permitirAlta={false}
                     onChange={(proveedor) => actualizarCompra(indice, "proveedor", proveedor)}
                   />
+                </div>
+                <div className="grilla tres">
                   <label>
                     Unidades por paquete
                     <input
@@ -214,7 +220,7 @@ export function CrearProducto() {
           <legend>Publicaciones</legend>
           {publicaciones.map((publicacion, indice) => (
             <div className="publicacion" key={indice}>
-              <div className="grilla">
+              <div className="grilla dos">
                 <label>
                   Cuenta
                   <select value={publicacion.cuenta} onChange={(evento) => actualizar(indice, "cuenta", evento.target.value)}>
@@ -283,10 +289,33 @@ export function CrearProducto() {
         </fieldset>
 
         {error && <p className="error">{error}</p>}
-        <button className="boton" type="submit" disabled={guardando}>
-          {guardando ? "Guardando…" : "Guardar producto"}
-        </button>
+        <div className="acciones">
+          <button className="boton" type="submit" disabled={guardando}>
+            {guardando ? "Guardando…" : "Guardar producto"}
+          </button>
+          {enModal && (
+            <button type="button" className="secundario" onClick={alCerrar}>
+              Cerrar
+            </button>
+          )}
+        </div>
       </form>
+  );
+
+  if (enModal) return formulario;
+
+  return (
+    <section className="pantalla">
+      <header className="encabezado">
+        <div>
+          <h1>Crear producto</h1>
+          <p>
+            Los productos de compra llevan proveedor en cada compra. Los de fabricación propia cargan grano, diámetro y
+            envase; el costo se detalla después en la pantalla del producto.
+          </p>
+        </div>
+      </header>
+      {formulario}
     </section>
   );
 }

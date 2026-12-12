@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { IconoEditar, IconoEliminar } from "../components/AccionesFila";
 import { SelectorCatalogo } from "../components/SelectorCatalogo";
 import {
   actualizarGasto,
@@ -219,6 +220,7 @@ export function Gastos() {
         <h2>Movimientos</h2>
         <button type="button" className="boton" onClick={abrirNuevo}>+ Nuevo gasto</button>
       </div>
+      <p className="nota nota-fija">Las filas que salen de una compra actualizan el monto con los productos, el descuento y el envío.</p>
 
       {error && <p className="error">{error}</p>}
 
@@ -251,41 +253,42 @@ export function Gastos() {
                 <tr key={gasto.id}>
                   <td>{dia(gasto.fecha)}</td>
                   <td>{gasto.categoria}</td>
-                  <td>
-                    {gasto.descripcion}
-                    {gasto.proveedorId && <span className="nota"> Sale de la compra. El monto se actualiza con los productos, el descuento y el envío.</span>}
-                  </td>
+                  <td>{gasto.descripcion}</td>
                   <td>{gasto.cantidad}</td>
                   <td>{moneda(gasto.precio)}</td>
                   <td>{gasto.pagadoPor}</td>
                   <td>{moneda(gasto.total)}</td>
                   <td>
-                    <button
-                      type="button"
-                      className="texto"
-                      onClick={() => {
-                        setEditandoId(gasto.id);
-                        setForm(gastoAForm(gasto));
-                        dialog.current?.showModal();
-                      }}
-                    >
-                      Editar
-                    </button>
-                    {!gasto.proveedorId && (
+                    <span className="acciones-fila">
                       <button
                         type="button"
-                        className="texto"
+                        className="texto icono"
+                        aria-label="Editar"
                         onClick={() => {
-                          if (!window.confirm("¿Eliminar este gasto?")) return;
-                          setError("");
-                          eliminarGasto(gasto.id)
-                            .then(aplicarResumen)
-                            .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudo eliminar el gasto."));
+                          setEditandoId(gasto.id);
+                          setForm(gastoAForm(gasto));
+                          dialog.current?.showModal();
                         }}
                       >
-                        Eliminar
+                        <IconoEditar />
                       </button>
-                    )}
+                      {!gasto.proveedorId && (
+                        <button
+                          type="button"
+                          className="texto icono"
+                          aria-label="Eliminar"
+                          onClick={() => {
+                            if (!window.confirm("¿Eliminar este gasto?")) return;
+                            setError("");
+                            eliminarGasto(gasto.id)
+                              .then(aplicarResumen)
+                              .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudo eliminar el gasto."));
+                          }}
+                        >
+                          <IconoEliminar />
+                        </button>
+                      )}
+                    </span>
                   </td>
                 </tr>
               ))}

@@ -1,14 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cerrarSesion, EVENTO_SESION_VENCIDA, haySesion } from "./api";
 import { ErrorBoundary } from "./ErrorBoundary";
-import { CrearProducto } from "./pages/CrearProducto";
 import { Dashboard } from "./pages/Dashboard";
 import { DetalleProducto } from "./pages/DetalleProducto";
 import { Etiquetas } from "./pages/Etiquetas";
 import { Videos } from "./pages/Videos";
 import { Gastos } from "./pages/Gastos";
 import { Login } from "./pages/Login";
-import { Proveedor } from "./pages/Proveedor";
+import { CompraProveedor, Proveedor } from "./pages/Proveedor";
 import { Proveedores } from "./pages/Proveedores";
 import { FabricacionProducto } from "./pages/FabricacionProducto";
 
@@ -19,14 +18,20 @@ function rutaActual(): string {
 }
 
 function Contenido({ ruta }: { ruta: string }) {
-  if (ruta === "/nuevo") return <CrearProducto />;
   if (ruta === "/gastos") return <Gastos />;
   if (ruta === "/etiquetas") return <Etiquetas />;
   if (ruta === "/videos") return <Videos />;
   if (ruta === "/proveedores") return <Proveedores />;
   if (ruta.startsWith("/proveedor/")) {
-    const nombre = decodeURIComponent(ruta.slice("/proveedor/".length));
-    if (nombre) return <Proveedor nombre={nombre} />;
+    const resto = decodeURIComponent(ruta.slice("/proveedor/".length));
+    const marca = "/compra/";
+    const corte = resto.indexOf(marca);
+    if (corte > 0) {
+      const nombre = resto.slice(0, corte);
+      const fecha = resto.slice(corte + marca.length);
+      if (nombre && fecha) return <CompraProveedor nombre={nombre} fecha={fecha} />;
+    }
+    if (resto) return <Proveedor nombre={resto} />;
   }
   if (ruta.startsWith("/producto/") && ruta.endsWith("/fabricacion")) {
     const base = "/producto/";
@@ -38,7 +43,7 @@ function Contenido({ ruta }: { ruta: string }) {
     const id = decodeURIComponent(ruta.slice("/producto/".length));
     if (id) return <DetalleProducto id={id} />;
   }
-  if (ruta === "/") return <Dashboard />;
+  if (ruta === "/" || ruta === "/nuevo") return <Dashboard abrirAlta={ruta === "/nuevo"} />;
   return (
     <section>
       <h1>Página no encontrada</h1>
@@ -51,6 +56,8 @@ function Contenido({ ruta }: { ruta: string }) {
 export function App() {
   const [, tick] = useState(0);
   const [sesion, setSesion] = useState<EstadoSesion>("verificando");
+  const [menuSesion, setMenuSesion] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const alCambiar = () => tick((n) => n + 1);
@@ -67,6 +74,15 @@ export function App() {
     return () => window.removeEventListener(EVENTO_SESION_VENCIDA, alVencer);
   }, []);
 
+  useEffect(() => {
+    if (!menuSesion) return;
+    function cerrar(evento: PointerEvent) {
+      if (!menuRef.current?.contains(evento.target as Node)) setMenuSesion(false);
+    }
+    document.addEventListener("pointerdown", cerrar);
+    return () => document.removeEventListener("pointerdown", cerrar);
+  }, [menuSesion]);
+
   async function salir() {
     await cerrarSesion();
     setSesion("inactiva");
@@ -81,13 +97,23 @@ export function App() {
     <div className="app">
       <nav>
         <a className="marca" href="/">Alpodox</a>
-        <a href="/" aria-current={ruta === "/" ? "page" : undefined}>Dashboard</a>
-        <a href="/nuevo" aria-current={ruta === "/nuevo" ? "page" : undefined}>Crear producto</a>
+        <a href="/" aria-current={ruta === "/" || ruta === "/nuevo" ? "page" : undefined}>Dashboard</a>
         <a href="/proveedores" aria-current={ruta.startsWith("/proveedor") ? "page" : undefined}>Proveedores</a>
         <a href="/gastos" aria-current={ruta === "/gastos" ? "page" : undefined}>Gastos</a>
         <a href="/etiquetas" aria-current={ruta === "/etiquetas" ? "page" : undefined}>Recortar etiquetas</a>
         <a href="/videos" aria-current={ruta === "/videos" ? "page" : undefined}>Corregir videos</a>
-        <button className="texto" type="button" onClick={salir}>Salir</button>
+        <div className="menu-sesion" ref={menuRef}>
+          <button className="texto icono" type="button" aria-label="Cuenta" aria-expanded={menuSesion} onClick={() => setMenuSesion((abierto) => !abierto)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5v-2H5V5h5V3zm3.3 4.3 1.4 1.4L12.4 11H21v2h-8.6l2.3 2.3-1.4 1.4L8.6 12l4.7-4.7z" />
+            </svg>
+          </button>
+          {menuSesion && (
+            <div className="panel">
+              <button className="texto" type="button" onClick={() => void salir()}>Cerrar sesión</button>
+            </div>
+          )}
+        </div>
       </nav>
       <main>
         <ErrorBoundary>

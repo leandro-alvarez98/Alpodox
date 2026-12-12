@@ -248,10 +248,13 @@ export async function resumen(): Promise<ResumenDashboard> {
   filas.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 
   const idsActivos = new Set(listaProductos.map((p) => p.id));
+  const publicacionesActivas = listaPublicaciones.filter((p) => idsActivos.has(p.productoId));
 
   return {
     cantidadProductos: listaProductos.length,
-    cantidadPublicaciones: listaPublicaciones.filter((p) => idsActivos.has(p.productoId)).length,
+    cantidadPublicaciones: publicacionesActivas.length,
+    cantidadPublicacionesAlpodox: publicacionesActivas.filter((p) => normalizarCuenta(p.cuenta) === "Alpodox").length,
+    cantidadPublicacionesAlp: publicacionesActivas.filter((p) => normalizarCuenta(p.cuenta) === "ALP").length,
     totalInvertido: totalInvertido(listaCompras.filter((c) => idsActivos.has(c.productoId))),
     filas,
     proveedores: proveedores.map((item) => item.nombre),
@@ -637,7 +640,7 @@ async function reflejarGastoDelDia(proveedorId: string, fecha: string): Promise<
   }
   const descripciones = await sql<{ descripcion: string }[]>`
     SELECT descripcion FROM gastos WHERE proveedor_id = ${proveedorId}`;
-  let numero = 0;
+  let numero = descripciones.length;
   for (const fila of descripciones) {
     const coincidencia = /^(\d+)/.exec(fila.descripcion.trim());
     if (coincidencia) numero = Math.max(numero, Number(coincidencia[1]));

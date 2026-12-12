@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { achicarImagen } from "../achicarImagen";
+import { AccionesFila } from "../components/AccionesFila";
 import { CambiarFoto } from "../components/CambiarFoto";
 import { SelectorProveedor } from "../components/SelectorProveedor";
 import {
@@ -45,12 +46,10 @@ function publicacionAForm(fila: FilaPublicacionDetalle): PublicacionForm {
 
 function TablaPublicaciones({
   filas,
-  onNueva,
   onEditar,
   onEliminar,
 }: {
   filas: FilaPublicacionDetalle[];
-  onNueva: () => void;
   onEditar: (fila: FilaPublicacionDetalle) => void;
   onEliminar: (fila: FilaPublicacionDetalle) => void;
 }) {
@@ -76,9 +75,7 @@ function TablaPublicaciones({
             <th>Total recibido</th>
             <th>Ganancia</th>
             <th>Ganancia / costo</th>
-            <th className="th-accion">
-              <button type="button" className="boton" onClick={onNueva}>+ Nueva publicación</button>
-            </th>
+            <th></th>
           </tr>
         </thead>
         <tbody>
@@ -97,8 +94,7 @@ function TablaPublicaciones({
               <td>{moneda(fila.ganancia)}</td>
               <td>{cantidad(fila.relacion)}</td>
               <td className="celda-acciones">
-                <button type="button" className="texto" onClick={() => onEditar(fila)}>Editar</button>
-                <button type="button" className="texto" onClick={() => onEliminar(fila)}>Eliminar</button>
+                <AccionesFila onEditar={() => onEditar(fila)} onEliminar={() => onEliminar(fila)} />
               </td>
             </tr>
           ))}
@@ -238,7 +234,10 @@ export function DetalleProducto({ id }: { id: string }) {
         <div className="producto-cabeza">
           <CambiarFoto imagen={datos.imagen} ocupado={subiendoFoto} onArchivo={(archivo) => void cambiarFoto(archivo)} />
           <div>
-            <h1>{datos.nombre}</h1>
+            <div className="titulo-volver">
+              <h1>{datos.nombre}</h1>
+              <a className="volver" href="/">Volver</a>
+            </div>
             <p>{datos.detalle}</p>
           </div>
         </div>
@@ -256,14 +255,14 @@ export function DetalleProducto({ id }: { id: string }) {
             <strong>{Number.isFinite(datos.totalInvertido) ? moneda(datos.totalInvertido) : "—"}</strong>
           </article>
         </div>
-        <div className="acciones">
-          <a className="secundario enlace" href="/">Volver</a>
-        </div>
       </header>
 
       <div className="cuerpo cuerpo-detalle">
       <div className="barra-grilla">
         <h2>Compras</h2>
+        <button type="button" className="boton" onClick={() => { setEditandoId(null); setCompra(compraVacia()); dialogCompra.current?.showModal(); }}>
+          + Nueva compra
+        </button>
       </div>
       <p className="nota">El costo por unidad sale del precio del paquete. El envío y el descuento del día se cargan en Compras del proveedor y no entran en este costo ni en la ganancia de la publicación.</p>
       <div className="tabla-wrap tabla-compras tabla-ajusta">
@@ -289,11 +288,7 @@ export function DetalleProducto({ id }: { id: string }) {
               <th className="col-oculta-1200">Costo total</th>
               <th>Unidades totales</th>
               <th>Costo por unidad</th>
-              <th className="th-accion">
-                <button type="button" className="boton" onClick={() => { setEditandoId(null); setCompra(compraVacia()); dialogCompra.current?.showModal(); }}>
-                  + Nueva compra
-                </button>
-              </th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
@@ -308,10 +303,8 @@ export function DetalleProducto({ id }: { id: string }) {
                 <td>{cantidad(fila.unidadesTotales)}</td>
                 <td>{moneda(fila.costoPorUnidad)}</td>
                 <td>
-                  <button
-                    type="button"
-                    className="texto"
-                    onClick={() => {
+                  <AccionesFila
+                    onEditar={() => {
                       setEditandoId(fila.id);
                       dialogCompra.current?.showModal();
                       setCompra({
@@ -322,22 +315,14 @@ export function DetalleProducto({ id }: { id: string }) {
                         costoPorPaquete: String(fila.costoPorPaquete),
                       });
                     }}
-                  >
-                    Editar
-                  </button>
-                  <button
-                    type="button"
-                    className="texto"
-                    onClick={() => {
+                    onEliminar={() => {
                       if (!window.confirm("¿Eliminar esta compra?")) return;
                       setError("");
                       eliminarCompra(fila.id, id)
                         .then(setDatos)
                         .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudo eliminar la compra."));
                     }}
-                  >
-                    Eliminar
-                  </button>
+                  />
                 </td>
               </tr>
             ))}
@@ -347,6 +332,7 @@ export function DetalleProducto({ id }: { id: string }) {
 
       <div className="barra-grilla">
         <h2>Publicaciones en Mercado Libre</h2>
+        <button type="button" className="boton" onClick={() => abrirNuevaPublicacion(cuentaVista)}>+ Nueva publicación</button>
       </div>
       <div className="publicaciones-cuentas">
         <div className="pestanas-cuenta" role="tablist">
@@ -355,7 +341,6 @@ export function DetalleProducto({ id }: { id: string }) {
         </div>
         <TablaPublicaciones
           filas={cuentaVista === "Alpodox" ? publicacionesAlpodox : publicacionesAlp}
-          onNueva={() => abrirNuevaPublicacion(cuentaVista)}
           onEditar={abrirEditarPublicacion}
           onEliminar={pedirEliminarPublicacion}
         />
