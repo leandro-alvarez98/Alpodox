@@ -43,12 +43,10 @@ function gastoAForm(gasto: Gasto) {
 export function Gastos() {
   const [gastos, setGastos] = useState<Gasto[]>([]);
   const [categorias, setCategorias] = useState<ItemCatalogo[]>([]);
-  const [recuperado, setRecuperado] = useState(0);
   const [form, setForm] = useState(vacio);
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
-  const [textoBorrador, setTextoBorrador] = useState("");
   const [proveedor, setProveedor] = useState("");
   const [categoria, setCategoria] = useState("");
   const [texto, setTexto] = useState("");
@@ -56,7 +54,6 @@ export function Gastos() {
 
   function aplicarResumen(res: { gastos: Gasto[]; recuperadoVentas: number }) {
     setGastos(res.gastos);
-    setRecuperado(res.recuperadoVentas ?? 0);
   }
 
   useEffect(() => {
@@ -121,24 +118,15 @@ export function Gastos() {
     });
   }, [gastos, proveedor, categoria, texto]);
 
-  const hayFiltros = Boolean(proveedor || categoria || texto.trim() || textoBorrador.trim());
-
-  function aplicarFiltros(evento: FormEvent) {
-    evento.preventDefault();
-    setTexto(textoBorrador);
-  }
+  const hayFiltros = Boolean(proveedor || categoria || texto.trim());
 
   function limpiarFiltros() {
-    setTextoBorrador("");
     setProveedor("");
     setCategoria("");
     setTexto("");
   }
 
   const gastado = useMemo(() => visibles.reduce((suma, gasto) => suma + gasto.total, 0), [visibles]);
-  const inversionCeci = useMemo(() => totalPorPagador(visibles, "Ceci"), [visibles]);
-  const inversionRicardo = useMemo(() => totalPorPagador(visibles, "Ricardo"), [visibles]);
-  const inversionLeandro = useMemo(() => totalPorPagador(visibles, "Leandro"), [visibles]);
   const reinversion = useMemo(() => totalPorPagador(visibles, "Alpodox"), [visibles]);
 
   const deCompra = Boolean(editandoId && gastos.some((gasto) => gasto.id === editandoId && gasto.proveedorId));
@@ -148,31 +136,14 @@ export function Gastos() {
       <header className="encabezado">
         <div>
           <h1>Gastos</h1>
-          <p>
-            El total de cada fila es cantidad por precio. La reinversión suma los gastos pagados por Alpodox. Lo compartido
-            entre los tres u otros pagadores no entra en esos totalizadores.
+          <p className="solo-escritorio">
+            El total de cada fila es cantidad por precio. La reinversión suma los gastos pagados por Alpodox.
           </p>
         </div>
         <div className="resumen">
           <article>
-            <span>Recuperado en ventas</span>
-            <strong>{moneda(recuperado)}</strong>
-          </article>
-          <article>
             <span>Total gastado</span>
             <strong>{moneda(gastado)}</strong>
-          </article>
-          <article>
-            <span>Inversión Ceci</span>
-            <strong>{moneda(inversionCeci)}</strong>
-          </article>
-          <article>
-            <span>Inversión Ricardo</span>
-            <strong>{moneda(inversionRicardo)}</strong>
-          </article>
-          <article>
-            <span>Inversión Leandro</span>
-            <strong>{moneda(inversionLeandro)}</strong>
           </article>
           <article>
             <span>Reinversión (Alpodox)</span>
@@ -181,35 +152,36 @@ export function Gastos() {
         </div>
       </header>
 
-      <form className="filtros" onSubmit={aplicarFiltros}>
-        <label>
-          Proveedor
-          <select value={proveedor} onChange={(evento) => setProveedor(evento.target.value)}>
-            <option value="">Todos</option>
-            {proveedores.map((nombre) => (
-              <option key={nombre} value={nombre}>{nombre}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Categoría
-          <select value={categoria} onChange={(evento) => setCategoria(evento.target.value)}>
-            <option value="">Todas</option>
-            {categorias.map((item) => (
-              <option key={item.id} value={item.nombre}>{item.nombre}</option>
-            ))}
-          </select>
-        </label>
+      <form className="filtros filtros-gastos" onSubmit={(evento) => evento.preventDefault()}>
+        <div className="filtros-pareja">
+          <label>
+            Proveedor
+            <select value={proveedor} onChange={(evento) => setProveedor(evento.target.value)}>
+              <option value="">Todos</option>
+              {proveedores.map((nombre) => (
+                <option key={nombre} value={nombre}>{nombre}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Categoría
+            <select value={categoria} onChange={(evento) => setCategoria(evento.target.value)}>
+              <option value="">Todas</option>
+              {categorias.map((item) => (
+                <option key={item.id} value={item.nombre}>{item.nombre}</option>
+              ))}
+            </select>
+          </label>
+        </div>
         <label>
           Buscar
           <input
-            value={textoBorrador}
-            onChange={(evento) => setTextoBorrador(evento.target.value)}
+            value={texto}
+            onChange={(evento) => setTexto(evento.target.value)}
             placeholder="Descripción"
           />
         </label>
         <div className="filtros-acciones">
-          <button type="submit" className="secundario">Buscar</button>
           <button type="button" className="secundario" onClick={limpiarFiltros} disabled={!hayFiltros}>
             Limpiar filtros
           </button>

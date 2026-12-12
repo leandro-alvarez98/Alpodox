@@ -100,8 +100,8 @@ export function App() {
         <a href="/" aria-current={ruta === "/" || ruta === "/nuevo" ? "page" : undefined}>Dashboard</a>
         <a href="/proveedores" aria-current={ruta.startsWith("/proveedor") ? "page" : undefined}>Proveedores</a>
         <a href="/gastos" aria-current={ruta === "/gastos" ? "page" : undefined}>Gastos</a>
-        <a href="/etiquetas" aria-current={ruta === "/etiquetas" ? "page" : undefined}>Recortar etiquetas</a>
-        <a href="/videos" aria-current={ruta === "/videos" ? "page" : undefined}>Corregir videos</a>
+        <a className="nav-pc" href="/etiquetas" aria-current={ruta === "/etiquetas" ? "page" : undefined}>Recortar etiquetas</a>
+        <a className="nav-pc" href="/videos" aria-current={ruta === "/videos" ? "page" : undefined}>Corregir videos</a>
         <div className="menu-sesion" ref={menuRef}>
           <button className="texto icono" type="button" aria-label="Cuenta" aria-expanded={menuSesion} onClick={() => setMenuSesion((abierto) => !abierto)}>
             <svg viewBox="0 0 24 24" aria-hidden="true">

@@ -6,7 +6,7 @@ Documento de producto: qué hace cada pantalla y para qué sirve. Actualizarlo c
 
 La app pide una contraseña compartida. Es la misma para todos los que la usan, y la sesión queda abierta 30 días. El ícono de puerta, al final del menú, abre **Cerrar sesión** y la cierra en ese dispositivo.
 
-En el celular se instala como app: en el navegador, **Agregar a pantalla de inicio** (en iPhone, el botón Compartir). Queda con ícono propio y se abre sin la barra del navegador.
+En el celular se instala como app: en el navegador, **Agregar a pantalla de inicio** (en iPhone, el botón Compartir). Queda con ícono propio y se abre sin la barra del navegador. En esa pantalla no aparecen **Recortar etiquetas** ni **Corregir videos**: esas dos se usan en la computadora.
 
 ## Dónde viven los datos
 
@@ -79,7 +79,7 @@ Registro de lo comprado a **un proveedor**, agrupado **por fecha**.
 
 Gastos del negocio fuera del detalle de cada producto. Lo más reciente queda arriba.
 
-**Proveedor**, **Categoría** y el buscador de texto achican la lista y los totales de esta pantalla (gastado, inversiones y reinversión). El buscador mira la descripción y se aplica con **Buscar**. Recuperado en ventas no cambia: no es un gasto.
+Arriba se ven **Total gastado** y **Reinversión (Alpodox)**: lo pagado por Alpodox. **Proveedor** y **Categoría** van juntos en una fila. El buscador mira la descripción y filtra al escribir. En el celular se oculta el texto bajo el título para que se vea la grilla.
 
 **Categoría** y **Pagado por** se eligen de un catálogo. Si falta una opción, se da de alta desde el mismo formulario. Un gasto nuevo propone **Alpodox** como quien paga.
 
