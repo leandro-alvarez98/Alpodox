@@ -54,6 +54,51 @@ export type VistaProveedor = {
   totalInvertido: number;
 };
 
+export type FilaEstadistica = {
+  publicacionId: string;
+  productoId: string;
+  nombre: string;
+  origen: OrigenProducto;
+  cuenta: CuentaMl;
+  titulo: string;
+  unidadesPorPaqueteVenta: number;
+  costoPack: number;
+  totalRecibido: number;
+  ganancia: number;
+  relacion: number;
+};
+
+export type PacksDeProducto = {
+  productoId: string;
+  nombre: string;
+  origen: OrigenProducto;
+  mejorTitulo: string;
+  mejorRelacion: number;
+  peorTitulo: string;
+  peorRelacion: number;
+};
+
+export type AvisoProducto = {
+  productoId: string;
+  nombre: string;
+  origen: OrigenProducto;
+};
+
+export type AvisoPublicacion = AvisoProducto & {
+  publicacionId: string;
+  titulo: string;
+};
+
+export type Estadisticas = {
+  publicaciones: FilaEstadistica[];
+  mercaderiaInvertida: number;
+  gastosSinCompra: number;
+  gastosDeCompras: number;
+  sinPublicacion: AvisoProducto[];
+  costoCero: AvisoPublicacion[];
+  variosPacks: PacksDeProducto[];
+};
+
 export type ResumenDashboard = {
   cantidadProductos: number;
   cantidadPublicaciones: number;
@@ -152,6 +197,15 @@ export type ProveedorResumen = Proveedor & {
   totalInvertido: number;
 };
 
+export type ProductoParaCompra = {
+  id: string;
+  nombre: string;
+  detalle: string;
+  imagen: string | null;
+  compradoAqui: boolean;
+  unidadesPorPaquete: number | null;
+};
+
 export type CompraForm = {
   fecha: string;
   proveedor: string;
@@ -229,6 +283,19 @@ function normalizarDetalleFabricacion(cuerpo: DetalleFabricacion): DetalleFabric
       ...fila,
       cuenta: fila.cuenta === "ALP" ? "ALP" : "Alpodox",
     })),
+  };
+}
+
+export async function obtenerEstadisticas(): Promise<Estadisticas> {
+  const respuesta = await pedir("/api/estadisticas");
+  if (!respuesta.ok) throw new Error("No se pudieron leer las estadísticas.");
+  const cuerpo = (await respuesta.json()) as Estadisticas;
+  return {
+    ...cuerpo,
+    publicaciones: Array.isArray(cuerpo.publicaciones) ? cuerpo.publicaciones : [],
+    sinPublicacion: Array.isArray(cuerpo.sinPublicacion) ? cuerpo.sinPublicacion : [],
+    costoCero: Array.isArray(cuerpo.costoCero) ? cuerpo.costoCero : [],
+    variosPacks: Array.isArray(cuerpo.variosPacks) ? cuerpo.variosPacks : [],
   };
 }
 
@@ -313,6 +380,36 @@ export async function listarPresentaciones(): Promise<Presentacion[]> {
   if (!respuesta.ok) throw new Error("No se pudieron leer los envases.");
   const cuerpo = (await respuesta.json()) as { presentaciones: Presentacion[] };
   return cuerpo.presentaciones ?? [];
+}
+
+export async function crearPresentacion(nombre: string, cantidadDiscos: number): Promise<Presentacion> {
+  const respuesta = await pedir("/api/presentaciones", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nombre, cantidadDiscos }),
+  });
+  const cuerpo = (await respuesta.json()) as Presentacion & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo dar de alta la presentación.");
+  return cuerpo;
+}
+
+export async function actualizarPresentacion(id: string, nombre: string, cantidadDiscos: number): Promise<Presentacion> {
+  const respuesta = await pedir(`/api/presentaciones/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nombre, cantidadDiscos }),
+  });
+  const cuerpo = (await respuesta.json()) as Presentacion & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar la presentación.");
+  return cuerpo;
+}
+
+export async function eliminarPresentacion(id: string): Promise<void> {
+  const respuesta = await pedir(`/api/presentaciones/${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (!respuesta.ok) {
+    const cuerpo = (await respuesta.json()) as { error?: string };
+    throw new Error(cuerpo.error ?? "No se pudo eliminar la presentación.");
+  }
 }
 
 async function fabricacionDesdeRespuesta(
@@ -405,6 +502,25 @@ export async function listarCategoriasGasto(): Promise<ItemCatalogo[]> {
   return cuerpo.categorias ?? [];
 }
 
+export async function actualizarCategoriaGasto(id: string, nombre: string): Promise<ItemCatalogo> {
+  const respuesta = await pedir(`/api/gastos/categorias/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nombre }),
+  });
+  const cuerpo = (await respuesta.json()) as ItemCatalogo & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar la categoría.");
+  return cuerpo;
+}
+
+export async function eliminarCategoriaGasto(id: string): Promise<void> {
+  const respuesta = await pedir(`/api/gastos/categorias/${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (!respuesta.ok) {
+    const cuerpo = (await respuesta.json()) as { error?: string };
+    throw new Error(cuerpo.error ?? "No se pudo eliminar la categoría.");
+  }
+}
+
 export async function crearCategoriaGasto(nombre: string): Promise<ItemCatalogo> {
   const respuesta = await pedir("/api/gastos/categorias", {
     method: "POST",
@@ -421,6 +537,25 @@ export async function listarPagadores(): Promise<ItemCatalogo[]> {
   if (!respuesta.ok) throw new Error("No se pudo leer el catálogo de pagadores.");
   const cuerpo = (await respuesta.json()) as { pagadores: ItemCatalogo[] };
   return cuerpo.pagadores ?? [];
+}
+
+export async function actualizarPagador(id: string, nombre: string): Promise<ItemCatalogo> {
+  const respuesta = await pedir(`/api/gastos/pagadores/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nombre }),
+  });
+  const cuerpo = (await respuesta.json()) as ItemCatalogo & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el pagador.");
+  return cuerpo;
+}
+
+export async function eliminarPagador(id: string): Promise<void> {
+  const respuesta = await pedir(`/api/gastos/pagadores/${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (!respuesta.ok) {
+    const cuerpo = (await respuesta.json()) as { error?: string };
+    throw new Error(cuerpo.error ?? "No se pudo eliminar el pagador.");
+  }
 }
 
 export async function crearPagador(nombre: string): Promise<ItemCatalogo> {
@@ -453,6 +588,17 @@ export async function eliminarProveedor(id: string): Promise<void> {
   }
 }
 
+export async function renombrarProveedor(id: string, nombre: string): Promise<Proveedor> {
+  const respuesta = await pedir(`/api/proveedores/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nombre }),
+  });
+  const cuerpo = (await respuesta.json()) as Proveedor & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el proveedor.");
+  return cuerpo;
+}
+
 export async function crearProveedor(nombre: string): Promise<Proveedor> {
   const respuesta = await pedir("/api/proveedores", {
     method: "POST",
@@ -461,6 +607,31 @@ export async function crearProveedor(nombre: string): Promise<Proveedor> {
   });
   const cuerpo = (await respuesta.json()) as Proveedor & { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo dar de alta el proveedor.");
+  return cuerpo;
+}
+
+export async function catalogoCompraProveedor(nombre: string): Promise<ProductoParaCompra[]> {
+  const respuesta = await pedir(`/api/proveedores/${encodeURIComponent(nombre)}/productos`);
+  const cuerpo = (await respuesta.json()) as { productos?: ProductoParaCompra[]; error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudieron leer los productos.");
+  return cuerpo.productos ?? [];
+}
+
+export async function cambiarFechaCompraDia(nombre: string, fecha: string, fechaNueva: string): Promise<VistaProveedor> {
+  const respuesta = await pedir(`/api/proveedores/${encodeURIComponent(nombre)}/compras`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fecha, fechaNueva }),
+  });
+  const cuerpo = (await respuesta.json()) as VistaProveedor & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo cambiar la fecha.");
+  return cuerpo;
+}
+
+export async function eliminarDiaCompra(nombre: string, fecha: string): Promise<VistaProveedor> {
+  const respuesta = await pedir(`/api/proveedores/${encodeURIComponent(nombre)}/compras?fecha=${encodeURIComponent(fecha)}`, { method: "DELETE" });
+  const cuerpo = (await respuesta.json()) as VistaProveedor & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo eliminar la compra.");
   return cuerpo;
 }
 

@@ -5,7 +5,7 @@ import multer from "multer";
 import { corregirCarpeta, corregirResolucion } from "./corregirVideo.js";
 import { elegirCarpeta } from "./elegirCarpeta.js";
 import { recortarCarpeta } from "./recortarEtiqueta.js";
-import { actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, crearCategoriaGasto, crearCostoFabricacion, crearGasto, crearPagador, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCompra, eliminarCostoFabricacion, eliminarGasto, eliminarProducto, eliminarProveedor, eliminarPublicacion, extensionFactura, guardarEnvioCompra, guardarFacturaDia, leerFacturaDia, listarCategoriasGasto, listarGastos, listarPagadores, listarPresentaciones, listarProveedoresResumen, origenDeProducto, quitarFacturaDia, recuperadoEnVentas, resumen, subirImagen, urlImagen, vistaProveedor } from "./db.js";
+import { actualizarCategoriaGasto, actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarPagador, actualizarPresentacion, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, crearCategoriaGasto, crearCostoFabricacion, crearGasto, crearPagador, crearPresentacion, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCategoriaGasto, eliminarCompra, estadisticas, eliminarCostoFabricacion, eliminarGasto, eliminarPagador, eliminarPresentacion, eliminarProducto, eliminarProveedor, eliminarPublicacion, cambiarFechaCompraDia, catalogoCompraProveedor, eliminarDiaCompra, extensionFactura, guardarEnvioCompra, guardarFacturaDia, leerFacturaDia, listarCategoriasGasto, listarGastos, listarPagadores, listarPresentaciones, listarProveedoresResumen, origenDeProducto, quitarFacturaDia, recuperadoEnVentas, renombrarProveedor, resumen, subirImagen, urlImagen, vistaProveedor } from "./db.js";
 import { abrirSesion, cerrarSesion, claveCorrecta, exigirSesion, haySesion } from "./sesion.js";
 import type { CompraInput, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, GastoInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
 
@@ -228,6 +228,10 @@ app.get("/api/dashboard", async (_req, res) => {
   res.json(await resumen());
 });
 
+app.get("/api/estadisticas", async (_req, res) => {
+  res.json(await estadisticas());
+});
+
 app.post("/api/productos", imagenes.single("imagen"), async (req, res) => {
   let imagen: string | null = null;
   try {
@@ -249,6 +253,33 @@ app.post("/api/productos", imagenes.single("imagen"), async (req, res) => {
 
 app.get("/api/presentaciones", async (_req, res) => {
   res.json({ presentaciones: await listarPresentaciones() });
+});
+
+app.post("/api/presentaciones", async (req, res) => {
+  try {
+    const cuerpo = req.body as { nombre?: string; cantidadDiscos?: number };
+    res.status(201).json(await crearPresentacion(String(cuerpo.nombre ?? ""), Number(cuerpo.cantidadDiscos)));
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo dar de alta la presentación.") });
+  }
+});
+
+app.patch("/api/presentaciones/:id", async (req, res) => {
+  try {
+    const cuerpo = req.body as { nombre?: string; cantidadDiscos?: number };
+    res.json(await actualizarPresentacion(req.params.id, String(cuerpo.nombre ?? ""), Number(cuerpo.cantidadDiscos)));
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar la presentación.") });
+  }
+});
+
+app.delete("/api/presentaciones/:id", async (req, res) => {
+  try {
+    await eliminarPresentacion(req.params.id);
+    res.status(204).end();
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo eliminar la presentación.") });
+  }
 });
 
 app.get("/api/productos/:id/fabricacion", async (req, res) => {
@@ -367,6 +398,24 @@ app.post("/api/gastos/categorias", async (req, res) => {
   }
 });
 
+app.patch("/api/gastos/categorias/:id", async (req, res) => {
+  try {
+    const nombre = String((req.body as { nombre?: string }).nombre ?? "");
+    res.json(await actualizarCategoriaGasto(req.params.id, nombre));
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar la categoría.") });
+  }
+});
+
+app.delete("/api/gastos/categorias/:id", async (req, res) => {
+  try {
+    await eliminarCategoriaGasto(req.params.id);
+    res.status(204).end();
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo eliminar la categoría.") });
+  }
+});
+
 app.get("/api/gastos/pagadores", async (_req, res) => {
   res.json({ pagadores: await listarPagadores() });
 });
@@ -377,6 +426,24 @@ app.post("/api/gastos/pagadores", async (req, res) => {
     res.status(201).json(await crearPagador(nombre));
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo dar de alta el pagador.") });
+  }
+});
+
+app.patch("/api/gastos/pagadores/:id", async (req, res) => {
+  try {
+    const nombre = String((req.body as { nombre?: string }).nombre ?? "");
+    res.json(await actualizarPagador(req.params.id, nombre));
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar el pagador.") });
+  }
+});
+
+app.delete("/api/gastos/pagadores/:id", async (req, res) => {
+  try {
+    await eliminarPagador(req.params.id);
+    res.status(204).end();
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo eliminar el pagador.") });
   }
 });
 
@@ -393,6 +460,15 @@ app.delete("/api/proveedores/:id", async (req, res) => {
   }
 });
 
+app.patch("/api/proveedores/:id", async (req, res) => {
+  try {
+    const nombre = String((req.body as { nombre?: string }).nombre ?? "");
+    res.json(await renombrarProveedor(req.params.id, nombre));
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar el proveedor.") });
+  }
+});
+
 app.post("/api/proveedores", async (req, res) => {
   try {
     const nombre = String((req.body as { nombre?: string }).nombre ?? "");
@@ -405,6 +481,39 @@ app.post("/api/proveedores", async (req, res) => {
 
 app.get("/api/proveedores/:nombre", async (req, res) => {
   res.json(await vistaProveedor(decodeURIComponent(req.params.nombre)));
+});
+
+app.get("/api/proveedores/:nombre/productos", async (req, res) => {
+  try {
+    const productos = await catalogoCompraProveedor(decodeURIComponent(req.params.nombre));
+    res.json({ productos });
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudieron leer los productos.") });
+  }
+});
+
+app.patch("/api/proveedores/:nombre/compras", async (req, res) => {
+  try {
+    const nombre = decodeURIComponent(req.params.nombre);
+    const cuerpo = req.body as { fecha?: unknown; fechaNueva?: unknown };
+    const fecha = fechaValida(cuerpo.fecha, "Fecha");
+    const fechaNueva = fechaValida(cuerpo.fechaNueva, "Fecha nueva");
+    await cambiarFechaCompraDia(nombre, fecha, fechaNueva);
+    res.json(await vistaProveedor(nombre));
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo cambiar la fecha.") });
+  }
+});
+
+app.delete("/api/proveedores/:nombre/compras", async (req, res) => {
+  try {
+    const nombre = decodeURIComponent(req.params.nombre);
+    const fecha = fechaValida(req.query.fecha, "Fecha");
+    await eliminarDiaCompra(nombre, fecha);
+    res.json(await vistaProveedor(nombre));
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo eliminar la compra.") });
+  }
 });
 
 app.patch("/api/proveedores/:nombre/envios", async (req, res) => {

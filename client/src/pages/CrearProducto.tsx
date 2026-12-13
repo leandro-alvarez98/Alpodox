@@ -24,6 +24,7 @@ export function CrearProducto({
   const [nombre, setNombre] = useState("");
   const [detalle, setDetalle] = useState("");
   const [imagen, setImagen] = useState<File | null>(null);
+  const [claveFoto, setClaveFoto] = useState(0);
   const [compras, setCompras] = useState<CompraForm[]>([compraVacia()]);
   const [publicaciones, setPublicaciones] = useState<PublicacionForm[]>([publicacionVacia()]);
   const [grano, setGrano] = useState("");
@@ -83,6 +84,18 @@ export function CrearProducto({
     try {
       if (imagen) form.set("imagen", await achicarImagen(imagen));
       await crearProducto(form);
+      setGuardando(false);
+      setNombre("");
+      setDetalle("");
+      setImagen(null);
+      setClaveFoto((valor) => valor + 1);
+      setFabricacion(false);
+      setGrano("");
+      setDiametroMm("");
+      setPresentacionId("");
+      setCompras([compraVacia()]);
+      setPublicaciones([publicacionVacia()]);
+      setError("");
       if (alGuardar) alGuardar();
       else window.location.assign("/");
     } catch (causa: unknown) {
@@ -111,7 +124,7 @@ export function CrearProducto({
             </label>
             <label>
               Foto
-              <input type="file" accept="image/*" onChange={(evento) => setImagen(evento.target.files?.[0] ?? null)} />
+              <input key={claveFoto} type="file" accept="image/*" onChange={(evento) => setImagen(evento.target.files?.[0] ?? null)} />
             </label>
             <label className="checkbox-fila">
               <input

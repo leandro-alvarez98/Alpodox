@@ -6,9 +6,9 @@ type Props = {
   value: string;
   onChange: (nombre: string) => void;
   cargar: () => Promise<ItemCatalogo[]>;
-  crear: (nombre: string) => Promise<ItemCatalogo>;
-  textoAlta: string;
-  placeholderAlta: string;
+  crear?: (nombre: string) => Promise<ItemCatalogo>;
+  textoAlta?: string;
+  placeholderAlta?: string;
   elegirPrimero?: boolean;
 };
 
@@ -50,6 +50,7 @@ export function SelectorCatalogo({
   async function enviarAlta() {
     setError("");
     setGuardando(true);
+    if (!crear) return;
     try {
       const item = await crear(nuevoNombre);
       await recargar();
@@ -78,7 +79,7 @@ export function SelectorCatalogo({
           ))}
         </select>
       </label>
-      {!mostrarAlta ? (
+      {crear && !mostrarAlta ? (
         <button type="button" className="texto" onClick={() => setMostrarAlta(true)}>
           {textoAlta}
         </button>

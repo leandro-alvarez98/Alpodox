@@ -1,7 +1,7 @@
 import path from "node:path";
-import { costoTotal, costoUnitarioPromedio, ganancia, relacionGanancia, totalInvertido, unidadesDeCompra } from "./calculos.js";
+import { costoBase, costoTotal, costoUnitarioPromedio, ganancia, relacionGanancia, totalInvertido, unidadesDeCompra } from "./calculos.js";
 import { BUCKET_FACTURAS, BUCKET_IMAGENES, sql, storage } from "./conexion.js";
-import type { BloqueProveedor, Compra, CompraInput, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, FilaCompraProveedor, FilaDashboard, FilaPublicacionDetalle, Gasto, GastoInput, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
+import type { BloqueProveedor, Compra, CompraInput, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, Estadisticas, FilaCompraProveedor, FilaDashboard, FilaEstadistica, FilaPublicacionDetalle, Gasto, GastoInput, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, ProductoParaCompra, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
 
 const PROVEEDOR_SIN_ASIGNAR = "Sin asignar";
 const ETIQUETA_FABRICACION_PROPIA = "Fabricación propia";
@@ -265,6 +265,85 @@ export async function resumen(): Promise<ResumenDashboard> {
     totalInvertido: totalInvertido(listaCompras.filter((c) => idsActivos.has(c.productoId))),
     filas,
     proveedores: proveedores.map((item) => item.nombre),
+  };
+}
+
+export async function estadisticas(): Promise<Estadisticas> {
+  const [listaProductos, listaPublicaciones, listaCompras, costoFabricacion, gastos] = await Promise.all([
+    sql<FilaProducto[]>`SELECT id, nombre, detalle, imagen, origen FROM productos WHERE NOT eliminado`,
+    listarPublicaciones(),
+    listarCompras(),
+    costoPorUnidadFabricacion(),
+    listarGastos(),
+  ]);
+  const publicaciones: FilaEstadistica[] = [];
+  const costoCero: Estadisticas["costoCero"] = [];
+  const sinPublicacion: Estadisticas["sinPublicacion"] = [];
+  const variosPacks: Estadisticas["variosPacks"] = [];
+
+  for (const producto of listaProductos) {
+    const origen = normalizarOrigen(producto.origen);
+    const pubs = listaPublicaciones.filter((item) => item.productoId === producto.id);
+    const costoPorUnidad =
+      origen === "fabricacion" ? (costoFabricacion.get(producto.id) ?? 0) : costoUnitarioPromedio(listaCompras.filter((compra) => compra.productoId === producto.id));
+    if (pubs.length === 0) {
+      sinPublicacion.push({ productoId: producto.id, nombre: producto.nombre, origen });
+      continue;
+    }
+    const filas = pubs.map((publicacion) => {
+      const base = costoBase(costoPorUnidad, publicacion.unidadesPorPaqueteVenta);
+      const gananciaPublicacion = ganancia(publicacion.totalRecibido, base);
+      return {
+        publicacionId: publicacion.id,
+        productoId: producto.id,
+        nombre: producto.nombre,
+        origen,
+        cuenta: normalizarCuenta(publicacion.cuenta),
+        titulo: publicacion.titulo.trim() || "—",
+        unidadesPorPaqueteVenta: publicacion.unidadesPorPaqueteVenta,
+        costoPack: base,
+        totalRecibido: publicacion.totalRecibido,
+        ganancia: gananciaPublicacion,
+        relacion: relacionGanancia(gananciaPublicacion, base),
+      };
+    });
+    for (const fila of filas) {
+      if (fila.costoPack === 0) {
+        costoCero.push({ productoId: producto.id, nombre: producto.nombre, origen, publicacionId: fila.publicacionId, titulo: fila.titulo });
+      }
+    }
+    if (filas.length > 1) {
+      const ordenadas = [...filas].sort((a, b) => b.relacion - a.relacion);
+      const mejor = ordenadas[0];
+      const peor = ordenadas[ordenadas.length - 1];
+      if (mejor.relacion !== peor.relacion) {
+        variosPacks.push({
+          productoId: producto.id,
+          nombre: producto.nombre,
+          origen,
+          mejorTitulo: mejor.titulo,
+          mejorRelacion: mejor.relacion,
+          peorTitulo: peor.titulo,
+          peorRelacion: peor.relacion,
+        });
+      }
+    }
+    publicaciones.push(...filas);
+  }
+
+  publicaciones.sort((a, b) => b.relacion - a.relacion || b.ganancia - a.ganancia || a.nombre.localeCompare(b.nombre, "es"));
+  sinPublicacion.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  variosPacks.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+
+  const idsActivos = new Set(listaProductos.map((p) => p.id));
+  return {
+    publicaciones,
+    mercaderiaInvertida: totalInvertido(listaCompras.filter((c) => idsActivos.has(c.productoId))),
+    gastosSinCompra: gastos.filter((gasto) => !gasto.proveedorId).reduce((suma, gasto) => suma + gasto.total, 0),
+    gastosDeCompras: gastos.filter((gasto) => gasto.proveedorId).reduce((suma, gasto) => suma + gasto.total, 0),
+    sinPublicacion,
+    costoCero,
+    variosPacks,
   };
 }
 
@@ -600,6 +679,73 @@ export async function eliminarCompra(id: string): Promise<string> {
   return productoId;
 }
 
+export async function cambiarFechaCompraDia(nombre: string, fecha: string, fechaNueva: string): Promise<void> {
+  if (fecha === fechaNueva) return;
+  const registro = await proveedorPorNombre(nombre);
+  if (!registro) throw new Error("No se encontró el proveedor.");
+  const [hay] = await sql`SELECT 1 FROM compras WHERE proveedor_id = ${registro.id} AND fecha = ${fecha} LIMIT 1`;
+  if (!hay) throw new Error("Esa fecha no tiene compras de este proveedor.");
+  const [destino] = await sql`
+    SELECT 1 FROM compras WHERE proveedor_id = ${registro.id} AND fecha = ${fechaNueva} LIMIT 1`;
+  if (destino) throw new Error("Esa fecha ya tiene una compra de este proveedor.");
+  const [envioDestino] = await sql`
+    SELECT 1 FROM envios_compra WHERE proveedor_id = ${registro.id} AND fecha = ${fechaNueva} LIMIT 1`;
+  if (envioDestino) throw new Error("Esa fecha ya tiene una compra de este proveedor.");
+  await sql`UPDATE compras SET fecha = ${fechaNueva} WHERE proveedor_id = ${registro.id} AND fecha = ${fecha}`;
+  await sql`UPDATE envios_compra SET fecha = ${fechaNueva} WHERE proveedor_id = ${registro.id} AND fecha = ${fecha}`;
+  await reflejarGastoDelDia(registro.id, fecha);
+  await reflejarGastoDelDia(registro.id, fechaNueva);
+}
+
+export async function eliminarDiaCompra(nombre: string, fecha: string): Promise<void> {
+  const registro = await proveedorPorNombre(nombre);
+  if (!registro) throw new Error("No se encontró el proveedor.");
+  const [hay] = await sql`SELECT 1 FROM compras WHERE proveedor_id = ${registro.id} AND fecha = ${fecha} LIMIT 1`;
+  if (!hay) throw new Error("Esa fecha no tiene compras de este proveedor.");
+  const huerfanos = await sql<{ nombre: string }[]>`
+    SELECT p.nombre FROM productos p
+    WHERE p.id IN (SELECT producto_id FROM compras WHERE proveedor_id = ${registro.id} AND fecha = ${fecha})
+      AND NOT EXISTS (
+        SELECT 1 FROM compras c
+        WHERE c.producto_id = p.id AND NOT (c.proveedor_id = ${registro.id} AND c.fecha = ${fecha})
+      )
+    ORDER BY p.nombre`;
+  if (huerfanos.length > 0) {
+    throw new Error(`No se puede eliminar: ${huerfanos.map((fila) => fila.nombre).join(", ")} se quedaría sin compras.`);
+  }
+  await sql`DELETE FROM compras WHERE proveedor_id = ${registro.id} AND fecha = ${fecha}`;
+  await limpiarDiaSinLineas(registro.id, fecha);
+  await reflejarGastoDelDia(registro.id, fecha);
+}
+
+export async function catalogoCompraProveedor(nombre: string): Promise<ProductoParaCompra[]> {
+  const registro = await proveedorPorNombre(nombre);
+  if (!registro) throw new Error("No se encontró el proveedor.");
+  const filas = await sql<ProductoParaCompra[]>`
+    SELECT p.id, p.nombre, p.detalle, p.imagen,
+      EXISTS (
+        SELECT 1 FROM compras c WHERE c.producto_id = p.id AND c.proveedor_id = ${registro.id}
+      ) AS comprado_aqui,
+      (
+        SELECT c.unidades_por_paquete FROM compras c
+        WHERE c.producto_id = p.id
+        ORDER BY c.fecha DESC, c.orden DESC
+        LIMIT 1
+      ) AS unidades_por_paquete
+    FROM productos p
+    WHERE NOT p.eliminado AND COALESCE(p.origen, 'compra') <> 'fabricacion'`;
+  return filas
+    .map((fila) => ({
+      ...fila,
+      compradoAqui: Boolean(fila.compradoAqui),
+      unidadesPorPaquete: fila.unidadesPorPaquete == null ? null : Number(fila.unidadesPorPaquete),
+    }))
+    .sort((a, b) => {
+      if (a.compradoAqui !== b.compradoAqui) return a.compradoAqui ? -1 : 1;
+      return a.nombre.localeCompare(b.nombre, "es");
+    });
+}
+
 export async function agregarCompra(productoId: string, compra: CompraInput): Promise<void> {
   const producto = await productoActivo(productoId);
   if (!producto) throw new Error("No se encontró el producto.");
@@ -621,14 +767,25 @@ export async function agregarPublicacion(productoId: string, publicacion: Public
   await sql`INSERT INTO publicaciones ${sql(filasNuevasPublicacion(productoId, [publicacion]))}`;
 }
 
-const PROVEEDOR_SIN_GASTO_AUTOMATICO = "temu";
+async function numerarComprasDelProveedor(proveedorId: string, nombre: string): Promise<void> {
+  const filas = await sql<{ id: string; descripcion: string }[]>`
+    SELECT id, descripcion FROM gastos WHERE proveedor_id = ${proveedorId} ORDER BY fecha, id`;
+  let puesto = 0;
+  for (const fila of filas) {
+    puesto += 1;
+    const descripcion = `${puesto} compra en ${nombre}`;
+    if (fila.descripcion === descripcion) continue;
+    await sql`UPDATE gastos SET descripcion = ${descripcion} WHERE id = ${fila.id}`;
+  }
+}
 
 async function reflejarGastoDelDia(proveedorId: string, fecha: string): Promise<void> {
   const [proveedor] = await sql<{ nombre: string }[]>`SELECT nombre FROM proveedores WHERE id = ${proveedorId}`;
-  if (!proveedor || proveedor.nombre.trim().toLowerCase() === PROVEEDOR_SIN_GASTO_AUTOMATICO) return;
+  if (!proveedor) return;
   const [hayLineas] = await sql`SELECT 1 FROM compras WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha} LIMIT 1`;
   if (!hayLineas) {
     await sql`DELETE FROM gastos WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha}`;
+    await numerarComprasDelProveedor(proveedorId, proveedor.nombre);
     return;
   }
   const [mercaderiaFila] = await sql<{ mercaderia: number }[]>`
@@ -643,21 +800,18 @@ async function reflejarGastoDelDia(proveedorId: string, fecha: string): Promise<
     await sql`
       UPDATE gastos SET cantidad = 1, precio = ${total}, total = ${total}
       WHERE id = ${existente.id}`;
+    await numerarComprasDelProveedor(proveedorId, proveedor.nombre);
     return;
   }
-  const descripciones = await sql<{ descripcion: string }[]>`
-    SELECT descripcion FROM gastos WHERE proveedor_id = ${proveedorId}`;
-  let numero = descripciones.length;
-  for (const fila of descripciones) {
-    const coincidencia = /^(\d+)/.exec(fila.descripcion.trim());
-    if (coincidencia) numero = Math.max(numero, Number(coincidencia[1]));
-  }
+  const [{ anteriores }] = await sql<{ anteriores: number }[]>`
+    SELECT COUNT(*)::int AS anteriores FROM gastos WHERE proveedor_id = ${proveedorId} AND fecha < ${fecha}`;
   const categoria = await nombreDeCatalogo("categorias_gasto", "Productos", "La categoría");
   const pagadoPor = await nombreDeCatalogo("pagadores", "Alpodox", "Pagado por");
-  const descripcion = `${numero + 1} compra en ${proveedor.nombre}`;
+  const descripcion = `${anteriores + 1} compra en ${proveedor.nombre}`;
   await sql`
     INSERT INTO gastos (id, fecha, categoria, descripcion, cantidad, precio, pagado_por, total, proveedor_id)
     VALUES (${crypto.randomUUID()}, ${fecha}, ${categoria}, ${descripcion}, 1, ${total}, ${pagadoPor}, ${total}, ${proveedorId})`;
+  await numerarComprasDelProveedor(proveedorId, proveedor.nombre);
 }
 
 export async function listarGastos(): Promise<Gasto[]> {
@@ -709,6 +863,119 @@ export function crearCategoriaGasto(nombre: string): Promise<ItemCatalogo> {
 
 export function crearPagador(nombre: string): Promise<ItemCatalogo> {
   return crearItemCatalogo("pagadores", nombre, "el pagador");
+}
+
+const PAGADOR_FIJO = "Alpodox";
+
+async function itemCatalogoPorId(tabla: "categorias_gasto" | "pagadores", id: string): Promise<ItemCatalogo | undefined> {
+  const filas = tabla === "categorias_gasto"
+    ? await sql<ItemCatalogo[]>`SELECT id, nombre FROM categorias_gasto WHERE id = ${id}`
+    : await sql<ItemCatalogo[]>`SELECT id, nombre FROM pagadores WHERE id = ${id}`;
+  return filas[0];
+}
+
+export async function actualizarCategoriaGasto(id: string, nombre: string): Promise<ItemCatalogo> {
+  return renombrarItemCatalogo("categorias_gasto", id, nombre, "la categoría");
+}
+
+export async function actualizarPagador(id: string, nombre: string): Promise<ItemCatalogo> {
+  const actual = await itemCatalogoPorId("pagadores", id);
+  if (actual?.nombre === PAGADOR_FIJO) throw new Error(`${PAGADOR_FIJO} no se puede renombrar.`);
+  return renombrarItemCatalogo("pagadores", id, nombre, "el pagador");
+}
+
+async function renombrarItemCatalogo(
+  tabla: "categorias_gasto" | "pagadores",
+  id: string,
+  nombre: string,
+  etiqueta: string,
+): Promise<ItemCatalogo> {
+  const actual = await itemCatalogoPorId(tabla, id);
+  if (!actual) throw new Error(`No se encontró ${etiqueta}.`);
+  const texto = nombre.trim();
+  if (!texto) throw new Error(`Escribí el nombre de ${etiqueta}.`);
+  const duplicado = tabla === "categorias_gasto"
+    ? await sql<ItemCatalogo[]>`SELECT id, nombre FROM categorias_gasto WHERE lower(nombre) = lower(${texto}) AND id <> ${id}`
+    : await sql<ItemCatalogo[]>`SELECT id, nombre FROM pagadores WHERE lower(nombre) = lower(${texto}) AND id <> ${id}`;
+  if (duplicado[0]) throw new Error(`Ya existe ${etiqueta} "${duplicado[0].nombre}".`);
+  if (tabla === "categorias_gasto") {
+    await sql`UPDATE categorias_gasto SET nombre = ${texto} WHERE id = ${id}`;
+    await sql`UPDATE gastos SET categoria = ${texto} WHERE categoria = ${actual.nombre}`;
+  } else {
+    await sql`UPDATE pagadores SET nombre = ${texto} WHERE id = ${id}`;
+    await sql`UPDATE gastos SET pagado_por = ${texto} WHERE pagado_por = ${actual.nombre}`;
+  }
+  return { id, nombre: texto };
+}
+
+export async function eliminarCategoriaGasto(id: string): Promise<void> {
+  const actual = await itemCatalogoPorId("categorias_gasto", id);
+  if (!actual) throw new Error("No se encontró la categoría.");
+  const [{ n }] = await sql<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM gastos WHERE categoria = ${actual.nombre}`;
+  if (n > 0) throw new Error(`"${actual.nombre}" está en ${n} gasto${n === 1 ? "" : "s"}. No se puede borrar.`);
+  await sql`DELETE FROM categorias_gasto WHERE id = ${id}`;
+}
+
+export async function eliminarPagador(id: string): Promise<void> {
+  const actual = await itemCatalogoPorId("pagadores", id);
+  if (!actual) throw new Error("No se encontró el pagador.");
+  if (actual.nombre === PAGADOR_FIJO) throw new Error(`${PAGADOR_FIJO} no se puede borrar.`);
+  const [{ n }] = await sql<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM gastos WHERE pagado_por = ${actual.nombre}`;
+  if (n > 0) throw new Error(`"${actual.nombre}" está en ${n} gasto${n === 1 ? "" : "s"}. No se puede borrar.`);
+  await sql`DELETE FROM pagadores WHERE id = ${id}`;
+}
+
+export async function renombrarProveedor(id: string, nombre: string): Promise<Proveedor> {
+  const [registro] = await sql<Proveedor[]>`SELECT id, nombre FROM proveedores WHERE id = ${id} AND NOT eliminado`;
+  if (!registro) throw new Error("No se encontró el proveedor.");
+  const texto = nombre.trim();
+  if (!texto) throw new Error("Escribí el nombre del proveedor.");
+  if (texto.toLowerCase() === PROVEEDOR_SIN_ASIGNAR.toLowerCase()) {
+    throw new Error(`"${PROVEEDOR_SIN_ASIGNAR}" no se puede usar.`);
+  }
+  const existente = await proveedorPorNombre(texto);
+  if (existente && existente.id !== id && !existente.eliminado) throw new Error(`Ya existe el proveedor "${existente.nombre}".`);
+  if (existente && existente.id !== id) {
+    throw new Error(`"${existente.nombre}" está oculto. Volvé a crearlo con ese nombre para recuperarlo.`);
+  }
+  await sql`UPDATE proveedores SET nombre = ${texto} WHERE id = ${id}`;
+  return { id, nombre: texto };
+}
+
+export async function crearPresentacion(nombre: string, cantidadDiscos: number): Promise<Presentacion> {
+  const texto = nombre.trim();
+  if (!texto) throw new Error("Escribí el nombre de la presentación.");
+  if (!Number.isInteger(cantidadDiscos) || cantidadDiscos < 1) throw new Error("La cantidad de discos tiene que ser un entero mayor a 0.");
+  const [duplicado] = await sql<{ nombre: string }[]>`SELECT nombre FROM presentaciones WHERE lower(nombre) = lower(${texto})`;
+  if (duplicado) throw new Error(`Ya existe la presentación "${duplicado.nombre}".`);
+  const item: Presentacion = { id: crypto.randomUUID(), nombre: texto, cantidadDiscos };
+  await sql`INSERT INTO presentaciones (id, nombre, cantidad_discos) VALUES (${item.id}, ${item.nombre}, ${item.cantidadDiscos})`;
+  return item;
+}
+
+export async function actualizarPresentacion(id: string, nombre: string, cantidadDiscos: number): Promise<Presentacion> {
+  const [actual] = await sql<Presentacion[]>`SELECT id, nombre, cantidad_discos FROM presentaciones WHERE id = ${id}`;
+  if (!actual) throw new Error("No se encontró la presentación.");
+  const texto = nombre.trim();
+  if (!texto) throw new Error("Escribí el nombre de la presentación.");
+  if (!Number.isInteger(cantidadDiscos) || cantidadDiscos < 1) throw new Error("La cantidad de discos tiene que ser un entero mayor a 0.");
+  const [duplicado] = await sql<{ nombre: string }[]>`
+    SELECT nombre FROM presentaciones WHERE lower(nombre) = lower(${texto}) AND id <> ${id}`;
+  if (duplicado) throw new Error(`Ya existe la presentación "${duplicado.nombre}".`);
+  await sql`UPDATE presentaciones SET nombre = ${texto}, cantidad_discos = ${cantidadDiscos} WHERE id = ${id}`;
+  return { id, nombre: texto, cantidadDiscos };
+}
+
+export async function eliminarPresentacion(id: string): Promise<void> {
+  const [actual] = await sql<Presentacion[]>`SELECT id, nombre, cantidad_discos FROM presentaciones WHERE id = ${id}`;
+  if (!actual) throw new Error("No se encontró la presentación.");
+  const [uso] = await sql`
+    SELECT 1 FROM discos WHERE presentacion_id = ${id}
+    UNION ALL
+    SELECT 1 FROM costos_fabricacion WHERE presentacion_id = ${id}
+    LIMIT 1`;
+  if (uso) throw new Error(`"${actual.nombre}" se usa en fabricación. No se puede borrar.`);
+  await sql`DELETE FROM presentaciones WHERE id = ${id}`;
 }
 
 async function nombreDeCatalogo(tabla: "categorias_gasto" | "pagadores", nombre: string, etiqueta: string): Promise<string> {

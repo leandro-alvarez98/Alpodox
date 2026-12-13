@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { AccionesFila } from "../components/AccionesFila";
+import { AccionesFila, IconoEditar, IconoEliminar } from "../components/AccionesFila";
 import { SelectorProveedor } from "../components/SelectorProveedor";
 import {
   actualizarCompra,
+  agregarCompra,
+  cambiarFechaCompraDia,
   cantidad,
+  catalogoCompraProveedor,
   compraVacia,
   eliminarCompra,
+  eliminarDiaCompra,
   guardarEnvioCompra,
+  hoy,
   moneda,
   obtenerProveedor,
   quitarFacturaDia,
@@ -14,6 +19,7 @@ import {
   urlFacturaDia,
   type CompraForm,
   type FilaCompraProveedor,
+  type ProductoParaCompra,
   type VistaProveedor,
 } from "../api";
 
@@ -31,12 +37,76 @@ function celda(valor: number | null, comoMoneda = false): string {
 export function Proveedor({ nombre }: { nombre: string }) {
   const [datos, setDatos] = useState<VistaProveedor | null>(null);
   const [error, setError] = useState("");
+  const [fechaCompra, setFechaCompra] = useState(hoy());
+  const [fechaEditada, setFechaEditada] = useState<string | null>(null);
+  const [fechaNueva, setFechaNueva] = useState("");
+  const [confirmar, setConfirmar] = useState<null | { tipo: "fecha" | "borrar"; fecha: string; fechaNueva?: string }>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const dialogFecha = useRef<HTMLDialogElement>(null);
+  const dialogConfirmar = useRef<HTMLDialogElement>(null);
 
-  useEffect(() => {
+  const recargar = useCallback(() => {
     obtenerProveedor(nombre)
       .then(setDatos)
       .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudo cargar."));
   }, [nombre]);
+
+  useEffect(() => {
+    recargar();
+  }, [recargar]);
+
+  function abrirNueva() {
+    setFechaCompra(hoy());
+    dialog.current?.showModal();
+  }
+
+  function irAlDetalle(evento: FormEvent) {
+    evento.preventDefault();
+    window.location.href = `/proveedor/${encodeURIComponent(nombre)}/compra/${fechaCompra}`;
+  }
+
+  function abrirEditarFecha(fecha: string) {
+    setError("");
+    setFechaEditada(fecha);
+    setFechaNueva(fecha);
+    dialogFecha.current?.showModal();
+  }
+
+  function pedirConfirmarFecha(evento: FormEvent) {
+    evento.preventDefault();
+    if (!fechaEditada || fechaNueva === fechaEditada) {
+      dialogFecha.current?.close();
+      return;
+    }
+    setConfirmar({ tipo: "fecha", fecha: fechaEditada, fechaNueva });
+    dialogConfirmar.current?.showModal();
+  }
+
+  function pedirBorrarDia(fecha: string) {
+    setError("");
+    setConfirmar({ tipo: "borrar", fecha });
+    dialogConfirmar.current?.showModal();
+  }
+
+  async function aplicarConfirmacion(evento: FormEvent) {
+    evento.preventDefault();
+    if (!confirmar) return;
+    setError("");
+    try {
+      if (confirmar.tipo === "fecha" && confirmar.fechaNueva) {
+        await cambiarFechaCompraDia(nombre, confirmar.fecha, confirmar.fechaNueva);
+      } else {
+        await eliminarDiaCompra(nombre, confirmar.fecha);
+      }
+      setConfirmar(null);
+      dialogConfirmar.current?.close();
+      dialogFecha.current?.close();
+      recargar();
+    } catch (causa: unknown) {
+      dialogConfirmar.current?.close();
+      setError(causa instanceof Error ? causa.message : "No se pudo guardar.");
+    }
+  }
 
   if (!datos && !error) return <p>Cargando…</p>;
   if (error && !datos) return <p className="error">{error}</p>;
@@ -45,11 +115,16 @@ export function Proveedor({ nombre }: { nombre: string }) {
   return (
     <section className="pantalla">
       <header className="encabezado">
-        <div>
-          <h1>Compras en {datos.proveedor}</h1>
-          <p>Cada tarjeta es un día de compra. Al abrirla ves el detalle de esa fecha, con una sola grilla.</p>
+        <div className="titulo-accion">
+          <div>
+            <h1>Compras en {datos.proveedor}</h1>
+            <p>Cada tarjeta es un día de compra. Al abrirla ves el detalle de esa fecha, con una sola grilla.</p>
+          </div>
+          <div className="acciones">
+            <button type="button" className="boton boton-chico" onClick={abrirNueva}>+ Nueva compra</button>
+            <a className="secundario enlace" href="/proveedores">Volver</a>
+          </div>
         </div>
-        <a className="secundario enlace" href="/proveedores">Volver</a>
       </header>
 
       <div className="resumen resumen-chico">
@@ -72,12 +147,96 @@ export function Proveedor({ nombre }: { nombre: string }) {
               className="tarjeta-fecha"
               href={`/proveedor/${encodeURIComponent(datos.proveedor)}/compra/${bloque.fecha}`}
             >
-              <span>Compra del {dia(bloque.fecha)}</span>
+              <span className="tarjeta-cabeza">
+                <span>Compra del {dia(bloque.fecha)}</span>
+                <span className="acciones-fila">
+                  <button
+                    type="button"
+                    className="texto icono"
+                    aria-label="Editar"
+                    onClick={(evento) => {
+                      evento.preventDefault();
+                      evento.stopPropagation();
+                      abrirEditarFecha(bloque.fecha);
+                    }}
+                  >
+                    <IconoEditar />
+                  </button>
+                  <button
+                    type="button"
+                    className="texto icono"
+                    aria-label="Eliminar"
+                    onClick={(evento) => {
+                      evento.preventDefault();
+                      evento.stopPropagation();
+                      pedirBorrarDia(bloque.fecha);
+                    }}
+                  >
+                    <IconoEliminar />
+                  </button>
+                </span>
+              </span>
               <strong>{moneda(bloque.total)}</strong>
             </a>
           ))}
         </div>
       </div>
+
+      <dialog ref={dialog} className="modal" onClick={(evento) => { if (evento.target === dialog.current) dialog.current?.close(); }}>
+        <form className="formulario modal-contenido" onSubmit={irAlDetalle}>
+          <fieldset>
+            <legend>Nueva compra</legend>
+            <div className="grilla">
+              <label>
+                Fecha
+                <input type="date" value={fechaCompra} onChange={(evento) => setFechaCompra(evento.target.value)} required />
+              </label>
+            </div>
+          </fieldset>
+          <div className="acciones">
+            <button className="boton" type="submit">Guardar</button>
+            <button type="button" className="secundario" onClick={() => dialog.current?.close()}>Cerrar</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog ref={dialogFecha} className="modal" onClick={(evento) => { if (evento.target === dialogFecha.current) dialogFecha.current?.close(); }}>
+        <form className="formulario modal-contenido" onSubmit={pedirConfirmarFecha}>
+          <fieldset>
+            <legend>Editar compra</legend>
+            <div className="grilla">
+              <label>
+                Fecha
+                <input type="date" value={fechaNueva} onChange={(evento) => setFechaNueva(evento.target.value)} required />
+              </label>
+            </div>
+          </fieldset>
+          {error && <p className="error">{error}</p>}
+          <div className="acciones">
+            <button className="boton" type="submit">Guardar</button>
+            <button type="button" className="secundario" onClick={() => dialogFecha.current?.close()}>Cerrar</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog ref={dialogConfirmar} className="modal" onClick={(evento) => { if (evento.target === dialogConfirmar.current) dialogConfirmar.current?.close(); }}>
+        <form className="formulario modal-contenido" onSubmit={(evento) => void aplicarConfirmacion(evento)}>
+          <header className="modal-cabeza">
+            <h3>{confirmar?.tipo === "borrar" ? "Eliminar compra" : "Cambiar fecha"}</h3>
+          </header>
+          <p>
+            {confirmar?.tipo === "borrar"
+              ? `¿Eliminar la compra del ${dia(confirmar.fecha)}? Se quitan los productos, el envío, el descuento y la factura de ese día.`
+              : `¿Pasar esta compra al ${confirmar?.fechaNueva ? dia(confirmar.fechaNueva) : ""}?`}
+          </p>
+          <div className="acciones">
+            <button className={confirmar?.tipo === "borrar" ? "boton peligro" : "boton"} type="submit">
+              {confirmar?.tipo === "borrar" ? "Eliminar" : "Confirmar"}
+            </button>
+            <button type="button" className="secundario" onClick={() => dialogConfirmar.current?.close()}>Cancelar</button>
+          </div>
+        </form>
+      </dialog>
     </section>
   );
 }
@@ -92,7 +251,13 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
   const [descuento, setDescuento] = useState("");
   const [guardandoEnvio, setGuardandoEnvio] = useState(false);
   const [subiendoFactura, setSubiendoFactura] = useState(false);
+  const [catalogo, setCatalogo] = useState<ProductoParaCompra[]>([]);
+  const [productoId, setProductoId] = useState("");
+  const [unidades, setUnidades] = useState("");
+  const [paquetes, setPaquetes] = useState("");
+  const [costo, setCosto] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
+  const dialogProducto = useRef<HTMLDialogElement>(null);
 
   const aplicar = useCallback((vista: VistaProveedor) => {
     setDatos(vista);
@@ -110,6 +275,45 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
   useEffect(() => {
     recargar();
   }, [recargar]);
+
+  function abrirProducto() {
+    setError("");
+    setProductoId("");
+    setUnidades("");
+    setPaquetes("");
+    setCosto("");
+    dialogProducto.current?.showModal();
+    catalogoCompraProveedor(nombre)
+      .then(setCatalogo)
+      .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudieron leer los productos."));
+  }
+
+  function elegirProducto(id: string) {
+    setProductoId(id);
+    const producto = catalogo.find((item) => item.id === id);
+    setUnidades(producto?.unidadesPorPaquete == null ? "" : String(producto.unidadesPorPaquete));
+  }
+
+  async function enviarProducto(evento: FormEvent) {
+    evento.preventDefault();
+    setError("");
+    setGuardando(true);
+    try {
+      await agregarCompra(productoId, {
+        fecha,
+        proveedor: nombre,
+        unidadesPorPaquete: unidades,
+        cantidadPaquetes: paquetes,
+        costoPorPaquete: costo,
+      });
+      dialogProducto.current?.close();
+      recargar();
+    } catch (causa: unknown) {
+      setError(causa instanceof Error ? causa.message : "No se pudo guardar el producto.");
+    } finally {
+      setGuardando(false);
+    }
+  }
 
   function abrirEditar(fila: FilaCompraProveedor) {
     setEditandoId(fila.compraId);
@@ -190,6 +394,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
   if (!datos) return null;
 
   const bloque = datos.bloques.find((item) => item.fecha === fecha);
+  const elegido = catalogo.find((item) => item.id === productoId);
   const volver = `/proveedor/${encodeURIComponent(datos.proveedor)}`;
 
   return (
@@ -200,7 +405,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
           <p>
             {bloque
               ? `Total gastado ${moneda(bloque.total)}. El envío y el descuento no se reparten en el costo de cada producto.`
-              : "No hay líneas para esta fecha."}
+              : "Todavía no hay productos en esta fecha."}
           </p>
         </div>
         <a className="secundario enlace" href={volver}>Volver</a>
@@ -233,6 +438,11 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
         </form>
       )}
 
+      <div className="barra-grilla">
+        <h2>Productos</h2>
+        <button type="button" className="boton" onClick={abrirProducto}>+ Producto</button>
+      </div>
+
       <div className="tabla-wrap">
         <table>
           <thead>
@@ -256,7 +466,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
             {bloque?.filas.map((fila) => (
               <Fila key={fila.compraId} fila={fila} onEditar={() => abrirEditar(fila)} onEliminar={() => pedirEliminar(fila)} />
             ))}
-            {bloque && bloque.filas.length === 0 && (
+            {(!bloque || bloque.filas.length === 0) && (
               <tr>
                 <td colSpan={13}>No hay productos en esta fecha.</td>
               </tr>
@@ -264,6 +474,56 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
           </tbody>
         </table>
       </div>
+
+      <dialog ref={dialogProducto} className="modal" onClick={(evento) => { if (evento.target === dialogProducto.current) dialogProducto.current?.close(); }}>
+        <form className="formulario modal-contenido" onSubmit={(evento) => void enviarProducto(evento)}>
+          <fieldset>
+            <legend>Agregar producto</legend>
+            <div className="grilla">
+              <label>
+                Producto
+                <select value={productoId} onChange={(evento) => elegirProducto(evento.target.value)} required>
+                  <option value="">Elegir</option>
+                  {catalogo.some((item) => item.compradoAqui) && (
+                    <optgroup label="Ya comprados acá">
+                      {catalogo.filter((item) => item.compradoAqui).map((item) => (
+                        <option key={item.id} value={item.id}>{item.nombre}</option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {catalogo.some((item) => !item.compradoAqui) && (
+                    <optgroup label="Otros productos">
+                      {catalogo.filter((item) => !item.compradoAqui).map((item) => (
+                        <option key={item.id} value={item.id}>{item.nombre}</option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+              </label>
+              {elegido && (elegido.imagen
+                ? <img className="foto" src={`/imagenes/${elegido.imagen}`} alt="" />
+                : <span className="sin-foto">Sin foto</span>)}
+              <label>
+                Unidades por paquete
+                <input inputMode="decimal" value={unidades} onChange={(evento) => setUnidades(evento.target.value)} required />
+              </label>
+              <label>
+                Cantidad de paquetes
+                <input inputMode="decimal" value={paquetes} onChange={(evento) => setPaquetes(evento.target.value)} required />
+              </label>
+              <label>
+                Costo por paquete
+                <input inputMode="decimal" value={costo} onChange={(evento) => setCosto(evento.target.value)} required />
+              </label>
+            </div>
+          </fieldset>
+          {error && <p className="error">{error}</p>}
+          <div className="acciones">
+            <button className="boton" type="submit" disabled={guardando}>{guardando ? "Guardando…" : "Agregar"}</button>
+            <button type="button" className="secundario" onClick={() => dialogProducto.current?.close()}>Cerrar</button>
+          </div>
+        </form>
+      </dialog>
 
       <dialog ref={dialog} className="modal" onClick={(evento) => { if (evento.target === dialog.current) dialog.current?.close(); }}>
         <form className="formulario modal-contenido" onSubmit={(evento) => void enviar(evento)}>

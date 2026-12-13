@@ -45,6 +45,8 @@ nav a { text-decoration: none; }
 
 nav a[aria-current="page"] { font-weight: 700; color: var(--verde); box-shadow: inset 0 -2px 0 var(--dorado); }
 
+.menu-nav { display: none; }
+
 .marca { font-weight: 700; margin-right: auto; letter-spacing: 0.04em; color: var(--verde); }
 
 h1 { margin: 0 0 6px; font-size: 1.7rem; color: var(--verde); }
@@ -331,6 +333,26 @@ th {
 
 .barra-grilla h2 { margin: 0; }
 
+.orden { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.extremos, .avisos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.extremos article, .avisos article {
+  background: var(--tarjeta);
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.extremos h3, .avisos h2 { margin: 0 0 8px; font-size: 0.95rem; }
+.extremos ol, .avisos ul { margin: 0; padding-left: 1.2rem; }
+.extremos li, .avisos li { margin: 4px 0; }
+
 .sin-foto-grande { width: 84px; height: 84px; }
 .sin-foto {
   display: inline-flex;
@@ -573,6 +595,32 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .resumen span { font-size: 0.78rem; overflow-wrap: normal; }
   .resumen strong { font-size: 1rem; white-space: nowrap; }
   nav { flex-wrap: nowrap; gap: 8px; font-size: 0.82rem; }
+  .menu-nav.abierto { display: block; }
+  .menu-nav .velo {
+    position: fixed;
+    inset: 0;
+    border: 0;
+    background: rgba(15, 61, 58, 0.35);
+    z-index: 20;
+  }
+  .menu-nav .panel-nav {
+    position: fixed;
+    z-index: 21;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(280px, 86vw);
+    margin: 0;
+    padding: 24px 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    background: var(--tarjeta);
+    border-bottom: 0;
+    border-right: 1px solid var(--borde);
+  }
+  .menu-nav .panel-nav a { font-size: 1.05rem; }
   .col-oculta-angosta { display: none; }
   .tabla-dashboard col.col-oculta-angosta { width: 0; }
   .tabla-dashboard .col-monto { width: 6.5rem; }

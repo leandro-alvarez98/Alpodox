@@ -23,6 +23,15 @@ Lista productos con resumen de costos y ganancia de la publicación principal. A
 - El tacho hace baja lógica: deja de mostrarse pero no borra historial en la base.
 - Si el producto es de **fabricación propia**, la columna proveedor muestra ese texto y al abrir la fila vas a la pantalla de costos de fabricación (no hay compras en proveedores).
 
+## Estadísticas (`/estadisticas`)
+
+Para comparar publicaciones entre sí, no para cargar datos. Usa las mismas cuentas del detalle: el costo del pack es el costo promedio por unidad por las unidades de ese pack, y la ganancia es el total recibido menos ese costo.
+
+- Arriba: mercadería invertida (solo el precio de los paquetes, como el total del dashboard), gastos que no salen de una compra, y compras que ya aparecen en Gastos (con envío y descuento).
+- Las cinco más altas y las cinco más bajas, por **ganancia / costo** y por **ganancia en pesos**. Ganancia / costo es cuántos pesos de ganancia hay por cada peso de mercadería del pack. No es un porcentaje ni lo cobrado en el mes.
+- La grilla lista todas las publicaciones de Alpodox y ALP. Se puede ordenar por ganancia / costo o por ganancia. Al abrir una fila vas al producto.
+- Si falta una publicación, el costo del pack es cero, o el mismo producto tiene packs que no rinden igual, eso se lista abajo.
+
 ## Detalle del producto
 
 Vista de un producto comprado a proveedores: compras del producto y publicaciones en Mercado Libre (cuentas **Alpodox** y **ALP**).
@@ -57,14 +66,16 @@ Listado de proveedores y acceso a las compras de cada uno. Los productos de fabr
 - **Compras** es la cantidad de veces que se compró: una por fecha, no la cantidad de productos de ese día.
 - **Total invertido** suma la mercadería de esas fechas, resta el descuento del día y suma el envío.
 - El listado son tarjetas: nombre, cantidad de compras y total invertido. Al abrir una vas a las compras de ese proveedor.
-- **+ Proveedor**, a la derecha del título, abre un cuadro para escribir el nombre.
-- El tacho pide confirmación y oculta al proveedor. No borra el historial: las compras ya cargadas siguen mostrando el nombre. Si lo volvés a crear con el mismo nombre, vuelve a aparecer.
+- El alta, el cambio de nombre y ocultar un proveedor están en **Parametrías**. Ocultar no borra el historial: las compras ya cargadas siguen mostrando el nombre. Si se vuelve a crear con el mismo nombre, vuelve a aparecer.
 
 ## Compras del proveedor (`/proveedor/...`)
 
 Registro de lo comprado a **un proveedor**, agrupado **por fecha**.
 
+- **+ Nueva compra**, a la derecha del título, pide solo la fecha. Al guardar se abre el detalle de ese día, exista o no.
 - Cada tarjeta es un día de compra. Muestra la fecha y el total gastado de ese día (costo de los paquetes, menos el descuento, más el envío). El día más reciente queda primero.
+- **Editar** cambia la fecha de todo el día (productos, envío, descuento y factura) y pide confirmación. Si esa fecha ya tiene una compra de este proveedor, no se mezcla.
+- **Eliminar** pide confirmación y quita el día entero: productos, envío, descuento, factura y la fila de Gastos. Si un producto se quedaría sin ninguna compra, el día no se borra.
 - Al abrir la tarjeta se ve solo esa fecha: envío, descuento, factura y una grilla que se recorre dentro de la pantalla.
 
 ## Detalle de una compra (`/proveedor/.../compra/...`)
@@ -72,6 +83,7 @@ Registro de lo comprado a **un proveedor**, agrupado **por fecha**.
 - El **total gastado** es el costo de los paquetes de ese día, menos el **descuento del día**, más el **envío del día**.
 - El envío y el descuento se escriben una sola vez en el día (por ejemplo el flete de Halfsock o el descuento de Mega Cuper por superar el mínimo). No se reparten entre productos y no cambian el costo por par ni la ganancia del detalle. Si los dos quedan en cero, el total es solo la mercadería.
 - El **total invertido** del proveedor incluye esos envíos y resta esos descuentos. El total invertido de un producto no: ahí sigue siendo solo mercadería, al precio de lista.
+- **+ Producto**, arriba de la grilla, agrega un producto que ya existe: unidades por paquete, cantidad de paquetes y costo por paquete. La fecha es la del día, no se vuelve a cargar. Los que ya se le compraron a este proveedor aparecen primero. Al elegir uno se ve su foto y las unidades por paquete se completan con la última compra. Si el día todavía no tiene productos, la grilla queda vacía hasta el primero.
 - La grilla muestra el detalle de cada línea: producto, cantidades y costos de compra (y datos de pack de venta cuando existen).
 - Cada compra del día guarda **una sola factura** (PDF o foto, hasta 4 MB), junto al envío y al descuento. No es por producto: el comprobante cubre todas las líneas de esa fecha. **Adjuntar** la sube; si ya hay una, subir otra la reemplaza. **Ver** la abre y **Quitar** la saca.
 - **Precio publicado**, **total recibido** y **ganancia** no van en esta pantalla; están en el **detalle del producto**.
@@ -82,11 +94,21 @@ Gastos del negocio fuera del detalle de cada producto. **+ Nuevo gasto** está a
 
 Arriba se ven **Total gastado** y **Reinversión (Alpodox)**: lo pagado por Alpodox. **Proveedor** y **Categoría** van juntos en una fila. El buscador mira la descripción y filtra al escribir. En el celular se oculta el texto bajo el título para que se vea la grilla.
 
-**Categoría** y **Pagado por** se eligen de un catálogo. Si falta una opción, se da de alta desde el mismo formulario. Un gasto nuevo propone **Alpodox** como quien paga.
+**Categoría** y **Pagado por** se eligen de un catálogo. Si falta una opción, se da de alta en **Parametrías**. Un gasto nuevo propone **Alpodox** como quien paga.
 
-Arriba de la grilla, y no dentro de cada fila, se aclara que las compras actualizan el monto solas. Una compra a un proveedor (todos los productos de una misma fecha) suma **una sola fila** acá. El total es la mercadería, menos el descuento del día, más el envío. Al cambiar esas compras, el monto de la fila se actualiza solo. La descripción y quién pagó se pueden editar; la fila no se borra desde Gastos: se va cuando se quita la compra. El resto de los gastos (impuestos, envases, publicidad) sigue uno a uno.
+Arriba de la grilla, y no dentro de cada fila, se aclara que las compras actualizan el monto solas. Una compra a un proveedor (todos los productos de una misma fecha) suma **una sola fila** acá. El total es la mercadería, menos el descuento del día, más el envío. Al cambiar esas compras, el monto de la fila se actualiza solo. La descripción de esa fila es siempre «N compra en {proveedor}», con N según la fecha. Si entra, se mueve o se quita un día, las compras de ese proveedor se reescriben solas. Quién pagó se puede editar; la fila no se borra desde Gastos: se va cuando se quita la compra. El resto de los gastos (impuestos, envases, publicidad) sigue uno a uno.
 
-Los vástagos de Temu ya están en el catálogo. Un día de compra en Temu no genera fila en Gastos: el gasto de Temu, si se anota, se carga a mano. Las de Halfsock quedan en categoría Medias e incluyen el envío del día. El detalle por modelo sigue en el producto y en Compras del proveedor.
+Los vástagos de Temu ya están en el catálogo. Un día de compra en Temu genera una fila en Gastos, igual que el resto de los proveedores: el monto sigue a la mercadería, el envío y el descuento de ese día. Las de Halfsock quedan en categoría Medias e incluyen el envío del día. El detalle por modelo sigue en el producto y en Compras del proveedor.
+
+## Parametrías
+
+Para mantener las listas que el resto de las pantallas solo elige: categorías de gasto, quién paga, proveedores y presentaciones de fabricación (nombre y cantidad de discos).
+
+**+ Nuevo** da de alta. **Editar** cambia el nombre; en una categoría o en quién paga, los gastos que lo tenían pasan al nombre nuevo. **Eliminar** no deja borrar un ítem que ya está en uso. **Alpodox** no se renombra ni se borra: un gasto nuevo lo propone y la reinversión suma por ese nombre. Ocultar un proveedor no borra sus compras.
+
+## Navegación en el celular
+
+En el celular la barra de arriba muestra la marca **Alpodox** y la cuenta. Tocás Alpodox y se abre un menú desde la izquierda con todas las pantallas. Tocás un destino, el fondo o de nuevo la marca y se cierra. En el escritorio los enlaces siguen en la barra.
 
 ## Recortar etiquetas
 

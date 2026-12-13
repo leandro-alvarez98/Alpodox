@@ -3,9 +3,7 @@ import { IconoEditar, IconoEliminar } from "../components/AccionesFila";
 import { SelectorCatalogo } from "../components/SelectorCatalogo";
 import {
   actualizarGasto,
-  crearCategoriaGasto,
   crearGasto,
-  crearPagador,
   eliminarGasto,
   hoy,
   listarCategoriasGasto,
@@ -289,9 +287,6 @@ export function Gastos() {
               value={form.categoria}
               onChange={(categoria) => setForm({ ...form, categoria })}
               cargar={listarCategoriasGasto}
-              crear={crearCategoriaGasto}
-              textoAlta="Agregar categoría"
-              placeholderAlta="Nombre de la categoría"
               elegirPrimero
             />
             <label>
@@ -311,9 +306,6 @@ export function Gastos() {
               value={form.pagadoPor}
               onChange={(pagadoPor) => setForm({ ...form, pagadoPor })}
               cargar={listarPagadores}
-              crear={crearPagador}
-              textoAlta="Agregar pagador"
-              placeholderAlta="Nombre de quien paga"
             />
           </div>
           <div className="acciones">

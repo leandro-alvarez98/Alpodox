@@ -5,8 +5,10 @@ import { Dashboard } from "./pages/Dashboard";
 import { DetalleProducto } from "./pages/DetalleProducto";
 import { Etiquetas } from "./pages/Etiquetas";
 import { Videos } from "./pages/Videos";
+import { Estadisticas } from "./pages/Estadisticas";
 import { Gastos } from "./pages/Gastos";
 import { Login } from "./pages/Login";
+import { Parametrias } from "./pages/Parametrias";
 import { CompraProveedor, Proveedor } from "./pages/Proveedor";
 import { Proveedores } from "./pages/Proveedores";
 import { FabricacionProducto } from "./pages/FabricacionProducto";
@@ -19,6 +21,8 @@ function rutaActual(): string {
 
 function Contenido({ ruta }: { ruta: string }) {
   if (ruta === "/gastos") return <Gastos />;
+  if (ruta === "/parametrias") return <Parametrias />;
+  if (ruta === "/estadisticas") return <Estadisticas />;
   if (ruta === "/etiquetas") return <Etiquetas />;
   if (ruta === "/videos") return <Videos />;
   if (ruta === "/proveedores") return <Proveedores />;
@@ -57,6 +61,7 @@ export function App() {
   const [, tick] = useState(0);
   const [sesion, setSesion] = useState<EstadoSesion>("verificando");
   const [menuSesion, setMenuSesion] = useState(false);
+  const [menuNav, setMenuNav] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -96,10 +101,34 @@ export function App() {
   return (
     <div className="app">
       <nav>
-        <a className="marca" href="/">Alpodox</a>
-        <a href="/" aria-current={ruta === "/" || ruta === "/nuevo" ? "page" : undefined}>Dashboard</a>
-        <a href="/proveedores" aria-current={ruta.startsWith("/proveedor") ? "page" : undefined}>Proveedores</a>
-        <a href="/gastos" aria-current={ruta === "/gastos" ? "page" : undefined}>Gastos</a>
+        <a
+          className="marca"
+          href="/"
+          onClick={(evento) => {
+            if (!window.matchMedia("(max-width: 800px)").matches) return;
+            evento.preventDefault();
+            setMenuNav((abierto) => !abierto);
+          }}
+        >
+          Alpodox
+        </a>
+        <div className={`menu-nav${menuNav ? " abierto" : ""}`}>
+          <button type="button" className="velo" aria-label="Cerrar menú" onClick={() => setMenuNav(false)} />
+          <nav className="panel-nav" onClick={() => setMenuNav(false)}>
+            <a href="/" aria-current={ruta === "/" || ruta === "/nuevo" ? "page" : undefined}>Dashboard</a>
+            <a href="/proveedores" aria-current={ruta.startsWith("/proveedor") ? "page" : undefined}>Proveedores</a>
+            <a href="/gastos" aria-current={ruta === "/gastos" ? "page" : undefined}>Gastos</a>
+            <a href="/estadisticas" aria-current={ruta === "/estadisticas" ? "page" : undefined}>Estadísticas</a>
+            <a href="/parametrias" aria-current={ruta === "/parametrias" ? "page" : undefined}>Parametrías</a>
+            <a href="/etiquetas" aria-current={ruta === "/etiquetas" ? "page" : undefined}>Recortar etiquetas</a>
+            <a href="/videos" aria-current={ruta === "/videos" ? "page" : undefined}>Corregir videos</a>
+          </nav>
+        </div>
+        <a className="nav-pc" href="/" aria-current={ruta === "/" || ruta === "/nuevo" ? "page" : undefined}>Dashboard</a>
+        <a className="nav-pc" href="/proveedores" aria-current={ruta.startsWith("/proveedor") ? "page" : undefined}>Proveedores</a>
+        <a className="nav-pc" href="/gastos" aria-current={ruta === "/gastos" ? "page" : undefined}>Gastos</a>
+        <a className="nav-pc" href="/estadisticas" aria-current={ruta === "/estadisticas" ? "page" : undefined}>Estadísticas</a>
+        <a className="nav-pc" href="/parametrias" aria-current={ruta === "/parametrias" ? "page" : undefined}>Parametrías</a>
         <a className="nav-pc" href="/etiquetas" aria-current={ruta === "/etiquetas" ? "page" : undefined}>Recortar etiquetas</a>
         <a className="nav-pc" href="/videos" aria-current={ruta === "/videos" ? "page" : undefined}>Corregir videos</a>
         <div className="menu-sesion" ref={menuRef}>
