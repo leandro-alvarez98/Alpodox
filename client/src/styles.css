@@ -415,6 +415,8 @@ legend { padding: 0 6px; }
 
 .boton.peligro { background: #8c3a32; }
 
+.boton.solo-celular { display: none; }
+
 button.icono { padding: 6px; line-height: 0; }
 button.icono svg, button.tacho svg { width: 18px; height: 18px; fill: var(--verde); }
 .acciones-fila { display: inline-flex; gap: 4px; align-items: center; }
@@ -643,8 +645,8 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .tabla-dashboard col.col-oculta-angosta { width: 0; }
   .tabla-dashboard .col-monto { width: 6.5rem; }
   .tabla-dashboard .col-acciones { width: 8.5rem; }
-  .solo-escritorio { display: none; }
-  .solo-celular { display: inline-block; }
+  .solo-escritorio, .boton.solo-escritorio { display: none; }
+  .solo-celular, .boton.solo-celular { display: inline-block; }
   .boton-chico { font-size: 0.78rem; padding: 6px 8px; white-space: nowrap; }
   .filtros-acciones .alta-derecha { margin-left: 0; }
   .nav-pc { display: none; }
