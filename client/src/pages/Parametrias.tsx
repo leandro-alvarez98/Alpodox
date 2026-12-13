@@ -2,33 +2,49 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { AccionesFila } from "../components/AccionesFila";
 import {
   actualizarCategoriaGasto,
+  actualizarConceptoFabricacion,
   actualizarPagador,
   actualizarPresentacion,
   crearCategoriaGasto,
+  crearConceptoFabricacion,
   crearPagador,
   crearPresentacion,
   crearProveedor,
   eliminarCategoriaGasto,
+  eliminarConceptoFabricacion,
   eliminarPagador,
   eliminarPresentacion,
   eliminarProveedor,
   listarCategoriasGasto,
+  listarConceptosFabricacion,
   listarPagadores,
   listarPresentaciones,
   listarProveedores,
   renombrarProveedor,
+  type ModoConceptoFabricacion,
 } from "../api";
 
-type Catalogo = "categorias" | "pagadores" | "proveedores" | "presentaciones";
+type Catalogo = "categorias" | "pagadores" | "proveedores" | "presentaciones" | "conceptos";
 
 const opciones: { id: Catalogo; etiqueta: string }[] = [
   { id: "categorias", etiqueta: "Categorías de gasto" },
   { id: "pagadores", etiqueta: "Pagado por" },
   { id: "proveedores", etiqueta: "Proveedores" },
   { id: "presentaciones", etiqueta: "Presentaciones" },
+  { id: "conceptos", etiqueta: "Conceptos de fabricación" },
 ];
 
-type Fila = { id: string; nombre: string; cantidadDiscos?: number; fijo?: boolean };
+const modos: { id: ModoConceptoFabricacion; etiqueta: string }[] = [
+  { id: "prorrateo", etiqueta: "Se reparte entre todos los potes" },
+  { id: "envase", etiqueta: "Aplica a un envase" },
+  { id: "pote", etiqueta: "Es el envase" },
+];
+
+function textoModo(modo: string | undefined): string {
+  return modos.find((item) => item.id === modo)?.etiqueta ?? "";
+}
+
+type Fila = { id: string; nombre: string; cantidadDiscos?: number; modo?: ModoConceptoFabricacion; fijo?: boolean };
 
 export function Parametrias() {
   const [catalogo, setCatalogo] = useState<Catalogo>("categorias");
@@ -38,6 +54,7 @@ export function Parametrias() {
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [nombre, setNombre] = useState("");
   const [cantidadDiscos, setCantidadDiscos] = useState("1");
+  const [modo, setModo] = useState<ModoConceptoFabricacion>("envase");
   const dialog = useRef<HTMLDialogElement>(null);
 
   const recargar = useCallback((cual: Catalogo) => {
@@ -50,6 +67,8 @@ export function Parametrias() {
       listarPagadores().then((items) => listo(items.map((item) => ({ ...item, fijo: item.nombre === "Alpodox" })))).catch(fallo);
     } else if (cual === "proveedores") {
       listarProveedores().then((items) => listo(items.map((item) => ({ id: item.id, nombre: item.nombre })))).catch(fallo);
+    } else if (cual === "conceptos") {
+      listarConceptosFabricacion().then((items) => listo(items)).catch(fallo);
     } else {
       listarPresentaciones().then((items) => listo(items)).catch(fallo);
     }
@@ -63,6 +82,7 @@ export function Parametrias() {
     setEditandoId(null);
     setNombre("");
     setCantidadDiscos("1");
+    setModo("envase");
     setError("");
     dialog.current?.showModal();
   }
@@ -75,6 +95,7 @@ export function Parametrias() {
     setEditandoId(fila.id);
     setNombre(fila.nombre);
     setCantidadDiscos(String(fila.cantidadDiscos ?? 1));
+    setModo(fila.modo ?? "envase");
     setError("");
     dialog.current?.showModal();
   }
@@ -97,10 +118,14 @@ export function Parametrias() {
       } else if (catalogo === "proveedores") {
         if (editandoId) await renombrarProveedor(editandoId, nombre);
         else await crearProveedor(nombre);
-      } else {
+      } else if (catalogo === "presentaciones") {
         const discos = Number(cantidadDiscos);
         if (editandoId) await actualizarPresentacion(editandoId, nombre, discos);
         else await crearPresentacion(nombre, discos);
+      } else if (editandoId) {
+        await actualizarConceptoFabricacion(editandoId, nombre, modo);
+      } else {
+        await crearConceptoFabricacion(nombre, modo);
       }
       cerrar();
       recargar(catalogo);
@@ -126,7 +151,8 @@ export function Parametrias() {
     if (catalogo === "categorias") eliminarCategoriaGasto(fila.id).then(hecho).catch(fallo);
     else if (catalogo === "pagadores") eliminarPagador(fila.id).then(hecho).catch(fallo);
     else if (catalogo === "proveedores") eliminarProveedor(fila.id).then(hecho).catch(fallo);
-    else eliminarPresentacion(fila.id).then(hecho).catch(fallo);
+    else if (catalogo === "presentaciones") eliminarPresentacion(fila.id).then(hecho).catch(fallo);
+    else eliminarConceptoFabricacion(fila.id).then(hecho).catch(fallo);
   }
 
   const etiqueta = opciones.find((opcion) => opcion.id === catalogo)?.etiqueta ?? "";
@@ -159,6 +185,7 @@ export function Parametrias() {
             <tr>
               <th>Nombre</th>
               {catalogo === "presentaciones" && <th>Discos</th>}
+              {catalogo === "conceptos" && <th>Cómo se aplica</th>}
               <th></th>
             </tr>
           </thead>
@@ -167,6 +194,7 @@ export function Parametrias() {
               <tr key={fila.id}>
                 <td>{fila.nombre}</td>
                 {catalogo === "presentaciones" && <td>{fila.cantidadDiscos}</td>}
+                {catalogo === "conceptos" && <td>{textoModo(fila.modo)}</td>}
                 <td>
                   <AccionesFila onEditar={() => abrirEditar(fila)} onEliminar={() => borrar(fila)} />
                 </td>
@@ -190,6 +218,16 @@ export function Parametrias() {
               <label>
                 Cantidad de discos
                 <input inputMode="numeric" value={cantidadDiscos} onChange={(evento) => setCantidadDiscos(evento.target.value)} required />
+              </label>
+            )}
+            {catalogo === "conceptos" && (
+              <label>
+                Cómo se aplica
+                <select value={modo} onChange={(evento) => setModo(evento.target.value as ModoConceptoFabricacion)}>
+                  {modos.map((item) => (
+                    <option key={item.id} value={item.id}>{item.etiqueta}</option>
+                  ))}
+                </select>
               </label>
             )}
           </div>

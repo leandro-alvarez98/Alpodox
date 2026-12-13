@@ -3,25 +3,36 @@ import { achicarImagen } from "../achicarImagen";
 import { AccionesFila } from "../components/AccionesFila";
 import { CambiarFoto } from "../components/CambiarFoto";
 import {
+  actualizarGastoFabricacion,
   actualizarProducto,
-  actualizarCostoFabricacion,
   actualizarPublicacionFabricacion,
   agregarPublicacionFabricacion,
   cantidad,
   claseRelacion,
-  crearCostoFabricacion,
-  eliminarCostoFabricacion,
+  crearGastoFabricacion,
+  eliminarGastoFabricacion,
   eliminarProducto,
   eliminarPublicacionFabricacion,
+  hoy,
+  listarConceptosFabricacion,
+  listarPresentaciones,
   moneda,
   obtenerFabricacion,
   publicacionVacia,
-  type CostoFabricacion,
+  type ConceptoFabricacion,
   type CuentaMl,
   type DetalleFabricacion,
   type FilaPublicacionDetalle,
+  type GastoFabricacion,
+  type Presentacion,
   type PublicacionForm,
 } from "../api";
+
+function dia(fecha: string): string {
+  const [anio, mes, diaMes] = fecha.split("-");
+  if (!anio || !mes || !diaMes) return fecha;
+  return `${diaMes}/${mes}/${anio}`;
+}
 
 function cuentaDe(fila: FilaPublicacionDetalle): CuentaMl {
   return fila.cuenta === "ALP" ? "ALP" : "Alpodox";
@@ -106,14 +117,19 @@ export function FabricacionProducto({ id }: { id: string }) {
   const [cuentaVista, setCuentaVista] = useState<CuentaMl>("Alpodox");
   const [publicacion, setPublicacion] = useState<PublicacionForm>(publicacionVacia());
   const [guardandoPublicacion, setGuardandoPublicacion] = useState(false);
-  const [editandoCostoId, setEditandoCostoId] = useState<string | null>(null);
-  const [conceptoCosto, setConceptoCosto] = useState("");
-  const [valorCosto, setValorCosto] = useState("");
   const [guardandoCosto, setGuardandoCosto] = useState(false);
+  const [editandoGastoId, setEditandoGastoId] = useState<string | null>(null);
+  const [presentaciones, setPresentaciones] = useState<Presentacion[]>([]);
+  const [conceptos, setConceptos] = useState<ConceptoFabricacion[]>([]);
+  const [gastoFecha, setGastoFecha] = useState(hoy());
+  const [gastoConcepto, setGastoConcepto] = useState("");
+  const [gastoCantidad, setGastoCantidad] = useState("");
+  const [gastoTotal, setGastoTotal] = useState("");
+  const [gastoEnvase, setGastoEnvase] = useState("");
   const [eliminando, setEliminando] = useState(false);
   const [subiendoFoto, setSubiendoFoto] = useState(false);
   const dialogPublicacion = useRef<HTMLDialogElement>(null);
-  const dialogCosto = useRef<HTMLDialogElement>(null);
+  const dialogGasto = useRef<HTMLDialogElement>(null);
 
   const recargar = useCallback(() => {
     obtenerFabricacion(id)
@@ -194,52 +210,75 @@ export function FabricacionProducto({ id }: { id: string }) {
     }
   }
 
-  function abrirNuevoCosto() {
-    setEditandoCostoId(null);
-    setConceptoCosto("");
-    setValorCosto("");
-    dialogCosto.current?.showModal();
+  function cargarListasGasto() {
+    listarPresentaciones()
+      .then(setPresentaciones)
+      .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudieron leer los envases."));
+    listarConceptosFabricacion()
+      .then(setConceptos)
+      .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudieron leer los conceptos."));
   }
 
-  function abrirEditarCosto(fila: CostoFabricacion) {
-    setEditandoCostoId(fila.id);
-    setConceptoCosto(fila.concepto);
-    setValorCosto(String(fila.costo));
-    dialogCosto.current?.showModal();
-  }
-
-  async function enviarCosto(evento: FormEvent) {
-    evento.preventDefault();
+  function abrirNuevoGasto() {
     if (!datos) return;
+    setEditandoGastoId(null);
+    setGastoFecha(hoy());
+    setGastoConcepto("");
+    setGastoCantidad("");
+    setGastoTotal("");
+    setGastoEnvase(datos.presentacion.id);
+    cargarListasGasto();
+    dialogGasto.current?.showModal();
+  }
+
+  function abrirEditarGasto(fila: GastoFabricacion) {
+    setEditandoGastoId(fila.id);
+    setGastoFecha(fila.fecha);
+    setGastoConcepto(fila.conceptoId);
+    setGastoCantidad(String(fila.cantidad));
+    setGastoTotal(String(fila.costoTotal));
+    setGastoEnvase(fila.presentacionId ?? datos?.presentacion.id ?? "");
+    cargarListasGasto();
+    dialogGasto.current?.showModal();
+  }
+
+  async function enviarGasto(evento: FormEvent) {
+    evento.preventDefault();
     setError("");
     setGuardandoCosto(true);
-    const payload = { concepto: conceptoCosto, costo: valorCosto };
+    const concepto = conceptos.find((item) => item.id === gastoConcepto);
+    const pideEnvase = concepto?.modo !== "prorrateo";
+    const payload = {
+      fecha: gastoFecha,
+      proveedor: "",
+      nombre: concepto?.nombre ?? "",
+      conceptoId: gastoConcepto,
+      cantidad: gastoCantidad,
+      costoTotal: gastoTotal,
+      presentacionId: pideEnvase ? gastoEnvase : "",
+      baseEnvase: concepto?.modo === "pote",
+    };
     try {
-      if (editandoCostoId) {
-        await actualizarCostoFabricacion(editandoCostoId, payload);
-      } else {
-        await crearCostoFabricacion(datos.presentacion.id, payload);
-      }
-      setEditandoCostoId(null);
-      setConceptoCosto("");
-      setValorCosto("");
-      dialogCosto.current?.close();
+      if (editandoGastoId) await actualizarGastoFabricacion(editandoGastoId, payload);
+      else await crearGastoFabricacion(payload);
+      setEditandoGastoId(null);
+      dialogGasto.current?.close();
       recargar();
     } catch (causa: unknown) {
-      setError(causa instanceof Error ? causa.message : "No se pudo guardar el concepto.");
+      setError(causa instanceof Error ? causa.message : "No se pudo guardar el gasto.");
     } finally {
       setGuardandoCosto(false);
     }
   }
 
-  async function pedirEliminarCosto(fila: CostoFabricacion) {
-    if (!window.confirm(`¿Eliminar el concepto "${fila.concepto}"?`)) return;
+  async function pedirEliminarGasto(fila: GastoFabricacion) {
+    if (!window.confirm(`¿Eliminar el gasto "${fila.concepto}"?`)) return;
     setError("");
     try {
-      await eliminarCostoFabricacion(fila.id);
+      await eliminarGastoFabricacion(fila.id);
       recargar();
     } catch (causa: unknown) {
-      setError(causa instanceof Error ? causa.message : "No se pudo eliminar el concepto.");
+      setError(causa instanceof Error ? causa.message : "No se pudo eliminar el gasto.");
     }
   }
 
@@ -274,8 +313,6 @@ export function FabricacionProducto({ id }: { id: string }) {
     );
   }
 
-  const totalCostos = datos.costos.reduce((suma, fila) => suma + fila.costo, 0);
-
   return (
     <section className="pantalla">
       <header className="encabezado">
@@ -285,7 +322,7 @@ export function FabricacionProducto({ id }: { id: string }) {
           <h1>{datos.nombre}</h1>
           <p>
             Fabricación propia · grano {datos.grano} · {datos.diametroMm} mm · {datos.presentacion.nombre} (
-            {datos.presentacion.cantidadDiscos} discos). Costo del envase: {moneda(datos.costoFabricacion)}.
+            {datos.presentacion.cantidadDiscos} discos).
           </p>
           <p className="detalle">{datos.detalle}</p>
           </div>
@@ -298,6 +335,12 @@ export function FabricacionProducto({ id }: { id: string }) {
             {eliminando ? "Eliminando…" : "Eliminar producto"}
           </button>
         </div>
+        <div className="resumen">
+          <article>
+            <span>Costo de su fabricación</span>
+            <strong>{moneda(datos.costoFabricacion)}</strong>
+          </article>
+        </div>
       </header>
 
       <div className="cuerpo">
@@ -305,43 +348,45 @@ export function FabricacionProducto({ id }: { id: string }) {
 
         <section>
           <div className="barra-grilla">
-            <h2>Costos de {datos.presentacion.nombre}</h2>
-            <button type="button" className="secundario" onClick={abrirNuevoCosto}>
-              Agregar concepto
+            <h2>Gastos de fabricación</h2>
+            <button type="button" className="secundario" onClick={abrirNuevoGasto}>
+              Agregar gasto
             </button>
           </div>
           <p className="ayuda">
-            Esta tabla es común a todos los discos del mismo envase. Si cambiás un costo, se recalcula la ganancia de
-            todas esas variantes.
+            Compras hechas para fabricar este envase, y las que se reparten entre todos los potes. El concepto se elige
+            del catálogo. En Gastos, el afilado queda como Afilado; etiquetas y envases dicen también de cuántas unidades son.
           </p>
           <div className="tabla-wrap acotada">
             <table>
               <thead>
                 <tr>
+                  <th>Fecha</th>
                   <th>Concepto</th>
+                  <th>Cantidad</th>
+                  <th>Total</th>
                   <th>Costo por unidad</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
-                {datos.costos.map((fila) => (
+                {datos.gastos.length === 0 && (
+                  <tr>
+                    <td colSpan={6}>No hay gastos de fabricación para este envase.</td>
+                  </tr>
+                )}
+                {datos.gastos.map((fila) => (
                   <tr key={fila.id}>
+                    <td>{dia(fila.fecha)}</td>
                     <td>{fila.concepto}</td>
-                    <td>{moneda(fila.costo)}</td>
+                    <td>{cantidad(fila.cantidad)}</td>
+                    <td>{moneda(fila.costoTotal)}</td>
+                    <td>{moneda(fila.costoPorUnidad)}</td>
                     <td>
-                      <AccionesFila onEditar={() => abrirEditarCosto(fila)} onEliminar={() => void pedirEliminarCosto(fila)} />
+                      <AccionesFila onEditar={() => abrirEditarGasto(fila)} onEliminar={() => void pedirEliminarGasto(fila)} />
                     </td>
                   </tr>
                 ))}
-                <tr className="fila-total">
-                  <td>
-                    <strong>TOTAL</strong>
-                  </td>
-                  <td>
-                    <strong>{moneda(totalCostos)}</strong>
-                  </td>
-                  <td />
-                </tr>
               </tbody>
             </table>
           </div>
@@ -443,36 +488,60 @@ export function FabricacionProducto({ id }: { id: string }) {
       </dialog>
 
       <dialog
-        ref={dialogCosto}
+        ref={dialogGasto}
         className="modal"
         onClick={(evento) => {
-          if (evento.target === dialogCosto.current) dialogCosto.current?.close();
+          if (evento.target === dialogGasto.current) dialogGasto.current?.close();
         }}
       >
-        <form className="formulario modal-contenido" onSubmit={(evento) => void enviarCosto(evento)}>
+        <form className="formulario modal-contenido" onSubmit={(evento) => void enviarGasto(evento)}>
           <header className="modal-cabeza">
-            <h3>{editandoCostoId ? "Editar concepto" : "Nuevo concepto"}</h3>
+            <h3>{editandoGastoId ? "Editar gasto" : "Nuevo gasto"}</h3>
           </header>
           <div className="grilla">
             <label>
-              Concepto
-              <input value={conceptoCosto} onChange={(evento) => setConceptoCosto(evento.target.value)} required />
+              Fecha
+              <input type="date" value={gastoFecha} onChange={(evento) => setGastoFecha(evento.target.value)} required />
             </label>
             <label>
-              Costo por unidad
-              <input inputMode="decimal" value={valorCosto} onChange={(evento) => setValorCosto(evento.target.value)} required />
+              Concepto
+              <select value={gastoConcepto} onChange={(evento) => setGastoConcepto(evento.target.value)} required>
+                <option value="">Elegí un concepto</option>
+                {conceptos.map((item) => (
+                  <option key={item.id} value={item.id}>{item.nombre}</option>
+                ))}
+              </select>
             </label>
+            <label>
+              Cantidad
+              <input inputMode="decimal" value={gastoCantidad} onChange={(evento) => setGastoCantidad(evento.target.value)} required />
+            </label>
+            <label>
+              Costo total
+              <input inputMode="decimal" value={gastoTotal} onChange={(evento) => setGastoTotal(evento.target.value)} required />
+            </label>
+            {conceptos.find((item) => item.id === gastoConcepto)?.modo !== "prorrateo" && gastoConcepto !== "" && (
+              <label>
+                Envase
+                <select value={gastoEnvase} onChange={(evento) => setGastoEnvase(evento.target.value)} required>
+                  {presentaciones.map((item) => (
+                    <option key={item.id} value={item.id}>{item.nombre}</option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
           <div className="acciones">
             <button className="boton" type="submit" disabled={guardandoCosto}>
               {guardandoCosto ? "Guardando…" : "Guardar"}
             </button>
-            <button type="button" className="secundario" onClick={() => dialogCosto.current?.close()}>
+            <button type="button" className="secundario" onClick={() => dialogGasto.current?.close()}>
               Cerrar
             </button>
           </div>
         </form>
       </dialog>
+
     </section>
   );
 }

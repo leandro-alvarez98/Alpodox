@@ -126,6 +126,7 @@ export function Gastos() {
 
   const gastado = useMemo(() => visibles.reduce((suma, gasto) => suma + gasto.total, 0), [visibles]);
   const reinversion = useMemo(() => totalPorPagador(visibles, "Alpodox"), [visibles]);
+  const reinversionAlp = useMemo(() => totalPorPagador(visibles, "ALP"), [visibles]);
 
   const deCompra = Boolean(editandoId && gastos.some((gasto) => gasto.id === editandoId && gasto.proveedorId));
 
@@ -136,7 +137,7 @@ export function Gastos() {
           <div>
             <h1>Gastos</h1>
             <p className="solo-escritorio">
-              El total de cada fila es cantidad por precio. La reinversión suma los gastos pagados por Alpodox.
+              El total de cada fila es cantidad por precio unidad. La reinversión separa lo pagado por Alpodox y por ALP.
             </p>
           </div>
           <button type="button" className="boton solo-celular" onClick={abrirNuevo}>+ Nuevo gasto</button>
@@ -149,6 +150,10 @@ export function Gastos() {
           <article>
             <span>Reinversión (Alpodox)</span>
             <strong>{moneda(reinversion)}</strong>
+          </article>
+          <article className="solo-escritorio">
+            <span>Reinversión (ALP)</span>
+            <strong>{moneda(reinversionAlp)}</strong>
           </article>
         </div>
       </header>
@@ -217,7 +222,7 @@ export function Gastos() {
                 <th>Categoría</th>
                 <th>Descripción</th>
                 <th>Cantidad</th>
-                <th>Precio</th>
+                <th>Precio unidad</th>
                 <th>Pagado por</th>
                 <th>Total</th>
                 <th></th>
@@ -247,7 +252,7 @@ export function Gastos() {
                       >
                         <IconoEditar />
                       </button>
-                      {!gasto.proveedorId && (
+                      {!gasto.proveedorId && !gasto.deInsumo && (
                         <button
                           type="button"
                           className="texto icono"
@@ -298,7 +303,7 @@ export function Gastos() {
               <input inputMode="decimal" value={form.cantidad} onChange={(evento) => setForm({ ...form, cantidad: evento.target.value })} required readOnly={deCompra} />
             </label>
             <label>
-              Precio
+              Precio unidad
               <input inputMode="decimal" value={form.precio} onChange={(evento) => setForm({ ...form, precio: evento.target.value })} required readOnly={deCompra} />
             </label>
             <SelectorCatalogo

@@ -1,7 +1,7 @@
 import path from "node:path";
 import { costoBase, costoTotal, costoUnitarioPromedio, ganancia, relacionGanancia, totalInvertido, unidadesDeCompra } from "./calculos.js";
 import { BUCKET_FACTURAS, BUCKET_IMAGENES, sql, storage } from "./conexion.js";
-import type { BloqueProveedor, Compra, CompraInput, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, Estadisticas, FilaCompraProveedor, FilaDashboard, FilaEstadistica, FilaPublicacionDetalle, Gasto, GastoInput, FilaCatalogo, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, ProductoParaCompra, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
+import type { BloqueProveedor, Compra, CompraInput, ConceptoFabricacion, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, Estadisticas, FilaCompraProveedor, FilaDashboard, FilaEstadistica, FilaPublicacionDetalle, Gasto, GastoFabricacion, GastoInput, FilaCatalogo, InsumoCompraInput, ModoConceptoFabricacion, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, ProductoParaCompra, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
 
 const PROVEEDOR_SIN_ASIGNAR = "Sin asignar";
 const ETIQUETA_FABRICACION_PROPIA = "Fabricación propia";
@@ -9,7 +9,9 @@ const ETIQUETA_FABRICACION_PROPIA = "Fabricación propia";
 type FilaProducto = Pick<Producto, "id" | "nombre" | "detalle" | "imagen" | "origen">;
 
 function normalizarOrigen(valor: unknown): OrigenProducto {
-  return String(valor ?? "").trim() === "fabricacion" ? "fabricacion" : "compra";
+  const texto = String(valor ?? "").trim();
+  if (texto === "fabricacion") return texto;
+  return "compra";
 }
 
 function normalizarNumeroPublicacion(valor: string): string {
@@ -42,13 +44,126 @@ async function costosDePresentacion(presentacionId: string): Promise<CostoFabric
     SELECT id, presentacion_id, concepto, costo FROM costos_fabricacion WHERE presentacion_id = ${presentacionId} ORDER BY orden`)];
 }
 
+type LineaInsumo = {
+  productoId: string;
+  nombre: string;
+  presentacionId: string | null;
+  reparto: "unidad" | "prorrateo";
+  baseEnvase: boolean;
+  unidades: number;
+  total: number;
+};
+
+async function listarLineasInsumo(): Promise<LineaInsumo[]> {
+  const filas = await sql<LineaInsumo[]>`
+    SELECT g.concepto AS producto_id, g.concepto AS nombre, g.presentacion_id, g.reparto, g.base_envase,
+           g.cantidad AS unidades, g.costo_total AS total
+    FROM gastos_fabricacion g`;
+  return filas.map((fila) => ({
+    productoId: fila.nombre,
+    nombre: fila.nombre,
+    presentacionId: fila.presentacionId,
+    reparto: fila.reparto === "prorrateo" ? "prorrateo" : "unidad",
+    baseEnvase: Boolean(fila.baseEnvase),
+    unidades: Number(fila.unidades),
+    total: Number(fila.total),
+  }));
+}
+
+async function gastosFabricacionDe(presentacionId: string, lineas: LineaInsumo[]): Promise<GastoFabricacion[]> {
+  const filas = await sql<GastoFabricacion[]>`
+    SELECT g.id, g.fecha, COALESCE(v.nombre, '') AS proveedor, g.concepto_id, g.concepto, g.cantidad, g.costo_total,
+           g.presentacion_id, pr.nombre AS presentacion_nombre, g.reparto, g.base_envase
+    FROM gastos_fabricacion g
+    LEFT JOIN proveedores v ON v.id = g.proveedor_id
+    LEFT JOIN presentaciones pr ON pr.id = g.presentacion_id
+    WHERE g.presentacion_id = ${presentacionId} OR g.presentacion_id IS NULL
+    ORDER BY g.fecha DESC, g.orden DESC`;
+  const potesGlobales = lineas.filter((linea) => linea.baseEnvase).reduce((suma, linea) => suma + linea.unidades, 0);
+  const potesAqui = lineas
+    .filter((linea) => linea.baseEnvase && linea.presentacionId === presentacionId)
+    .reduce((suma, linea) => suma + linea.unidades, 0);
+  return filas.map((fila) => {
+    const cantidad = Number(fila.cantidad);
+    const costoTotal = Number(fila.costoTotal);
+    const divisor = fila.reparto === "prorrateo" ? (fila.presentacionId ? potesAqui : potesGlobales) : cantidad;
+    return {
+      ...fila,
+      cantidad,
+      costoTotal,
+      baseEnvase: Boolean(fila.baseEnvase),
+      reparto: fila.reparto === "prorrateo" ? "prorrateo" : "unidad",
+      costoPorUnidad: divisor > 0 ? costoTotal / divisor : 0,
+    };
+  });
+}
+
+/** Costo por pote que sale de los gastos de fabricación de esa presentación. */
+export function costosInsumoDe(lineas: LineaInsumo[], presentacionId: string): CostoFabricacion[] {
+  const resultado: CostoFabricacion[] = [];
+  const porUnidad = new Map<string, { nombre: string; unidades: number; total: number }>();
+  for (const linea of lineas) {
+    if (linea.reparto !== "unidad" || linea.presentacionId !== presentacionId) continue;
+    const grupo = porUnidad.get(linea.productoId) ?? { nombre: linea.nombre, unidades: 0, total: 0 };
+    grupo.unidades += linea.unidades;
+    grupo.total += linea.total;
+    porUnidad.set(linea.productoId, grupo);
+  }
+  for (const [productoId, grupo] of porUnidad) {
+    if (grupo.unidades <= 0) continue;
+    resultado.push({
+      id: `gasto-${productoId}`,
+      presentacionId,
+      concepto: grupo.nombre,
+      costo: grupo.total / grupo.unidades,
+      calculado: true,
+    });
+  }
+
+  const potesGlobales = lineas.filter((linea) => linea.baseEnvase).reduce((suma, linea) => suma + linea.unidades, 0);
+  const potesAqui = lineas
+    .filter((linea) => linea.baseEnvase && linea.presentacionId === presentacionId)
+    .reduce((suma, linea) => suma + linea.unidades, 0);
+  const prorrateo = new Map<string, { nombre: string; total: number; global: boolean }>();
+  for (const linea of lineas) {
+    if (linea.reparto !== "prorrateo") continue;
+    if (linea.presentacionId !== null && linea.presentacionId !== presentacionId) continue;
+    const grupo = prorrateo.get(linea.productoId) ?? { nombre: linea.nombre, total: 0, global: false };
+    grupo.total += linea.total;
+    if (linea.presentacionId === null) grupo.global = true;
+    prorrateo.set(linea.productoId, grupo);
+  }
+  for (const [productoId, grupo] of prorrateo) {
+    const divisor = grupo.global ? potesGlobales : potesAqui;
+    if (divisor <= 0) continue;
+    if (grupo.global && potesAqui <= 0) continue;
+    resultado.push({
+      id: `gasto-${productoId}`,
+      presentacionId,
+      concepto: grupo.nombre,
+      costo: grupo.total / divisor,
+      calculado: true,
+    });
+  }
+  return resultado;
+}
+
 /** Costo por disco de cada producto de fabricación: total del envase dividido por la cantidad de discos. */
 async function costoPorUnidadFabricacion(): Promise<Map<string, number>> {
-  const filas = await sql<{ productoId: string; cantidadDiscos: number; total: number }[]>`
-    SELECT d.producto_id, pr.cantidad_discos,
-           COALESCE((SELECT SUM(cf.costo) FROM costos_fabricacion cf WHERE cf.presentacion_id = pr.id), 0) AS total
-    FROM discos d JOIN presentaciones pr ON pr.id = d.presentacion_id`;
-  return new Map(filas.map((fila) => [fila.productoId, fila.cantidadDiscos > 0 ? fila.total / fila.cantidadDiscos : 0]));
+  const [filas, manuales, lineas] = await Promise.all([
+    sql<{ productoId: string; presentacionId: string; cantidadDiscos: number }[]>`
+      SELECT d.producto_id, pr.id AS presentacion_id, pr.cantidad_discos
+      FROM discos d JOIN presentaciones pr ON pr.id = d.presentacion_id`,
+    sql<{ presentacionId: string; total: number }[]>`
+      SELECT presentacion_id, COALESCE(SUM(costo), 0) AS total FROM costos_fabricacion GROUP BY presentacion_id`,
+    listarLineasInsumo(),
+  ]);
+  const manualPorEnvase = new Map(manuales.map((fila) => [fila.presentacionId, Number(fila.total)]));
+  return new Map(filas.map((fila) => {
+    const insumos = costosInsumoDe(lineas, fila.presentacionId).reduce((suma, item) => suma + item.costo, 0);
+    const total = (manualPorEnvase.get(fila.presentacionId) ?? 0) + insumos;
+    return [fila.productoId, fila.cantidadDiscos > 0 ? total / fila.cantidadDiscos : 0] as const;
+  }));
 }
 
 export async function origenDeProducto(productoId: string): Promise<OrigenProducto> {
@@ -114,9 +229,7 @@ export async function guardarEnvioCompra(
   if (!registro) throw new Error("No se encontró el proveedor.");
   if (!Number.isFinite(costo) || costo < 0) throw new Error("El envío tiene que ser un número mayor o igual a 0.");
   if (!Number.isFinite(descuento) || descuento < 0) throw new Error("El descuento tiene que ser un número mayor o igual a 0.");
-  const [hayCompra] = await sql`
-    SELECT 1 FROM compras WHERE proveedor_id = ${registro.id} AND fecha = ${fecha} LIMIT 1`;
-  if (!hayCompra) throw new Error("Esa fecha no tiene compras de este proveedor.");
+  if (!(await hayMovimientoDia(registro.id, fecha))) throw new Error("Esa fecha no tiene compras de este proveedor.");
   if (costo === 0 && descuento === 0) {
     const [fila] = await sql<{ facturaPath: string | null }[]>`
       SELECT factura_path FROM envios_compra WHERE proveedor_id = ${registro.id} AND fecha = ${fecha}`;
@@ -142,7 +255,9 @@ export async function listarProveedoresResumen(): Promise<ProveedorResumen[]> {
       WHERE NOT eliminado AND lower(nombre) <> lower(${PROVEEDOR_SIN_ASIGNAR})
       ORDER BY lower(nombre) COLLATE "C"`,
     sql<{ proveedorId: string; fecha: string; cantidadPaquetes: number; costoPorPaquete: number }[]>`
-      SELECT proveedor_id, fecha, cantidad_paquetes, costo_por_paquete FROM compras`,
+      SELECT proveedor_id, fecha, cantidad_paquetes, costo_por_paquete FROM compras
+      UNION ALL
+      SELECT proveedor_id, fecha, 1, costo_total FROM gastos_fabricacion`,
     sql<{ proveedorId: string; fecha: string; costo: number; descuento: number }[]>`
       SELECT proveedor_id, fecha, costo, descuento FROM envios_compra`,
   ]);
@@ -529,7 +644,9 @@ export async function detalleFabricacion(id: string): Promise<DetalleFabricacion
   ]);
   if (!fila || normalizarOrigen(fila.origen) !== "fabricacion") return null;
   const presentacion: Presentacion = { id: fila.presentacionId, nombre: fila.presentacionNombre, cantidadDiscos: fila.cantidadDiscos };
-  const costos = await costosDePresentacion(presentacion.id);
+  const [manuales, lineas] = await Promise.all([costosDePresentacion(presentacion.id), listarLineasInsumo()]);
+  const costos = [...costosInsumoDe(lineas, presentacion.id), ...manuales];
+  const gastos = await gastosFabricacionDe(presentacion.id, lineas);
   const costoFabricacion = costos.reduce((suma, item) => suma + item.costo, 0);
   const costoPorUnidad = presentacion.cantidadDiscos > 0 ? costoFabricacion / presentacion.cantidadDiscos : 0;
   return {
@@ -544,6 +661,7 @@ export async function detalleFabricacion(id: string): Promise<DetalleFabricacion
     costoFabricacion,
     costoPorUnidad,
     costos,
+    gastos,
     publicaciones: filasPublicacion(publicaciones, costoPorUnidad),
   };
 }
@@ -611,8 +729,8 @@ export async function vistaProveedor(nombre: string): Promise<VistaProveedor> {
     listarCompras({ proveedorId: registro.id }),
     ajustesPorProveedor(registro.id),
     listarPublicaciones(),
-    sql<(Pick<Producto, "id" | "nombre" | "detalle"> & { eliminado: boolean })[]>`
-      SELECT id, nombre, detalle, eliminado FROM productos`,
+    sql<(Pick<Producto, "id" | "nombre" | "detalle" | "origen"> & { eliminado: boolean })[]>`
+      SELECT id, nombre, detalle, origen, eliminado FROM productos`,
   ]);
   const productoPorId = new Map(productos.map((producto) => [producto.id, producto]));
   const porFecha = new Map<string, FilaCompraProveedor[]>();
@@ -645,10 +763,56 @@ export async function vistaProveedor(nombre: string): Promise<VistaProveedor> {
       precioPublicado: conVenta ? principal!.precioPublicado : null,
       totalRecibido: conVenta ? principal!.totalRecibido : null,
       ganancia: conVenta && costoBasePack !== null ? ganancia(principal!.totalRecibido, costoBasePack) : null,
+      origen: normalizarOrigen(producto?.origen),
     };
     const grupo = porFecha.get(compra.fecha) ?? [];
     grupo.push(fila);
     porFecha.set(compra.fecha, grupo);
+  }
+
+  const gastosFabricacion = await sql<{
+    id: string;
+    fecha: string;
+    concepto: string;
+    cantidad: number;
+    costoTotal: number;
+    presentacionId: string | null;
+    baseEnvase: boolean;
+    envase: string | null;
+  }[]>`
+    SELECT g.id, g.fecha, g.concepto, g.cantidad, g.costo_total, g.presentacion_id, g.base_envase, pr.nombre AS envase
+    FROM gastos_fabricacion g
+    LEFT JOIN presentaciones pr ON pr.id = g.presentacion_id
+    WHERE g.proveedor_id = ${registro.id}`;
+  for (const gasto of gastosFabricacion) {
+    const cantidad = Number(gasto.cantidad);
+    const costoTotal = Number(gasto.costoTotal);
+    const fila: FilaCompraProveedor = {
+      compraId: gasto.id,
+      productoId: "",
+      fecha: gasto.fecha,
+      nombre: gasto.concepto,
+      detalle: gasto.envase ?? "Todos los envases",
+      unidadesPorPaquete: cantidad,
+      cantidadPaquetes: 1,
+      costoPorPaquete: costoTotal,
+      costoTotal,
+      unidadesTotales: cantidad,
+      costoPorUnidad: cantidad > 0 ? costoTotal / cantidad : 0,
+      paquetesPosibles: null,
+      unidadesPorPaqueteVenta: null,
+      costoBase: null,
+      precioPublicado: null,
+      totalRecibido: null,
+      ganancia: null,
+      origen: "compra",
+      gastoFabricacion: true,
+      presentacionId: gasto.presentacionId,
+      baseEnvase: Boolean(gasto.baseEnvase),
+    };
+    const grupo = porFecha.get(gasto.fecha) ?? [];
+    grupo.push(fila);
+    porFecha.set(gasto.fecha, grupo);
   }
 
   const bloques: BloqueProveedor[] = [...porFecha.entries()]
@@ -671,7 +835,7 @@ export async function vistaProveedor(nombre: string): Promise<VistaProveedor> {
     proveedor: registro.nombre,
     bloques,
     cantidadCompras: bloques.length,
-    totalInvertido: totalInvertido(lista) + totalAjustesEnFechas(ajustes, porFecha.keys()),
+    totalInvertido: totalInvertido(lista) + gastosFabricacion.reduce((suma, gasto) => suma + Number(gasto.costoTotal), 0) + totalAjustesEnFechas(ajustes, porFecha.keys()),
   };
 }
 
@@ -716,15 +880,17 @@ export async function cambiarFechaCompraDia(nombre: string, fecha: string, fecha
   if (fecha === fechaNueva) return;
   const registro = await proveedorPorNombre(nombre);
   if (!registro) throw new Error("No se encontró el proveedor.");
-  const [hay] = await sql`SELECT 1 FROM compras WHERE proveedor_id = ${registro.id} AND fecha = ${fecha} LIMIT 1`;
-  if (!hay) throw new Error("Esa fecha no tiene compras de este proveedor.");
-  const [destino] = await sql`
-    SELECT 1 FROM compras WHERE proveedor_id = ${registro.id} AND fecha = ${fechaNueva} LIMIT 1`;
-  if (destino) throw new Error("Esa fecha ya tiene una compra de este proveedor.");
+  if (!(await hayMovimientoDia(registro.id, fecha))) throw new Error("Esa fecha no tiene compras de este proveedor.");
+  if (await hayMovimientoDia(registro.id, fechaNueva)) throw new Error("Esa fecha ya tiene una compra de este proveedor.");
   const [envioDestino] = await sql`
     SELECT 1 FROM envios_compra WHERE proveedor_id = ${registro.id} AND fecha = ${fechaNueva} LIMIT 1`;
   if (envioDestino) throw new Error("Esa fecha ya tiene una compra de este proveedor.");
   await sql`UPDATE compras SET fecha = ${fechaNueva} WHERE proveedor_id = ${registro.id} AND fecha = ${fecha}`;
+  await sql`UPDATE gastos_fabricacion SET fecha = ${fechaNueva} WHERE proveedor_id = ${registro.id} AND fecha = ${fecha}`;
+  await sql`
+    UPDATE gastos g SET fecha = ${fechaNueva}
+    FROM gastos_fabricacion gf
+    WHERE gf.gasto_id = g.id AND gf.proveedor_id = ${registro.id} AND gf.fecha = ${fechaNueva}`;
   await sql`UPDATE envios_compra SET fecha = ${fechaNueva} WHERE proveedor_id = ${registro.id} AND fecha = ${fecha}`;
   await reflejarGastoDelDia(registro.id, fecha);
   await reflejarGastoDelDia(registro.id, fechaNueva);
@@ -733,8 +899,7 @@ export async function cambiarFechaCompraDia(nombre: string, fecha: string, fecha
 export async function eliminarDiaCompra(nombre: string, fecha: string): Promise<void> {
   const registro = await proveedorPorNombre(nombre);
   if (!registro) throw new Error("No se encontró el proveedor.");
-  const [hay] = await sql`SELECT 1 FROM compras WHERE proveedor_id = ${registro.id} AND fecha = ${fecha} LIMIT 1`;
-  if (!hay) throw new Error("Esa fecha no tiene compras de este proveedor.");
+  if (!(await hayMovimientoDia(registro.id, fecha))) throw new Error("Esa fecha no tiene compras de este proveedor.");
   const huerfanos = await sql<{ nombre: string }[]>`
     SELECT p.nombre FROM productos p
     WHERE p.id IN (SELECT producto_id FROM compras WHERE proveedor_id = ${registro.id} AND fecha = ${fecha})
@@ -747,6 +912,14 @@ export async function eliminarDiaCompra(nombre: string, fecha: string): Promise<
     throw new Error(`No se puede eliminar: ${huerfanos.map((fila) => fila.nombre).join(", ")} se quedaría sin compras.`);
   }
   await sql`DELETE FROM compras WHERE proveedor_id = ${registro.id} AND fecha = ${fecha}`;
+  const ligados = await sql<{ gastoId: string }[]>`
+    UPDATE gastos_fabricacion SET gasto_id = NULL
+    WHERE proveedor_id = ${registro.id} AND fecha = ${fecha} AND gasto_id IS NOT NULL
+    RETURNING gasto_id`;
+  if (ligados.length > 0) {
+    await sql`DELETE FROM gastos WHERE id IN ${sql(ligados.map((fila) => fila.gastoId))}`;
+  }
+  await sql`DELETE FROM gastos_fabricacion WHERE proveedor_id = ${registro.id} AND fecha = ${fecha}`;
   await limpiarDiaSinLineas(registro.id, fecha);
   await reflejarGastoDelDia(registro.id, fecha);
 }
@@ -755,7 +928,7 @@ export async function catalogoCompraProveedor(nombre: string): Promise<ProductoP
   const registro = await proveedorPorNombre(nombre);
   if (!registro) throw new Error("No se encontró el proveedor.");
   const filas = await sql<ProductoParaCompra[]>`
-    SELECT p.id, p.nombre, p.detalle, p.imagen,
+    SELECT p.id, p.nombre, p.detalle, p.imagen, p.origen,
       EXISTS (
         SELECT 1 FROM compras c WHERE c.producto_id = p.id AND c.proveedor_id = ${registro.id}
       ) AS comprado_aqui,
@@ -770,6 +943,7 @@ export async function catalogoCompraProveedor(nombre: string): Promise<ProductoP
   return filas
     .map((fila) => ({
       ...fila,
+      origen: normalizarOrigen(fila.origen),
       compradoAqui: Boolean(fila.compradoAqui),
       unidadesPorPaquete: fila.unidadesPorPaquete == null ? null : Number(fila.unidadesPorPaquete),
     }))
@@ -791,6 +965,119 @@ export async function agregarCompra(productoId: string, compra: CompraInput): Pr
     VALUES (${crypto.randomUUID()}, ${productoId}, ${compra.fecha}, ${proveedorId}, ${compra.unidadesPorPaquete},
       ${compra.cantidadPaquetes}, ${compra.costoPorPaquete})`;
   await reflejarGastoDelDia(proveedorId, compra.fecha);
+}
+
+async function datosGastoFabricacion(input: InsumoCompraInput): Promise<{
+  conceptoId: string;
+  concepto: string;
+  cantidad: number;
+  costoTotal: number;
+  presentacionId: string | null;
+  reparto: "unidad" | "prorrateo";
+  baseEnvase: boolean;
+  proveedorId: string | null;
+  fecha: string;
+}> {
+  if (!Number.isFinite(input.cantidad) || input.cantidad <= 0) throw new Error("La cantidad tiene que ser mayor a 0.");
+  if (!Number.isFinite(input.costoTotal) || input.costoTotal < 0) throw new Error("El costo total tiene que ser un número mayor o igual a 0.");
+  const conceptoId = String(input.conceptoId ?? "").trim();
+  const nombre = input.nombre.trim();
+  const [concepto] = conceptoId
+    ? await sql<{ id: string; nombre: string; modo: string }[]>`SELECT id, nombre, modo FROM conceptos_fabricacion WHERE id = ${conceptoId}`
+    : await sql<{ id: string; nombre: string; modo: string }[]>`SELECT id, nombre, modo FROM conceptos_fabricacion WHERE lower(nombre) = lower(${nombre})`;
+  if (!concepto) throw new Error("Elegí el concepto.");
+  const pideEnvase = concepto.modo !== "prorrateo";
+  let presentacionId: string | null = null;
+  if (pideEnvase) {
+    const presentacion = await presentacionPorId(String(input.presentacionId ?? ""));
+    if (!presentacion) throw new Error("Elegí el envase.");
+    presentacionId = presentacion.id;
+  }
+  return {
+    conceptoId: concepto.id,
+    concepto: concepto.nombre,
+    cantidad: input.cantidad,
+    costoTotal: input.costoTotal,
+    presentacionId,
+    reparto: pideEnvase ? "unidad" as const : "prorrateo" as const,
+    baseEnvase: concepto.modo === "pote",
+    proveedorId: input.proveedor.trim() ? await resolverProveedorIdParaCompra(input.proveedor) : null,
+    fecha: input.fecha,
+  };
+}
+
+function textoGastoFabricacion(nombre: string, modo: string, cantidadDiscos: number | null): string {
+  if (modo === "prorrateo" || !cantidadDiscos) return nombre;
+  return `${nombre} ${cantidadDiscos} unidades`;
+}
+
+async function reflejarGastoInsumo(fabricacionId: string): Promise<void> {
+  const [fila] = await sql<{ gastoId: string | null; fecha: string; concepto: string; modo: string; cantidadDiscos: number | null; cantidad: number; costoTotal: number }[]>`
+    SELECT gf.gasto_id, gf.fecha, c.nombre AS concepto, c.modo, pr.cantidad_discos, gf.cantidad, gf.costo_total
+    FROM gastos_fabricacion gf
+    JOIN conceptos_fabricacion c ON c.id = gf.concepto_id
+    LEFT JOIN presentaciones pr ON pr.id = gf.presentacion_id
+    WHERE gf.id = ${fabricacionId}`;
+  if (!fila) return;
+  const descripcion = textoGastoFabricacion(fila.concepto, fila.modo, fila.cantidadDiscos === null ? null : Number(fila.cantidadDiscos));
+  const precio = Number(fila.cantidad) > 0 ? Number(fila.costoTotal) / Number(fila.cantidad) : 0;
+  if (fila.gastoId) {
+    await sql`
+      UPDATE gastos
+      SET fecha = ${fila.fecha}, descripcion = ${descripcion}, cantidad = ${fila.cantidad}, precio = ${precio}, total = ${fila.costoTotal}
+      WHERE id = ${fila.gastoId}`;
+    return;
+  }
+  const categoria = await nombreDeCatalogo("categorias_gasto", "Insumos", "La categoría");
+  const pagadoPor = await nombreDeCatalogo("pagadores", "Alpodox", "Pagado por");
+  const gastoId = crypto.randomUUID();
+  await sql`
+    INSERT INTO gastos (id, fecha, categoria, descripcion, cantidad, precio, pagado_por, total)
+    VALUES (${gastoId}, ${fila.fecha}, ${categoria}, ${descripcion}, ${fila.cantidad}, ${precio}, ${pagadoPor}, ${fila.costoTotal})`;
+  await sql`UPDATE gastos_fabricacion SET gasto_id = ${gastoId} WHERE id = ${fabricacionId}`;
+}
+
+export async function crearGastoFabricacion(input: InsumoCompraInput): Promise<void> {
+  const datos = await datosGastoFabricacion(input);
+  const id = crypto.randomUUID();
+  await sql`
+    INSERT INTO gastos_fabricacion (id, proveedor_id, fecha, concepto_id, concepto, cantidad, costo_total, presentacion_id, reparto, base_envase)
+    VALUES (${id}, ${datos.proveedorId}, ${datos.fecha}, ${datos.conceptoId}, ${datos.concepto}, ${datos.cantidad}, ${datos.costoTotal},
+      ${datos.presentacionId}, ${datos.reparto}, ${datos.baseEnvase})`;
+  await reflejarGastoInsumo(id);
+  if (datos.proveedorId) await reflejarGastoDelDia(datos.proveedorId, datos.fecha);
+}
+
+export async function actualizarGastoFabricacion(id: string, input: InsumoCompraInput): Promise<void> {
+  const [anterior] = await sql<{ proveedorId: string | null; fecha: string }[]>`
+    SELECT proveedor_id, fecha FROM gastos_fabricacion WHERE id = ${id}`;
+  if (!anterior) throw new Error("No se encontró el gasto.");
+  const datos = await datosGastoFabricacion(input);
+  const proveedorId = datos.proveedorId ?? anterior.proveedorId;
+  await sql`
+    UPDATE gastos_fabricacion
+    SET proveedor_id = ${proveedorId}, fecha = ${datos.fecha}, concepto_id = ${datos.conceptoId}, concepto = ${datos.concepto}, cantidad = ${datos.cantidad},
+        costo_total = ${datos.costoTotal}, presentacion_id = ${datos.presentacionId}, reparto = ${datos.reparto}, base_envase = ${datos.baseEnvase}
+    WHERE id = ${id}`;
+  await reflejarGastoInsumo(id);
+  if (anterior.proveedorId && (anterior.proveedorId !== proveedorId || anterior.fecha !== datos.fecha)) {
+    await limpiarDiaSinLineas(anterior.proveedorId, anterior.fecha);
+    await reflejarGastoDelDia(anterior.proveedorId, anterior.fecha);
+  }
+  if (proveedorId) await reflejarGastoDelDia(proveedorId, datos.fecha);
+}
+
+export async function eliminarGastoFabricacion(id: string): Promise<void> {
+  const [anterior] = await sql<{ proveedorId: string | null; fecha: string; gastoId: string | null }[]>`
+    SELECT proveedor_id, fecha, gasto_id FROM gastos_fabricacion WHERE id = ${id}`;
+  if (!anterior) throw new Error("No se encontró el gasto.");
+  await sql`UPDATE gastos_fabricacion SET gasto_id = NULL WHERE id = ${id}`;
+  if (anterior.gastoId) await sql`DELETE FROM gastos WHERE id = ${anterior.gastoId}`;
+  await sql`DELETE FROM gastos_fabricacion WHERE id = ${id}`;
+  if (anterior.proveedorId) {
+    await limpiarDiaSinLineas(anterior.proveedorId, anterior.fecha);
+    await reflejarGastoDelDia(anterior.proveedorId, anterior.fecha);
+  }
 }
 
 export async function agregarPublicacion(productoId: string, publicacion: PublicacionInput): Promise<void> {
@@ -815,8 +1102,8 @@ async function numerarComprasDelProveedor(proveedorId: string, nombre: string): 
 async function reflejarGastoDelDia(proveedorId: string, fecha: string): Promise<void> {
   const [proveedor] = await sql<{ nombre: string }[]>`SELECT nombre FROM proveedores WHERE id = ${proveedorId}`;
   if (!proveedor) return;
-  const [hayLineas] = await sql`SELECT 1 FROM compras WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha} LIMIT 1`;
-  if (!hayLineas) {
+  const [hayCompra] = await sql`SELECT 1 FROM compras WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha} LIMIT 1`;
+  if (!hayCompra) {
     await sql`DELETE FROM gastos WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha}`;
     await numerarComprasDelProveedor(proveedorId, proveedor.nombre);
     return;
@@ -849,9 +1136,11 @@ async function reflejarGastoDelDia(proveedorId: string, fecha: string): Promise<
 
 export async function listarGastos(): Promise<Gasto[]> {
   return [...(await sql<Gasto[]>`
-    SELECT g.id, g.fecha, g.categoria, g.descripcion, g.cantidad, g.precio, g.pagado_por, g.total, g.proveedor_id, p.nombre AS proveedor
+    SELECT g.id, g.fecha, g.categoria, g.descripcion, g.cantidad, g.precio, g.pagado_por, g.total, g.proveedor_id, p.nombre AS proveedor,
+      (gf.id IS NOT NULL) AS de_insumo
     FROM gastos g
     LEFT JOIN proveedores p ON p.id = g.proveedor_id
+    LEFT JOIN gastos_fabricacion gf ON gf.gasto_id = g.id
     ORDER BY g.fecha DESC, g.orden DESC`)];
 }
 
@@ -975,6 +1264,86 @@ export async function renombrarProveedor(id: string, nombre: string): Promise<Pr
   return { id, nombre: texto };
 }
 
+function modoConcepto(valor: string): ModoConceptoFabricacion {
+  if (valor === "prorrateo" || valor === "pote") return valor;
+  if (valor === "envase") return "envase";
+  throw new Error("Elegí cómo se aplica el concepto.");
+}
+
+function etiquetaModo(modo: ModoConceptoFabricacion): string {
+  if (modo === "prorrateo") return "se reparte entre todos los potes";
+  if (modo === "pote") return "es el envase";
+  return "aplica a un envase";
+}
+
+export async function listarConceptosFabricacion(): Promise<ConceptoFabricacion[]> {
+  const filas = await sql<ConceptoFabricacion[]>`SELECT id, nombre, modo FROM conceptos_fabricacion ORDER BY nombre COLLATE "C"`;
+  return filas.map((fila) => ({ ...fila, modo: modoConcepto(fila.modo) }));
+}
+
+async function reescribirDescripcionesFabricacion(conceptoId: string | null, presentacionId: string | null): Promise<void> {
+  const filas = await sql<{ gastoId: string; nombre: string; modo: string; cantidadDiscos: number | null }[]>`
+    SELECT gf.gasto_id, c.nombre, c.modo, pr.cantidad_discos
+    FROM gastos_fabricacion gf
+    JOIN conceptos_fabricacion c ON c.id = gf.concepto_id
+    LEFT JOIN presentaciones pr ON pr.id = gf.presentacion_id
+    WHERE gf.gasto_id IS NOT NULL
+      AND (${conceptoId}::text IS NULL OR gf.concepto_id = ${conceptoId})
+      AND (${presentacionId}::text IS NULL OR gf.presentacion_id = ${presentacionId})`;
+  for (const fila of filas) {
+    const descripcion = textoGastoFabricacion(fila.nombre, fila.modo, fila.cantidadDiscos === null ? null : Number(fila.cantidadDiscos));
+    await sql`UPDATE gastos SET descripcion = ${descripcion} WHERE id = ${fila.gastoId}`;
+  }
+}
+
+export async function crearConceptoFabricacion(nombre: string, modo: string): Promise<ConceptoFabricacion> {
+  const texto = nombre.trim();
+  if (!texto) throw new Error("Escribí el nombre del concepto.");
+  const aplicado = modoConcepto(modo);
+  const [duplicado] = await sql<{ nombre: string }[]>`SELECT nombre FROM conceptos_fabricacion WHERE lower(nombre) = lower(${texto})`;
+  if (duplicado) throw new Error(`Ya existe el concepto "${duplicado.nombre}".`);
+  const item: ConceptoFabricacion = { id: crypto.randomUUID(), nombre: texto, modo: aplicado };
+  await sql`INSERT INTO conceptos_fabricacion (id, nombre, modo) VALUES (${item.id}, ${item.nombre}, ${item.modo})`;
+  return item;
+}
+
+export async function actualizarConceptoFabricacion(id: string, nombre: string, modo: string): Promise<ConceptoFabricacion> {
+  const [actual] = await sql<ConceptoFabricacion[]>`SELECT id, nombre, modo FROM conceptos_fabricacion WHERE id = ${id}`;
+  if (!actual) throw new Error("No se encontró el concepto.");
+  const texto = nombre.trim();
+  if (!texto) throw new Error("Escribí el nombre del concepto.");
+  const aplicado = modoConcepto(modo);
+  const [duplicado] = await sql<{ nombre: string }[]>`
+    SELECT nombre FROM conceptos_fabricacion WHERE lower(nombre) = lower(${texto}) AND id <> ${id}`;
+  if (duplicado) throw new Error(`Ya existe el concepto "${duplicado.nombre}".`);
+  if (aplicado !== actual.modo) {
+    const [sinEnvase] = await sql`SELECT 1 FROM gastos_fabricacion WHERE concepto_id = ${id} AND presentacion_id IS NULL LIMIT 1`;
+    if (aplicado !== "prorrateo" && sinEnvase) {
+      throw new Error(`"${actual.nombre}" tiene gastos sin envase. No se puede pasar a «${etiquetaModo(aplicado)}».`);
+    }
+    if (aplicado === "prorrateo") {
+      await sql`UPDATE gastos_fabricacion SET presentacion_id = NULL, reparto = 'prorrateo', base_envase = false WHERE concepto_id = ${id}`;
+    } else {
+      await sql`
+        UPDATE gastos_fabricacion
+        SET reparto = 'unidad', base_envase = ${aplicado === "pote"}
+        WHERE concepto_id = ${id}`;
+    }
+  }
+  await sql`UPDATE conceptos_fabricacion SET nombre = ${texto}, modo = ${aplicado} WHERE id = ${id}`;
+  await sql`UPDATE gastos_fabricacion SET concepto = ${texto} WHERE concepto_id = ${id}`;
+  await reescribirDescripcionesFabricacion(id, null);
+  return { id, nombre: texto, modo: aplicado };
+}
+
+export async function eliminarConceptoFabricacion(id: string): Promise<void> {
+  const [actual] = await sql<ConceptoFabricacion[]>`SELECT id, nombre, modo FROM conceptos_fabricacion WHERE id = ${id}`;
+  if (!actual) throw new Error("No se encontró el concepto.");
+  const [uso] = await sql`SELECT 1 FROM gastos_fabricacion WHERE concepto_id = ${id} LIMIT 1`;
+  if (uso) throw new Error(`"${actual.nombre}" se usa en gastos de fabricación. No se puede borrar.`);
+  await sql`DELETE FROM conceptos_fabricacion WHERE id = ${id}`;
+}
+
 export async function crearPresentacion(nombre: string, cantidadDiscos: number): Promise<Presentacion> {
   const texto = nombre.trim();
   if (!texto) throw new Error("Escribí el nombre de la presentación.");
@@ -996,6 +1365,7 @@ export async function actualizarPresentacion(id: string, nombre: string, cantida
     SELECT nombre FROM presentaciones WHERE lower(nombre) = lower(${texto}) AND id <> ${id}`;
   if (duplicado) throw new Error(`Ya existe la presentación "${duplicado.nombre}".`);
   await sql`UPDATE presentaciones SET nombre = ${texto}, cantidad_discos = ${cantidadDiscos} WHERE id = ${id}`;
+  await reescribirDescripcionesFabricacion(null, id);
   return { id, nombre: texto, cantidadDiscos };
 }
 
@@ -1006,6 +1376,8 @@ export async function eliminarPresentacion(id: string): Promise<void> {
     SELECT 1 FROM discos WHERE presentacion_id = ${id}
     UNION ALL
     SELECT 1 FROM costos_fabricacion WHERE presentacion_id = ${id}
+    UNION ALL
+    SELECT 1 FROM gastos_fabricacion WHERE presentacion_id = ${id}
     LIMIT 1`;
   if (uso) throw new Error(`"${actual.nombre}" se usa en fabricación. No se puede borrar.`);
   await sql`DELETE FROM presentaciones WHERE id = ${id}`;
@@ -1062,6 +1434,8 @@ export async function eliminarGasto(id: string): Promise<void> {
   const [actual] = await sql<{ proveedorId: string | null }[]>`SELECT proveedor_id FROM gastos WHERE id = ${id}`;
   if (!actual) throw new Error("No se encontró el gasto.");
   if (actual.proveedorId) throw new Error("Este gasto sale de una compra. Se borra al quitar esa compra.");
+  const [insumo] = await sql`SELECT 1 FROM gastos_fabricacion WHERE gasto_id = ${id} LIMIT 1`;
+  if (insumo) throw new Error("Este gasto sale de un insumo. Se borra al quitarlo en el detalle de fabricación.");
   await sql`DELETE FROM gastos WHERE id = ${id}`;
 }
 
@@ -1130,17 +1504,23 @@ async function borrarFacturaArchivo(ruta: string): Promise<void> {
 async function diaDeCompra(nombreProveedor: string, fecha: string): Promise<{ proveedorId: string; facturaPath: string | null }> {
   const registro = await proveedorPorNombre(nombreProveedor);
   if (!registro) throw new Error("No se encontró el proveedor.");
-  const [hayCompra] = await sql`
-    SELECT 1 FROM compras WHERE proveedor_id = ${registro.id} AND fecha = ${fecha} LIMIT 1`;
-  if (!hayCompra) throw new Error("Esa fecha no tiene compras de este proveedor.");
+  if (!(await hayMovimientoDia(registro.id, fecha))) throw new Error("Esa fecha no tiene compras de este proveedor.");
   const [fila] = await sql<{ facturaPath: string | null }[]>`
     SELECT factura_path FROM envios_compra WHERE proveedor_id = ${registro.id} AND fecha = ${fecha}`;
   return { proveedorId: registro.id, facturaPath: fila?.facturaPath ?? null };
 }
 
+async function hayMovimientoDia(proveedorId: string, fecha: string): Promise<boolean> {
+  const [hay] = await sql`
+    SELECT 1 FROM compras WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha}
+    UNION ALL
+    SELECT 1 FROM gastos_fabricacion WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha}
+    LIMIT 1`;
+  return Boolean(hay);
+}
+
 async function limpiarDiaSinLineas(proveedorId: string, fecha: string): Promise<void> {
-  const [hay] = await sql`SELECT 1 FROM compras WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha} LIMIT 1`;
-  if (hay) return;
+  if (await hayMovimientoDia(proveedorId, fecha)) return;
   const [fila] = await sql<{ facturaPath: string | null }[]>`
     SELECT factura_path FROM envios_compra WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha}`;
   await sql`DELETE FROM envios_compra WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha}`;

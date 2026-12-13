@@ -54,8 +54,9 @@ Vista de un producto comprado a proveedores: compras del producto y publicacione
 
 Vista de productos que fabrican (discos abrasivos y otros que marques como fabricación propia). No tiene compras ni proveedor. La foto se cambia con **Cambiar foto**, al lado de la imagen. En el celular ese botón no aparece: se ve la foto al lado del título y el detalle debajo.
 
-- **Costos del envase**: conceptos y montos que suman el costo de fabricación (como en el Excel: bolsas, etiqueta, potes, etc.). La tabla es **compartida** por todos los discos del mismo envase (100 o 30 unidades); al cambiar un costo se recalcula la ganancia de todas esas variantes.
-- **Publicaciones**: mismas columnas que en el detalle de compra, también con pestañas **Alpodox** y **ALP** (una cuenta a la vez, a ancho completo). En el celular no se muestra el título de la publicación. En una ventana más chica la página se recorre hacia abajo, igual que en el detalle. El costo base sale de la receta del envase, no de compras.
+- **Costo de su fabricación**: el indicador del encabezado. Es lo que cuesta armar **un** pote de ese envase, el mismo número que usa la ganancia de las publicaciones. Potes, etiquetas y afilado salen de los **gastos de fabricación**. En un pote o una etiqueta, el costo es el total pagado dividido por la cantidad. El afilado se reparte entre todos los potes comprados, el mismo importe en cada envase, y baja si después se compran más potes. Las bolsas no entran. Lo que ya esté cargado a mano (por ejemplo la lija) se suma igual. El costo es **compartido** por todos los productos de ese envase.
+- **Gastos de fabricación**: la lista de esas compras (fecha, concepto, cantidad, total y costo por unidad). No se pide el proveedor. El concepto se elige de un catálogo. **Afilado** se reparte entre todos los potes y no pide envase. **Etiquetas** y **Envase** piden si son de 30 o de 100. La cantidad de **Envase** es la base del afilado. Cada fila está enlazada a Gastos, categoría **Insumos**. La descripción del afilado es solo **Afilado**. En el resto suma el envase: **Etiquetas 30 unidades**, **Envase 100 unidades**. Un gasto nuevo crea esa fila; editarlo o borrarlo actualiza la misma fila, sin duplicar.
+- **Publicaciones**: mismas columnas que en el detalle de compra, también con pestañas **Alpodox** y **ALP** (una cuenta a la vez, a ancho completo). En el celular no se muestra el título de la publicación. En una ventana más chica la página se recorre hacia abajo, igual que en el detalle. El costo base sale de la receta del envase.
 
 ## Crear producto
 
@@ -67,7 +68,7 @@ Alta de producto desde el dashboard, en un cuadro que no se cierra con un click 
 
 ## Proveedores
 
-Listado de proveedores y acceso a las compras de cada uno. Los productos de fabricación propia **no** aparecen en estas grillas.
+Listado de proveedores y acceso a las compras de cada uno. Los productos de fabricación propia **no** aparecen en estas grillas. Un gasto de fabricación (pote, etiqueta, afilado) sí puede figurar en el día de compra del proveedor: es plata pagada, no un producto a vender, y no abre una ficha de producto. No entra en el dashboard, el catálogo ni la mercadería invertida.
 
 - **Compras** es la cantidad de veces que se compró: una por fecha, no la cantidad de productos de ese día.
 - **Total invertido** suma la mercadería de esas fechas, resta el descuento del día y suma el envío.
@@ -90,25 +91,26 @@ Registro de lo comprado a **un proveedor**, agrupado **por fecha**.
 - El envío y el descuento se escriben una sola vez en el día (por ejemplo el flete de Halfsock o el descuento de Mega Cuper por superar el mínimo). No se reparten entre productos y no cambian el costo por par ni la ganancia del detalle. Si los dos quedan en cero, el total es solo la mercadería.
 - El **total invertido** del proveedor incluye esos envíos y resta esos descuentos. El total invertido de un producto no: ahí sigue siendo solo mercadería, al precio de lista.
 - **+ Producto**, arriba de la grilla, agrega un producto que ya existe: unidades por paquete, cantidad de paquetes y costo por paquete. La fecha es la del día, no se vuelve a cargar. Los que ya se le compraron a este proveedor aparecen primero. Al elegir uno se ve su foto y las unidades por paquete se completan con la última compra. Si el día todavía no tiene productos, la grilla queda vacía hasta el primero.
+- Un gasto de fabricación que cae en ese día se lista en la misma grilla, sin link a un producto. El alta de esos gastos está en el detalle de fabricación. El afilado no tiene proveedor: es un gasto de fabricación, no una compra a un vendedor. Los potes de 100 y las etiquetas quedaron en el proveedor **Empaquetado** porque el Excel no traía el vendedor, y el nombre se cambia en Parametrías. Los potes de 30 discos ($45.500) están en **Mercado Libre**.
 - La grilla muestra el detalle de cada línea: producto, cantidades y costos de compra (y datos de pack de venta cuando existen).
-- Cada compra del día guarda **una sola factura** (PDF o foto, hasta 4 MB), junto al envío y al descuento. No es por producto: el comprobante cubre todas las líneas de esa fecha. **Adjuntar** la sube; si ya hay una, subir otra la reemplaza. **Ver** la abre y **Quitar** la saca.
+- Cada compra del día guarda **una sola factura** (PDF o foto, hasta 4 MB), junto al envío y al descuento. No es por producto: el comprobante cubre todas las líneas de esa fecha. **Adjuntar** la sube; si ya hay una, subir otra la reemplaza. Al adjuntarla bien aparece **Adjuntada correctamente.** Si no se puede, aparece **No se pudo adjuntar.** **Ver** la abre y **Quitar** la saca.
 - **Precio publicado**, **total recibido** y **ganancia** no van en esta pantalla; están en el **detalle del producto**.
 
 ## Gastos
 
-Gastos del negocio fuera del detalle de cada producto. **+ Nuevo gasto** está a la derecha del título. Lo más reciente queda arriba.
+Gastos del negocio fuera del detalle de cada producto. **+ Nuevo gasto** está a la derecha del título. Lo más reciente queda arriba. La columna **Precio unidad** es el precio de una unidad; el total de la fila es cantidad por ese precio.
 
-Arriba se ven **Total gastado** y **Reinversión (Alpodox)**: lo pagado por Alpodox. **Proveedor** y **Categoría** van juntos en una fila. El buscador mira la descripción y filtra al escribir. En el celular se oculta el texto bajo el título para que se vea la grilla.
+Arriba se ven **Total gastado**, **Reinversión (Alpodox)** (lo pagado por Alpodox) y **Reinversión (ALP)** (lo pagado por ALP). **Reinversión (ALP)** solo aparece en el escritorio; en el celular quedan los dos primeros, para no apretar el encabezado. **Proveedor** y **Categoría** van juntos en una fila. El buscador mira la descripción y filtra al escribir. En el celular se oculta el texto bajo el título para que se vea la grilla.
 
 **Categoría** y **Pagado por** se eligen de un catálogo. Si falta una opción, se da de alta en **Parametrías**. Un gasto nuevo propone **Alpodox** como quien paga.
 
-Arriba de la grilla, y no dentro de cada fila, se aclara que las compras actualizan el monto solas. Una compra a un proveedor (todos los productos de una misma fecha) suma **una sola fila** acá. El total es la mercadería, menos el descuento del día, más el envío. Al cambiar esas compras, el monto de la fila se actualiza solo. La descripción de esa fila es siempre «N compra en {proveedor}», con N según la fecha. Si entra, se mueve o se quita un día, las compras de ese proveedor se reescriben solas. Quién pagó se puede editar; la fila no se borra desde Gastos: se va cuando se quita la compra. El resto de los gastos (impuestos, envases, publicidad) sigue uno a uno.
+Arriba de la grilla, y no dentro de cada fila, se aclara que las compras actualizan el monto solas. Una compra a un proveedor (todos los productos de una misma fecha) suma **una sola fila** acá. El total es la mercadería, menos el descuento del día, más el envío. Al cambiar esas compras, el monto de la fila se actualiza solo. La descripción de esa fila es siempre «N compra en {proveedor}», con N según la fecha. Si entra, se mueve o se quita un día, las compras de ese proveedor se reescriben solas. Quién pagó se puede editar; la fila no se borra desde Gastos: se va cuando se quita la compra. El resto de los gastos (impuestos, insumos, publicidad) se carga uno a uno. Los de fabricación van en categoría **Insumos**. El afilado se describe solo como **Afilado**. Etiquetas y envases dicen además para qué presentación son, por ejemplo **Etiquetas 30 unidades**. Salen de la pantalla de fabricación: la misma fila se crea y se actualiza junto con ese gasto. No se borra desde Gastos: se va al quitar el insumo en el detalle de fabricación.
 
 Los vástagos de Temu ya están en el catálogo. Un día de compra en Temu genera una fila en Gastos, igual que el resto de los proveedores: el monto sigue a la mercadería, el envío y el descuento de ese día. Las de Halfsock quedan en categoría Medias e incluyen el envío del día. El detalle por modelo sigue en el producto y en Compras del proveedor.
 
 ## Parametrías
 
-Para mantener las listas que el resto de las pantallas solo elige: categorías de gasto, quién paga, proveedores y presentaciones de fabricación (nombre y cantidad de discos).
+Para mantener las listas que el resto de las pantallas solo elige: categorías de gasto, quién paga, proveedores, presentaciones de fabricación (nombre y cantidad de discos) y conceptos de fabricación. En un concepto se elige si se reparte entre todos los potes, si aplica a un envase o si es el envase. Renombrarlo reescribe la descripción de los gastos ya cargados. No se borra uno que ya está en uso.
 
 **+ Nuevo** da de alta. **Editar** cambia el nombre; en una categoría o en quién paga, los gastos que lo tenían pasan al nombre nuevo. **Eliminar** no deja borrar un ítem que ya está en uso. **Alpodox** no se renombra ni se borra: un gasto nuevo lo propone y la reinversión suma por ese nombre. Ocultar un proveedor no borra sus compras.
 

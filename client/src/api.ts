@@ -35,6 +35,10 @@ export type FilaCompraProveedor = {
   precioPublicado: number | null;
   totalRecibido: number | null;
   ganancia: number | null;
+  origen: OrigenProducto;
+  gastoFabricacion?: boolean;
+  presentacionId?: string | null;
+  baseEnvase?: boolean;
 };
 
 export type BloqueProveedor = {
@@ -157,6 +161,30 @@ export type CostoFabricacion = {
   presentacionId: string;
   concepto: string;
   costo: number;
+  calculado?: boolean;
+};
+
+export type ModoConceptoFabricacion = "prorrateo" | "envase" | "pote";
+
+export type ConceptoFabricacion = {
+  id: string;
+  nombre: string;
+  modo: ModoConceptoFabricacion;
+};
+
+export type GastoFabricacion = {
+  id: string;
+  fecha: string;
+  proveedor: string;
+  conceptoId: string;
+  concepto: string;
+  cantidad: number;
+  costoTotal: number;
+  presentacionId: string | null;
+  presentacionNombre: string | null;
+  reparto: "unidad" | "prorrateo";
+  baseEnvase: boolean;
+  costoPorUnidad: number;
 };
 
 export type DetalleFabricacion = {
@@ -171,6 +199,7 @@ export type DetalleFabricacion = {
   costoFabricacion: number;
   costoPorUnidad: number;
   costos: CostoFabricacion[];
+  gastos: GastoFabricacion[];
   publicaciones: FilaPublicacionDetalle[];
 };
 
@@ -185,6 +214,7 @@ export type Gasto = {
   total: number;
   proveedorId: string | null;
   proveedor: string | null;
+  deInsumo?: boolean;
 };
 
 export type Proveedor = {
@@ -202,6 +232,7 @@ export type ProductoParaCompra = {
   nombre: string;
   detalle: string;
   imagen: string | null;
+  origen: OrigenProducto;
   compradoAqui: boolean;
   unidadesPorPaquete: number | null;
 };
@@ -283,6 +314,7 @@ function normalizarDetalleFabricacion(cuerpo: DetalleFabricacion): DetalleFabric
   }
   return {
     ...cuerpo,
+    gastos: Array.isArray(cuerpo.gastos) ? cuerpo.gastos : [],
     publicaciones: cuerpo.publicaciones.map((fila) => ({
       ...fila,
       cuenta: fila.cuenta === "ALP" ? "ALP" : "Alpodox",
@@ -619,6 +651,80 @@ export async function catalogoCompraProveedor(nombre: string): Promise<ProductoP
   const cuerpo = (await respuesta.json()) as { productos?: ProductoParaCompra[]; error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudieron leer los productos.");
   return cuerpo.productos ?? [];
+}
+
+export type GastoFabricacionForm = {
+  fecha: string;
+  proveedor: string;
+  nombre: string;
+  conceptoId?: string;
+  cantidad: string;
+  costoTotal: string;
+  presentacionId: string;
+  baseEnvase: boolean;
+};
+
+export async function listarConceptosFabricacion(): Promise<ConceptoFabricacion[]> {
+  const respuesta = await pedir("/api/conceptos-fabricacion");
+  if (!respuesta.ok) throw new Error("No se pudo leer el catálogo de conceptos.");
+  const cuerpo = (await respuesta.json()) as { conceptos: ConceptoFabricacion[] };
+  return cuerpo.conceptos ?? [];
+}
+
+export async function crearConceptoFabricacion(nombre: string, modo: ModoConceptoFabricacion): Promise<ConceptoFabricacion> {
+  const respuesta = await pedir("/api/conceptos-fabricacion", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nombre, modo }),
+  });
+  const cuerpo = (await respuesta.json()) as ConceptoFabricacion & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo dar de alta el concepto.");
+  return cuerpo;
+}
+
+export async function actualizarConceptoFabricacion(id: string, nombre: string, modo: ModoConceptoFabricacion): Promise<ConceptoFabricacion> {
+  const respuesta = await pedir(`/api/conceptos-fabricacion/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nombre, modo }),
+  });
+  const cuerpo = (await respuesta.json()) as ConceptoFabricacion & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el concepto.");
+  return cuerpo;
+}
+
+export async function eliminarConceptoFabricacion(id: string): Promise<void> {
+  const respuesta = await pedir(`/api/conceptos-fabricacion/${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (!respuesta.ok) {
+    const cuerpo = (await respuesta.json()) as { error?: string };
+    throw new Error(cuerpo.error ?? "No se pudo eliminar el concepto.");
+  }
+}
+
+async function guardarGastoFabricacion(ruta: string, method: "POST" | "PATCH", datos: GastoFabricacionForm): Promise<void> {
+  const respuesta = await pedir(ruta, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...datos, reparto: datos.presentacionId ? "unidad" : "prorrateo" }),
+  });
+  if (respuesta.status === 204) return;
+  const cuerpo = (await respuesta.json()) as { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el gasto.");
+}
+
+export async function crearGastoFabricacion(datos: GastoFabricacionForm): Promise<void> {
+  await guardarGastoFabricacion("/api/gastos-fabricacion", "POST", datos);
+}
+
+export async function actualizarGastoFabricacion(id: string, datos: GastoFabricacionForm): Promise<void> {
+  await guardarGastoFabricacion(`/api/gastos-fabricacion/${id}`, "PATCH", datos);
+}
+
+export async function eliminarGastoFabricacion(id: string): Promise<void> {
+  const respuesta = await pedir(`/api/gastos-fabricacion/${id}`, { method: "DELETE" });
+  if (respuesta.status === 204) return;
+  const cuerpo = (await respuesta.json()) as { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo eliminar el gasto.");
 }
 
 export async function cambiarFechaCompraDia(nombre: string, fecha: string, fechaNueva: string): Promise<VistaProveedor> {

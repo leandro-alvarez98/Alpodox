@@ -67,8 +67,31 @@ export type ProductoParaCompra = {
   nombre: string;
   detalle: string;
   imagen: string | null;
+  origen: OrigenProducto;
   compradoAqui: boolean;
   unidadesPorPaquete: number | null;
+};
+
+export type RepartoInsumo = "unidad" | "prorrateo";
+
+export type ModoConceptoFabricacion = "prorrateo" | "envase" | "pote";
+
+export type ConceptoFabricacion = {
+  id: string;
+  nombre: string;
+  modo: ModoConceptoFabricacion;
+};
+
+export type InsumoCompraInput = {
+  fecha: string;
+  proveedor: string;
+  nombre: string;
+  conceptoId?: string;
+  cantidad: number;
+  costoTotal: number;
+  presentacionId: string | null;
+  reparto: RepartoInsumo;
+  baseEnvase: boolean;
 };
 
 export type PublicacionInput = {
@@ -107,6 +130,24 @@ export type CostoFabricacion = {
   presentacionId: string;
   concepto: string;
   costo: number;
+  /** Sale de un gasto de fabricación. No se edita en la tabla de costos. */
+  calculado?: boolean;
+};
+
+export type GastoFabricacion = {
+  id: string;
+  fecha: string;
+  proveedor: string;
+  conceptoId: string;
+  concepto: string;
+  cantidad: number;
+  costoTotal: number;
+  presentacionId: string | null;
+  presentacionNombre: string | null;
+  reparto: RepartoInsumo;
+  baseEnvase: boolean;
+  /** Lo que suma este gasto al costo de un pote. */
+  costoPorUnidad: number;
 };
 
 export type CostoFabricacionInput = {
@@ -126,6 +167,7 @@ export type DetalleFabricacion = {
   costoFabricacion: number;
   costoPorUnidad: number;
   costos: CostoFabricacion[];
+  gastos: GastoFabricacion[];
   publicaciones: FilaPublicacionDetalle[];
 };
 
@@ -174,6 +216,8 @@ export type Gasto = {
   proveedorId: string | null;
   /** Nombre del proveedor cuando el gasto sale de una compra. */
   proveedor: string | null;
+  /** Si viene de un insumo de fabricación, no se borra desde Gastos. */
+  deInsumo: boolean;
 };
 
 export type GastoInput = {
@@ -218,6 +262,11 @@ export type FilaCompraProveedor = {
   precioPublicado: number | null;
   totalRecibido: number | null;
   ganancia: number | null;
+  origen: OrigenProducto;
+  /** Compra para fabricar. No es un producto. */
+  gastoFabricacion?: boolean;
+  presentacionId?: string | null;
+  baseEnvase?: boolean;
 };
 
 export type BloqueProveedor = {

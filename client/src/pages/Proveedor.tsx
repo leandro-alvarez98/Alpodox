@@ -3,7 +3,9 @@ import { AccionesFila, IconoEditar, IconoEliminar } from "../components/Acciones
 import { SelectorProveedor } from "../components/SelectorProveedor";
 import {
   actualizarCompra,
+  actualizarGastoFabricacion,
   agregarCompra,
+  eliminarGastoFabricacion,
   cambiarFechaCompraDia,
   cantidad,
   catalogoCompraProveedor,
@@ -251,11 +253,14 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
   const [descuento, setDescuento] = useState("");
   const [guardandoEnvio, setGuardandoEnvio] = useState(false);
   const [subiendoFactura, setSubiendoFactura] = useState(false);
+  const [facturaAdjuntada, setFacturaAdjuntada] = useState(false);
+  const [errorFactura, setErrorFactura] = useState("");
   const [catalogo, setCatalogo] = useState<ProductoParaCompra[]>([]);
   const [productoId, setProductoId] = useState("");
   const [unidades, setUnidades] = useState("");
   const [paquetes, setPaquetes] = useState("");
   const [costo, setCosto] = useState("");
+  const [editandoGasto, setEditandoGasto] = useState<FilaCompraProveedor | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const dialogProducto = useRef<HTMLDialogElement>(null);
 
@@ -316,6 +321,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
   }
 
   function abrirEditar(fila: FilaCompraProveedor) {
+    setEditandoGasto(fila.gastoFabricacion ? fila : null);
     setEditandoId(fila.compraId);
     setCompra({
       fecha: fila.fecha,
@@ -333,7 +339,20 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
     setError("");
     setGuardando(true);
     try {
-      await actualizarCompra(editandoId, compra);
+      if (editandoGasto) {
+        await actualizarGastoFabricacion(editandoGasto.compraId, {
+          fecha: compra.fecha,
+          proveedor: compra.proveedor,
+          nombre: editandoGasto.nombre,
+          cantidad: compra.unidadesPorPaquete,
+          costoTotal: compra.costoPorPaquete,
+          presentacionId: editandoGasto.presentacionId ?? "",
+          baseEnvase: Boolean(editandoGasto.baseEnvase),
+        });
+      } else {
+        await actualizarCompra(editandoId, compra);
+      }
+      setEditandoGasto(null);
       setEditandoId(null);
       setCompra(compraVacia());
       dialog.current?.close();
@@ -362,12 +381,16 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
   async function adjuntarFactura(archivo: File | undefined) {
     if (!archivo) return;
     setError("");
+    setErrorFactura("");
+    setFacturaAdjuntada(false);
     setSubiendoFactura(true);
     try {
       await subirFacturaDia(nombre, fecha, archivo);
+      setFacturaAdjuntada(true);
       recargar();
-    } catch (causa: unknown) {
-      setError(causa instanceof Error ? causa.message : "No se pudo guardar la factura.");
+    } catch {
+      setFacturaAdjuntada(false);
+      setErrorFactura("No se pudo adjuntar.");
     } finally {
       setSubiendoFactura(false);
     }
@@ -376,6 +399,8 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
   function pedirQuitarFactura() {
     if (!window.confirm("¿Quitar la factura de esta compra?")) return;
     setError("");
+    setErrorFactura("");
+    setFacturaAdjuntada(false);
     quitarFacturaDia(nombre, fecha)
       .then(() => recargar())
       .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudo quitar la factura."));
@@ -384,7 +409,8 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
   function pedirEliminar(fila: FilaCompraProveedor) {
     if (!window.confirm("¿Eliminar esta compra?")) return;
     setError("");
-    eliminarCompra(fila.compraId)
+    const quitar = fila.gastoFabricacion ? eliminarGastoFabricacion(fila.compraId) : eliminarCompra(fila.compraId);
+    quitar
       .then(() => recargar())
       .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudo eliminar la compra."));
   }
@@ -437,6 +463,9 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
           />
         </form>
       )}
+
+      {facturaAdjuntada && <p className="ok">Adjuntada correctamente.</p>}
+      {errorFactura && <p className="error">{errorFactura}</p>}
 
       <div className="barra-grilla">
         <h2>Productos</h2>
@@ -536,15 +565,17 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
               </label>
               <SelectorProveedor value={compra.proveedor} onChange={(proveedor) => setCompra({ ...compra, proveedor })} />
               <label>
-                Unidades por paquete
+                {editandoGasto ? "Cantidad" : "Unidades por paquete"}
                 <input inputMode="decimal" value={compra.unidadesPorPaquete} onChange={(evento) => setCompra({ ...compra, unidadesPorPaquete: evento.target.value })} required />
               </label>
+              {!editandoGasto && (
+                <label>
+                  Cantidad de paquetes
+                  <input inputMode="decimal" value={compra.cantidadPaquetes} onChange={(evento) => setCompra({ ...compra, cantidadPaquetes: evento.target.value })} required />
+                </label>
+              )}
               <label>
-                Cantidad de paquetes
-                <input inputMode="decimal" value={compra.cantidadPaquetes} onChange={(evento) => setCompra({ ...compra, cantidadPaquetes: evento.target.value })} required />
-              </label>
-              <label>
-                Costo por paquete
+                {editandoGasto ? "Costo total" : "Costo por paquete"}
                 <input inputMode="decimal" value={compra.costoPorPaquete} onChange={(evento) => setCompra({ ...compra, costoPorPaquete: evento.target.value })} required />
               </label>
             </div>
@@ -555,6 +586,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
               type="button"
               className="secundario"
               onClick={() => {
+                setEditandoGasto(null);
                 setEditandoId(null);
                 setCompra(compraVacia());
                 dialog.current?.close();
@@ -627,9 +659,13 @@ function Fila({
     <tr>
       <td>{dia(fila.fecha)}</td>
       <td>
-        <a className="enlace" href={`/producto/${fila.productoId}`} onClick={(evento) => evento.stopPropagation()}>
-          {fila.nombre}
-        </a>
+        {fila.gastoFabricacion ? (
+          fila.nombre
+        ) : (
+          <a className="enlace" href={`/producto/${fila.productoId}`} onClick={(evento) => evento.stopPropagation()}>
+            {fila.nombre}
+          </a>
+        )}
       </td>
       <td>{fila.detalle}</td>
       <td>{cantidad(fila.unidadesPorPaquete)}</td>
