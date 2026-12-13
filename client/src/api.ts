@@ -143,7 +143,7 @@ export type DetalleProducto = {
   publicaciones: FilaPublicacionDetalle[];
   unidadesTotales: number;
   totalInvertido: number;
-  precioPromedio: number;
+  costoPaqueteVenta: number;
 };
 
 export type Presentacion = {

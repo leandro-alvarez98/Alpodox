@@ -36,20 +36,20 @@ Para comparar publicaciones entre sí, no para cargar datos. Usa las mismas cuen
 
 Vista de un producto comprado a proveedores: compras del producto y publicaciones en Mercado Libre (cuentas **Alpodox** y **ALP**).
 
-- Al lado de la foto, **Cambiar foto** reemplaza la imagen. Si todavía no hay foto, el mismo botón la carga.
-- Junto a las unidades totales se ve el **precio promedio**: lo invertido en mercadería dividido por las unidades compradas. No es el precio publicado.
+- Al lado de la foto, **Cambiar foto** reemplaza la imagen. Si todavía no hay foto, el mismo botón la carga. En el celular ese botón no aparece: se ve la foto al lado del título y el detalle justo debajo. **Volver** queda a la derecha del título.
+- Junto a las unidades totales se ve el **costo del paquete**: cuánto cuesta el pack que se vende (costo de la mercadería por las unidades de ese pack). Es el mismo criterio que la columna del dashboard: el pack más chico de Alpodox, o el más chico de todas las publicaciones si no hay ninguna en Alpodox. No incluye envío ni descuento, y no es el precio publicado. Si todavía no hay publicación, el indicador queda vacío.
 - **Compras**: historial de compras con costos por unidad, lo más reciente arriba. Ese costo es solo el de la mercadería (precio del paquete dividido por las unidades). El envío y el descuento del día no se prorratean acá. **+ Nueva compra** está en la barra de arriba de la grilla. Si las columnas no entran en el ancho, la grilla se recorre de costado y el texto no se parte letra por letra.
-- **Publicaciones**: precio publicado, total recibido, ganancia y relación ganancia/costo. Se ven de a una cuenta, con las pestañas **Alpodox** y **ALP**, para que la grilla use todo el ancho (en el celular y en pantallas angostas). En medias, la publicación es un pack de 3 pares: la ganancia usa el costo de esos 3 pares, sin el flete. **+ Nueva publicación** carga en la cuenta que está abierta.
+- **Publicaciones**: precio publicado, total recibido, ganancia y relación ganancia/costo. Se ven de a una cuenta, con las pestañas **Alpodox** y **ALP**, para que la grilla use todo el ancho (en el celular y en pantallas angostas). En el celular no se muestra el título de la publicación. En medias, la publicación es un pack de 3 pares: la ganancia usa el costo de esos 3 pares, sin el flete. **+ Nueva publicación** carga en la cuenta que está abierta.
 - En esta pantalla no se elimina el producto: eso se hace desde el dashboard.
 - En el celular la página se baja para llegar a las publicaciones. Los indicadores y **Volver** ocupan menos lugar.
 - Las grillas entran en el ancho de la pantalla: si el título es largo, sigue en la línea de abajo. En una ventana más chica (menos de 1200 px) la página se recorre hacia abajo y, en compras, no se muestran unidades por paquete ni costo total. Si hay muchas filas, el scroll es dentro de cada tabla.
 
 ## Fabricación propia del producto (`/producto/.../fabricacion`)
 
-Vista de productos que fabrican (discos abrasivos y otros que marques como fabricación propia). No tiene compras ni proveedor. La foto se cambia con **Cambiar foto**, al lado de la imagen.
+Vista de productos que fabrican (discos abrasivos y otros que marques como fabricación propia). No tiene compras ni proveedor. La foto se cambia con **Cambiar foto**, al lado de la imagen. En el celular ese botón no aparece: se ve la foto al lado del título y el detalle debajo.
 
 - **Costos del envase**: conceptos y montos que suman el costo de fabricación (como en el Excel: bolsas, etiqueta, potes, etc.). La tabla es **compartida** por todos los discos del mismo envase (100 o 30 unidades); al cambiar un costo se recalcula la ganancia de todas esas variantes.
-- **Publicaciones**: mismas columnas que en el detalle de compra, también con pestañas **Alpodox** y **ALP** (una cuenta a la vez, a ancho completo). En una ventana más chica la página se recorre hacia abajo, igual que en el detalle. El costo base sale de la receta del envase, no de compras.
+- **Publicaciones**: mismas columnas que en el detalle de compra, también con pestañas **Alpodox** y **ALP** (una cuenta a la vez, a ancho completo). En el celular no se muestra el título de la publicación. En una ventana más chica la página se recorre hacia abajo, igual que en el detalle. El costo base sale de la receta del envase, no de compras.
 
 ## Crear producto
 

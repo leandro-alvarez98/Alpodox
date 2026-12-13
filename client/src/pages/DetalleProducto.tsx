@@ -58,7 +58,7 @@ function TablaPublicaciones({
       <table className="tabla-publicaciones">
         <colgroup>
           <col className="col-numero" />
-          <col className="col-texto" />
+          <col className="col-texto col-oculta-800" />
           <col className="col-pack" />
           <col className="col-monto" />
           <col className="col-monto" />
@@ -69,7 +69,7 @@ function TablaPublicaciones({
         <thead>
           <tr>
             <th>Número</th>
-            <th>Título</th>
+            <th className="col-oculta-800">Título</th>
             <th>Pack venta</th>
             <th>Precio publicado</th>
             <th>Total recibido</th>
@@ -87,7 +87,7 @@ function TablaPublicaciones({
           {filas.map((fila) => (
             <tr key={fila.id}>
               <td>{fila.numeroPublicacion ?? "—"}</td>
-              <td className="celda-titulo">{fila.titulo}</td>
+              <td className="celda-titulo col-oculta-800">{fila.titulo}</td>
               <td>{cantidad(fila.unidadesPorPaqueteVenta)}</td>
               <td>{moneda(fila.precioPublicado)}</td>
               <td>{moneda(fila.totalRecibido)}</td>
@@ -233,12 +233,12 @@ export function DetalleProducto({ id }: { id: string }) {
       <header className="encabezado">
         <div className="producto-cabeza">
           <CambiarFoto imagen={datos.imagen} ocupado={subiendoFoto} onArchivo={(archivo) => void cambiarFoto(archivo)} />
-          <div>
-            <div className="titulo-volver">
+          <div className="titulo-accion">
+            <div>
               <h1>{datos.nombre}</h1>
-              <a className="volver" href="/">Volver</a>
+              <p>{datos.detalle}</p>
             </div>
-            <p>{datos.detalle}</p>
+            <a className="volver" href="/">Volver</a>
           </div>
         </div>
         <div className="resumen">
@@ -247,8 +247,8 @@ export function DetalleProducto({ id }: { id: string }) {
             <strong>{Number.isFinite(datos.unidadesTotales) ? cantidad(datos.unidadesTotales) : "—"}</strong>
           </article>
           <article>
-            <span>Precio promedio</span>
-            <strong>{Number.isFinite(datos.precioPromedio) ? moneda(datos.precioPromedio) : "—"}</strong>
+            <span>Costo del paquete</span>
+            <strong>{Number.isFinite(datos.costoPaqueteVenta) && datos.costoPaqueteVenta > 0 ? moneda(datos.costoPaqueteVenta) : "—"}</strong>
           </article>
           <article>
             <span>Total invertido</span>

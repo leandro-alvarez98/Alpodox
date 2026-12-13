@@ -470,6 +470,7 @@ export async function detalleProducto(id: string): Promise<DetalleProducto | nul
   const [comprasProducto, publicaciones] = await Promise.all([listarCompras({ productoId: id }), publicacionesDeProducto(id)]);
   const lista = comprasProducto.map(filaCompra);
   const costoPorUnidad = costoUnitarioPromedio(comprasProducto);
+  const principal = publicacionPrincipal(publicaciones);
   return {
     ...producto,
     origen,
@@ -477,7 +478,7 @@ export async function detalleProducto(id: string): Promise<DetalleProducto | nul
     publicaciones: filasPublicacion(publicaciones, costoPorUnidad),
     unidadesTotales: lista.reduce((suma, compra) => suma + compra.unidadesTotales, 0),
     totalInvertido: lista.reduce((suma, compra) => suma + compra.costoTotal, 0),
-    precioPromedio: costoPorUnidad,
+    costoPaqueteVenta: principal ? costoBase(costoPorUnidad, principal.unidadesPorPaqueteVenta) : 0,
   };
 }
 

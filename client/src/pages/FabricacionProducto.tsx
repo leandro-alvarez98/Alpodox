@@ -51,7 +51,7 @@ function TablaPublicaciones({
       <table className="tabla-publicaciones">
         <colgroup>
           <col className="col-numero" />
-          <col className="col-texto" />
+          <col className="col-texto col-oculta-800" />
           <col className="col-pack" />
           <col className="col-monto" />
           <col className="col-monto" />
@@ -62,7 +62,7 @@ function TablaPublicaciones({
         <thead>
           <tr>
             <th>Número</th>
-            <th>Título</th>
+            <th className="col-oculta-800">Título</th>
             <th>Pack venta</th>
             <th>Precio publicado</th>
             <th>Total recibido</th>
@@ -80,7 +80,7 @@ function TablaPublicaciones({
           {filas.map((fila) => (
             <tr key={fila.id}>
               <td>{fila.numeroPublicacion ?? "—"}</td>
-              <td className="celda-titulo">{fila.titulo}</td>
+              <td className="celda-titulo col-oculta-800">{fila.titulo}</td>
               <td>{cantidad(fila.unidadesPorPaqueteVenta)}</td>
               <td>{moneda(fila.precioPublicado)}</td>
               <td>{moneda(fila.totalRecibido)}</td>
