@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   cantidad,
+  claseRelacion,
   moneda,
   obtenerEstadisticas,
   type Estadisticas as Datos,
@@ -41,7 +42,7 @@ function ListaCorta({ titulo, filas }: { titulo: string; filas: FilaEstadistica[
             {" · "}
             {moneda(fila.ganancia)}
             {" · "}
-            {cantidad(fila.relacion)}
+            <span className={claseRelacion(fila.relacion)}>{cantidad(fila.relacion)}</span>
           </li>
         ))}
       </ol>
@@ -140,7 +141,7 @@ export function Estadisticas() {
                     <td>{moneda(fila.costoPack)}</td>
                     <td>{moneda(fila.totalRecibido)}</td>
                     <td>{moneda(fila.ganancia)}</td>
-                    <td>{cantidad(fila.relacion)}</td>
+                    <td className={claseRelacion(fila.relacion)}>{cantidad(fila.relacion)}</td>
                   </tr>
                 ))}
               </tbody>

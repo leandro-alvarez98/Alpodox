@@ -1,0 +1,64 @@
+---
+description: Grillas scrolleables y, en registros persistidos, Editar y Eliminar por fila
+globs: client/src/**/*.{tsx,ts,css}
+alwaysApply: false
+---
+
+# Grillas en Alpodox (scroll + acciones)
+
+Estilos de layout en `client/src/styles.css`. Referencia CRUD: tabla de compras en `client/src/pages/DetalleProducto.tsx`.
+
+## Scroll dentro del viewport
+
+El shell (`.app`, `.pantalla`) usa `overflow: hidden` y altura fija. El scroll va **solo** en `.cuerpo` o `.tabla-wrap` (`overflow: auto`, `min-height: 0` en hijos flex).
+
+- Toda página: raíz `<section className="pantalla">`.
+- **Patrón A** — una tabla principal: `encabezado` / `filtros` / `barra-grilla` fijos + un `.tabla-wrap` que ocupa el resto (`flex: 1`). La `<table>` va dentro del wrap.
+- **Patrón B** — varias tablas o formulario largo con `.grilla`: envolver en `<div className="cuerpo">` o `form` con `formulario cuerpo`. Tablas apiladas: `.tabla-wrap.acotada`.
+- **Patrón C** — `.grilla` en modal: `className="formulario modal-contenido"` (no quitar `max-height` ni `overflow` del modal).
+
+No poner `overflow: auto` en `body`, `#root`, `.app` ni `.pantalla`.
+
+```tsx
+// Patrón A (ej. Dashboard, Gastos)
+<section className="pantalla">
+  <header className="encabezado">…</header>
+  <div className="tabla-wrap">
+    <table>…</table>
+  </div>
+</section>
+
+// Patrón B (ej. Proveedor, CrearProducto)
+<section className="pantalla">
+  <header className="encabezado">…</header>
+  <div className="cuerpo">…</div>
+</section>
+```
+
+## Editar y eliminar por fila
+
+Toda `<table>` en `.tabla-wrap` que liste **registros persistidos** (filas con `id` en backend) debe tener **Editar** y **Eliminar** en la última columna. Sin excepción por pantalla (incluye grillas en modales).
+
+**No aplica** a ítems en borrador en formularios de creación (antes de guardar): basta quitar fila del estado local (`CrearProducto`).
+
+**UI**
+
+- Botones ícono (`className="texto icono"`) con `aria-label` **Editar** y **Eliminar**, vía `AccionesFila`.
+- Columna final: `<th></th>` + celdas con ambos botones.
+- Si la fila usa `fila-click`, `stopPropagation` en los botones para no navegar al editar/eliminar.
+
+**Comportamiento**
+
+- **Eliminar:** `window.confirm` con mensaje claro → API → refrescar estado desde la respuesta; errores en `.error`.
+- **Editar:** modal `<dialog className="modal">` con `.grilla` y `editandoId`; mismo modal que el alta; tras guardar, actualizar desde API.
+
+**Backend:** si faltan rutas, agregar en `server/` y funciones en `client/src/api.ts` en el mismo cambio que la grilla.
+
+Grillas navegables (ej. Dashboard): no reemplazar acciones de fila solo por ir al detalle; debe haber **Editar** y **Eliminar** accesibles en la grilla (o equivalente explícito en la misma vista).
+
+## Checklist
+
+1. ¿`.tabla-wrap` o `.grilla`? → patrón de scroll A, B o C.
+2. ¿Filas con `id` persistido? → columna Editar + Eliminar.
+3. ¿Existen PATCH/DELETE (o actualización equivalente)? → implementar servidor + `api.ts`.
+4. ¿Modal de edición con `modal-contenido` y `.grilla`?

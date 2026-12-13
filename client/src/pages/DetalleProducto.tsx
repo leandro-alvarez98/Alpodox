@@ -12,6 +12,7 @@ import {
   eliminarCompra,
   eliminarPublicacion,
   cantidad,
+  claseRelacion,
   compraVacia,
   moneda,
   obtenerProducto,
@@ -92,7 +93,7 @@ function TablaPublicaciones({
               <td>{moneda(fila.precioPublicado)}</td>
               <td>{moneda(fila.totalRecibido)}</td>
               <td>{moneda(fila.ganancia)}</td>
-              <td>{cantidad(fila.relacion)}</td>
+              <td className={claseRelacion(fila.relacion)}>{cantidad(fila.relacion)}</td>
               <td className="celda-acciones">
                 <AccionesFila onEditar={() => onEditar(fila)} onEliminar={() => onEliminar(fila)} />
               </td>

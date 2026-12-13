@@ -263,6 +263,10 @@ export function cantidad(valor: number): string {
   return numero.format(valor);
 }
 
+export function claseRelacion(valor: number): "numero-positivo" | "numero-negativo" {
+  return valor > 0 ? "numero-positivo" : "numero-negativo";
+}
+
 function normalizarFilaDashboard(fila: FilaDashboard): FilaDashboard {
   const proveedor = fila.proveedor?.trim() || "Sin asignar";
   const origen: OrigenProducto = fila.origen === "fabricacion" ? "fabricacion" : "compra";

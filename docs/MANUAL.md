@@ -2,6 +2,12 @@
 
 Documento de producto: qué hace cada pantalla y para qué sirve. Actualizarlo cuando cambie una funcionalidad visible para el usuario.
 
+## Catálogo público (`/catalogo`)
+
+Página para quien busca la marca por fuera de Mercado Libre. No pide contraseña y no muestra el menú de la app. Arriba está la imagen de marca (Alpodox, productos y servicios podológicos) y el texto de que fabrican discos para podología y también venden cuidado de pies, uñas y medias. El teléfono visible es 11 5662-0441. WhatsApp abre el chat a ese número. **Escribinos por correo** y **Pedir por correo** abren el mail hacia leandro.discospodo@gmail.com, con el pedido escrito (en cada producto, el asunto lleva el nombre). Están todos los productos activos: foto, nombre, detalle y el precio publicado del pack más chico de la cuenta Alpodox. Si no hay publicación, el precio dice Consultar. Los de fabricación propia se marcan así. **Pedir por WhatsApp** abre el chat con el nombre del producto ya escrito. No hay carrito ni cobro en la página. Costos, ganancias, proveedores y compras no salen acá: siguen en el dashboard, con contraseña.
+
+Arriba de la grilla se filtra por tipo de producto: Discos de podología, Fresas y repuestos, Cuidado de uñas, Pies y callos, Medias y Otros. El grupo se arma en la página según el nombre (y si es fabricación propia). No es una categoría que se cargue en el dashboard.
+
 ## Acceso
 
 La app pide una contraseña compartida. Es la misma para todos los que la usan, y la sesión queda abierta 30 días. El ícono de puerta, al final del menú, abre **Cerrar sesión** y la cierra en ese dispositivo.
@@ -28,7 +34,7 @@ Lista productos con resumen de costos y ganancia de la publicación principal. A
 Para comparar publicaciones entre sí, no para cargar datos. Usa las mismas cuentas del detalle: el costo del pack es el costo promedio por unidad por las unidades de ese pack, y la ganancia es el total recibido menos ese costo.
 
 - Arriba: mercadería invertida (solo el precio de los paquetes, como el total del dashboard), gastos que no salen de una compra, y compras que ya aparecen en Gastos (con envío y descuento).
-- Las cinco más altas y las cinco más bajas, por **ganancia / costo** y por **ganancia en pesos**. Ganancia / costo es cuántos pesos de ganancia hay por cada peso de mercadería del pack. No es un porcentaje ni lo cobrado en el mes.
+- Las cinco más altas y las cinco más bajas, por **ganancia / costo** y por **ganancia en pesos**. Ganancia / costo es cuántos pesos de ganancia hay por cada peso de mercadería del pack. No es un porcentaje ni lo cobrado en el mes. El número se ve verde cuando hay ganancia y rojo cuando no.
 - La grilla lista todas las publicaciones de Alpodox y ALP. Se puede ordenar por ganancia / costo o por ganancia. Al abrir una fila vas al producto.
 - Si falta una publicación, el costo del pack es cero, o el mismo producto tiene packs que no rinden igual, eso se lista abajo.
 
@@ -42,7 +48,7 @@ Vista de un producto comprado a proveedores: compras del producto y publicacione
 - **Publicaciones**: precio publicado, total recibido, ganancia y relación ganancia/costo. Se ven de a una cuenta, con las pestañas **Alpodox** y **ALP**, para que la grilla use todo el ancho (en el celular y en pantallas angostas). En el celular no se muestra el título de la publicación. En medias, la publicación es un pack de 3 pares: la ganancia usa el costo de esos 3 pares, sin el flete. **+ Nueva publicación** carga en la cuenta que está abierta.
 - En esta pantalla no se elimina el producto: eso se hace desde el dashboard.
 - En el celular la página se baja para llegar a las publicaciones. Los indicadores y **Volver** ocupan menos lugar.
-- Las grillas entran en el ancho de la pantalla: si el título es largo, sigue en la línea de abajo. En una ventana más chica (menos de 1200 px) la página se recorre hacia abajo y, en compras, no se muestran unidades por paquete ni costo total. Si hay muchas filas, el scroll es dentro de cada tabla.
+- Las grillas entran en el ancho de la pantalla: si el título es largo, sigue en la línea de abajo. En una ventana más chica (menos de 1200 px) la página se recorre hacia abajo y, en compras, no se muestran unidades por paquete ni costo total. Si hay muchas filas, el scroll es dentro de cada tabla. En la PC, la fila bajo el cursor se marca para seguir la lectura. En todas las pantallas con grilla, los nombres de columna van sobre una cabecera verde de la marca, con las esquinas superiores redondeadas.
 
 ## Fabricación propia del producto (`/producto/.../fabricacion`)
 

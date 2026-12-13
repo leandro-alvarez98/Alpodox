@@ -4,6 +4,7 @@ import { CrearProducto } from "./CrearProducto";
 import {
   actualizarProducto,
   cantidad,
+  claseRelacion,
   eliminarProducto,
   moneda,
   obtenerDashboard,
@@ -368,7 +369,7 @@ function Fila({
       <td>{moneda(fila.costoPorUnidad)}</td>
       <td className="col-oculta-angosta">{moneda(fila.costoPaqueteVenta)}</td>
       <td>{moneda(fila.ganancia)}</td>
-      <td className="col-oculta-angosta">{cantidad(fila.relacion)}</td>
+      <td className={`col-oculta-angosta ${claseRelacion(fila.relacion)}`}>{cantidad(fila.relacion)}</td>
       <td className="celda-acciones" onClick={(evento) => evento.stopPropagation()}>
         <AccionesFila onEditar={onEditar} onEliminar={onEliminar} />
       </td>

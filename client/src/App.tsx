@@ -11,6 +11,7 @@ import { Login } from "./pages/Login";
 import { Parametrias } from "./pages/Parametrias";
 import { CompraProveedor, Proveedor } from "./pages/Proveedor";
 import { Proveedores } from "./pages/Proveedores";
+import { Catalogo } from "./pages/Catalogo";
 import { FabricacionProducto } from "./pages/FabricacionProducto";
 
 type EstadoSesion = "verificando" | "activa" | "inactiva";
@@ -93,10 +94,11 @@ export function App() {
     setSesion("inactiva");
   }
 
+  const ruta = rutaActual();
+  if (ruta === "/catalogo") return <Catalogo />;
+
   if (sesion === "verificando") return null;
   if (sesion === "inactiva") return <Login alEntrar={() => setSesion("activa")} />;
-
-  const ruta = rutaActual();
 
   return (
     <div className="app">

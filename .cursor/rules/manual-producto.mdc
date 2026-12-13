@@ -1,0 +1,16 @@
+---
+description: Mantener el manual de producto al día cuando cambie la app
+alwaysApply: true
+---
+
+# Manual de producto
+
+La base de conocimiento del negocio y de las pantallas está en [docs/MANUAL.md](docs/MANUAL.md).
+
+Cuando agregues, quites o cambies una **funcionalidad visible** (pantalla, flujo, columnas, textos que definen el para qué):
+
+1. Actualizá **docs/MANUAL.md** en el mismo cambio de código.
+2. Describí el **para qué** de la pantalla o el cambio, en lenguaje de negocio, no solo detalles técnicos.
+3. Si una pantalla deja de mostrar datos que pasan a otra, aclaralo en el manual (como compras del proveedor vs detalle del producto).
+
+No hace falta duplicar el README del repo; el manual es la guía operativa de la app para futuras migraciones o onboarding.

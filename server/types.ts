@@ -22,6 +22,17 @@ export type Producto = {
   origen: OrigenProducto;
 };
 
+/** Datos que puede ver quien no inició sesión. Sin costos ni lo cobrado. */
+export type FilaCatalogo = {
+  id: string;
+  nombre: string;
+  detalle: string;
+  origen: OrigenProducto;
+  imagen: string | null;
+  precioPublicado: number | null;
+  unidades: number | null;
+};
+
 export type Publicacion = {
   id: string;
   productoId: string;
