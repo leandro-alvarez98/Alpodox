@@ -98,9 +98,9 @@ Registro de lo comprado a **un proveedor**, agrupado **por fecha**.
 
 ## Facturas (`/facturas`)
 
-Para adjuntar el comprobante de cada compra sin abrir el día del proveedor, y para encontrar los que ya están. Con un proveedor elegido, la grilla lista cada fecha en la que ese proveedor tiene compras (o un gasto de fabricación a su nombre), tenga o no factura. **Todos** muestra esos días de todos los proveedores, y además las facturas de fabricación ya adjuntas. **Fabricación personal** sigue mostrando solo los gastos de fabricación sin vendedor que ya tienen comprobante; esos se adjuntan en la grilla de fabricación.
+Para adjuntar el comprobante de cada gasto sin mezclar los del mismo día. Comprar etiquetas, comprar en Temu y afilar pueden caer en la misma fecha y son gastos distintos: cada uno tiene su factura. Una compra de productos sigue siendo una sola por proveedor y fecha (por ejemplo un día de Temu). Cada gasto de fabricación es su propia fila, con o sin vendedor, tenga o no archivo. El afilado entra en **Fabricación personal**.
 
-Cada fila muestra la fecha, el origen y el detalle (la compra del día o el concepto del gasto). En una compra, **Adjuntar** sube el PDF o la foto (hasta 4 MB); si ya hay una, la reemplaza. Al adjuntarla bien aparece **Adjuntada correctamente.** Si no se puede, aparece **No se pudo adjuntar.** **Ver** abre el archivo y **Quitar** lo saca.
+Cada fila muestra la fecha, el origen, el detalle y **Total**. En una compra de productos, el total es el del día: la mercadería, menos el descuento, más el envío. En un gasto de fabricación, el total es el costo de ese gasto (por ejemplo **Etiquetas 100 unidades: 300, por $14.000**). **Adjuntar** sube el PDF o la foto de esa fila. La foto del celular se achica sola al subirla; el PDF tiene que pesar menos de 4 MB. Si ya hay una, la reemplaza y no toca las otras del mismo día. Al adjuntarla bien aparece **Adjuntada correctamente.** Si no se puede, aparece **No se pudo adjuntar.** **Ver** abre el archivo y **Quitar** lo saca.
 
 ## Gastos
 

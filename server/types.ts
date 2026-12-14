@@ -159,6 +159,7 @@ export type FacturaAdjunta = {
   /** Vacío cuando el gasto de fabricación no tiene vendedor. */
   proveedor: string;
   detalle: string;
+  total: number;
   tieneFactura: boolean;
   nombreFactura: string | null;
 };

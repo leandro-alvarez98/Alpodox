@@ -129,7 +129,7 @@ function FacturaGasto({
       <input
         ref={factura}
         type="file"
-        accept="application/pdf,image/jpeg,image/png,image/webp"
+        accept="application/pdf,image/*"
         hidden
         onChange={(evento) => {
           onAdjuntar(evento.target.files?.[0]);

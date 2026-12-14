@@ -1,3 +1,5 @@
+import { achicarImagen } from "./achicarImagen";
+
 export type CuentaMl = "Alpodox" | "ALP";
 
 export type OrigenProducto = "compra" | "fabricacion";
@@ -195,6 +197,7 @@ export type FacturaAdjunta = {
   fecha: string;
   proveedor: string;
   detalle: string;
+  total: number;
   tieneFactura: boolean;
   nombreFactura: string | null;
 };
@@ -272,9 +275,27 @@ const numero = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 });
 export const EVENTO_SESION_VENCIDA = "alpodox:sesion-vencida";
 
 async function pedir(ruta: string, init?: RequestInit): Promise<Response> {
-  const respuesta = await fetch(ruta, init);
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(ruta, init);
+  } catch {
+    throw new Error("No se pudo conectar. Si es una foto, probá de nuevo; si es un PDF, tiene que pesar menos de 4 MB.");
+  }
   if (respuesta.status === 401) window.dispatchEvent(new Event(EVENTO_SESION_VENCIDA));
   return respuesta;
+}
+
+const LIMITE_PDF = 4 * 1024 * 1024;
+
+function esImagenFactura(archivo: File): boolean {
+  if (archivo.type.startsWith("image/")) return true;
+  return /\.(heic|heif)$/i.test(archivo.name);
+}
+
+async function archivoFactura(archivo: File): Promise<File> {
+  if (esImagenFactura(archivo)) return achicarImagen(archivo);
+  if (archivo.size > LIMITE_PDF) throw new Error("El PDF pesa más de 4 MB.");
+  return archivo;
 }
 
 export async function haySesion(): Promise<boolean> {
@@ -800,7 +821,7 @@ export function urlFacturaDia(nombre: string, fecha: string): string {
 export async function subirFacturaDia(nombre: string, fecha: string, archivo: File): Promise<void> {
   const form = new FormData();
   form.set("fecha", fecha);
-  form.set("factura", archivo);
+  form.set("factura", await archivoFactura(archivo));
   const respuesta = await pedir(`/api/proveedores/${encodeURIComponent(nombre)}/facturas`, { method: "POST", body: form });
   if (!respuesta.ok) {
     const cuerpo = (await respuesta.json()) as { error?: string };
@@ -814,7 +835,7 @@ export function urlFacturaGastoFabricacion(id: string): string {
 
 export async function subirFacturaGastoFabricacion(id: string, archivo: File): Promise<void> {
   const form = new FormData();
-  form.set("factura", archivo);
+  form.set("factura", await archivoFactura(archivo));
   const respuesta = await pedir(`/api/gastos-fabricacion/${encodeURIComponent(id)}/factura`, { method: "POST", body: form });
   if (!respuesta.ok) {
     const cuerpo = (await respuesta.json()) as { error?: string };

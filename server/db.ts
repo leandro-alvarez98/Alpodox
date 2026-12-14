@@ -1604,15 +1604,19 @@ export async function leerFacturaGastoFabricacion(id: string): Promise<{ datos: 
   return leerArchivoFactura(fila.facturaPath);
 }
 
+const pesosFactura = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 2 });
+const cantidadFactura = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 });
+
 export async function listarFacturas(): Promise<FacturaAdjunta[]> {
-  const compras = await sql<{ id: string; fecha: string; proveedor: string; detalle: string; facturaPath: string | null }[]>`
+  const compras = await sql<{ id: string; fecha: string; proveedor: string; detalle: string; facturaPath: string | null; mercaderia: number; envio: number; descuento: number }[]>`
     SELECT p.nombre || '|' || d.fecha AS id, d.fecha, p.nombre AS proveedor,
-           COALESCE(g.descripcion, 'Compra') AS detalle, e.factura_path
-    FROM (
-      SELECT proveedor_id, fecha FROM compras
-      UNION
-      SELECT proveedor_id, fecha FROM gastos_fabricacion WHERE proveedor_id IS NOT NULL
-    ) d
+           COALESCE(g.descripcion, 'Compra') AS detalle, e.factura_path,
+           (
+             COALESCE((SELECT SUM(c.cantidad_paquetes * c.costo_por_paquete) FROM compras c WHERE c.proveedor_id = d.proveedor_id AND c.fecha = d.fecha), 0)
+             + COALESCE((SELECT SUM(gf.costo_total) FROM gastos_fabricacion gf WHERE gf.proveedor_id = d.proveedor_id AND gf.fecha = d.fecha), 0)
+           ) AS mercaderia,
+           COALESCE(e.costo, 0) AS envio, COALESCE(e.descuento, 0) AS descuento
+    FROM (SELECT DISTINCT proveedor_id, fecha FROM compras) d
     JOIN proveedores p ON p.id = d.proveedor_id
     LEFT JOIN envios_compra e ON e.proveedor_id = d.proveedor_id AND e.fecha = d.fecha
     LEFT JOIN LATERAL (
@@ -1621,11 +1625,13 @@ export async function listarFacturas(): Promise<FacturaAdjunta[]> {
       ORDER BY id
       LIMIT 1
     ) g ON true`;
-  const fabricacion = await sql<{ id: string; fecha: string; proveedor: string; detalle: string; facturaPath: string }[]>`
-    SELECT g.id, g.fecha, COALESCE(p.nombre, '') AS proveedor, g.concepto AS detalle, g.factura_path
+  const fabricacion = await sql<{ id: string; fecha: string; proveedor: string; concepto: string; modo: string; cantidadDiscos: number | null; cantidad: number; costoTotal: number; facturaPath: string | null }[]>`
+    SELECT g.id, g.fecha, COALESCE(p.nombre, '') AS proveedor, COALESCE(c.nombre, g.concepto) AS concepto,
+           COALESCE(c.modo, g.reparto) AS modo, pr.cantidad_discos, g.cantidad, g.costo_total, g.factura_path
     FROM gastos_fabricacion g
     LEFT JOIN proveedores p ON p.id = g.proveedor_id
-    WHERE g.factura_path IS NOT NULL`;
+    LEFT JOIN conceptos_fabricacion c ON c.id = g.concepto_id
+    LEFT JOIN presentaciones pr ON pr.id = g.presentacion_id`;
   const filas: FacturaAdjunta[] = [
     ...compras.map((fila) => ({
       id: fila.id,
@@ -1633,18 +1639,25 @@ export async function listarFacturas(): Promise<FacturaAdjunta[]> {
       fecha: fila.fecha,
       proveedor: fila.proveedor,
       detalle: fila.detalle,
+      total: Number(fila.mercaderia) - Number(fila.descuento) + Number(fila.envio),
       tieneFactura: Boolean(fila.facturaPath),
       nombreFactura: fila.facturaPath ? nombreVisibleFactura(fila.facturaPath) : null,
     })),
-    ...fabricacion.map((fila) => ({
-      id: fila.id,
-      clase: "fabricacion" as const,
-      fecha: fila.fecha,
-      proveedor: fila.proveedor,
-      detalle: fila.detalle,
-      tieneFactura: true,
-      nombreFactura: nombreVisibleFactura(fila.facturaPath),
-    })),
+    ...fabricacion.map((fila) => {
+      const nombre = textoGastoFabricacion(fila.concepto, fila.modo, fila.cantidadDiscos === null ? null : Number(fila.cantidadDiscos));
+      const cantidad = Number(fila.cantidad);
+      const costo = Number(fila.costoTotal);
+      return {
+        id: fila.id,
+        clase: "fabricacion" as const,
+        fecha: fila.fecha,
+        proveedor: fila.proveedor,
+        detalle: `${nombre}: ${cantidadFactura.format(cantidad)}, por ${pesosFactura.format(costo)}`,
+        total: costo,
+        tieneFactura: Boolean(fila.facturaPath),
+        nombreFactura: fila.facturaPath ? nombreVisibleFactura(fila.facturaPath) : null,
+      };
+    }),
   ];
   filas.sort((a, b) => b.fecha.localeCompare(a.fecha) || a.detalle.localeCompare(b.detalle, "es"));
   return filas;

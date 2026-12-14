@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   listarFacturas,
   listarProveedores,
+  moneda,
   quitarFacturaDia,
   quitarFacturaGastoFabricacion,
   subirFacturaDia,
+  subirFacturaGastoFabricacion,
   urlFacturaDia,
   urlFacturaGastoFabricacion,
   type FacturaAdjunta,
@@ -40,7 +42,7 @@ function AdjuntarCompra({
       <input
         ref={factura}
         type="file"
-        accept="application/pdf,image/jpeg,image/png,image/webp"
+        accept="application/pdf,image/*"
         hidden
         onChange={(evento) => {
           onElegir(evento.target.files?.[0]);
@@ -85,12 +87,13 @@ export function Facturas() {
   }, [filas, filtro]);
 
   async function adjuntar(fila: FacturaAdjunta, archivo: File | undefined) {
-    if (!archivo || fila.clase !== "compra") return;
+    if (!archivo) return;
     setError("");
     setOk("");
     setSubiendoId(fila.id);
     try {
-      await subirFacturaDia(fila.proveedor, fila.fecha, archivo);
+      if (fila.clase === "compra") await subirFacturaDia(fila.proveedor, fila.fecha, archivo);
+      else await subirFacturaGastoFabricacion(fila.id, archivo);
       setOk("Adjuntada correctamente.");
       cargar();
     } catch (causa: unknown) {
@@ -140,13 +143,14 @@ export function Facturas() {
               <th>Fecha</th>
               <th>Origen</th>
               <th>Detalle</th>
+              <th>Total</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
             {visibles.length === 0 && (
               <tr>
-                <td colSpan={4}>{filtro === PERSONAL ? "No hay facturas para este filtro." : "No hay compras para este filtro."}</td>
+                <td colSpan={5}>{filtro === PERSONAL ? "No hay facturas para este filtro." : "No hay compras para este filtro."}</td>
               </tr>
             )}
             {visibles.map((fila) => (
@@ -154,11 +158,10 @@ export function Facturas() {
                 <td>{dia(fila.fecha)}</td>
                 <td>{origen(fila)}</td>
                 <td>{fila.detalle}</td>
+                <td>{moneda(fila.total)}</td>
                 <td>
                   <div className="factura-dia">
-                    {fila.clase === "compra" && (
-                      <AdjuntarCompra subiendo={subiendoId === fila.id} onElegir={(archivo) => void adjuntar(fila, archivo)} />
-                    )}
+                    <AdjuntarCompra subiendo={subiendoId === fila.id} onElegir={(archivo) => void adjuntar(fila, archivo)} />
                     {fila.tieneFactura && (
                       <>
                         <a className="texto enlace" href={url(fila)} target="_blank" rel="noreferrer" title={fila.nombreFactura ?? undefined}>
