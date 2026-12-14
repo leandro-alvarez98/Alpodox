@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   listarFacturas,
-  listarProveedores,
   moneda,
   quitarFacturaDia,
   quitarFacturaGastoFabricacion,
@@ -59,7 +58,6 @@ function AdjuntarCompra({
 
 export function Facturas() {
   const [filas, setFilas] = useState<FacturaAdjunta[]>([]);
-  const [proveedores, setProveedores] = useState<string[]>([]);
   const [filtro, setFiltro] = useState("");
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
@@ -67,10 +65,9 @@ export function Facturas() {
 
   function cargar() {
     setError("");
-    Promise.all([listarFacturas(), listarProveedores()])
-      .then(([facturas, lista]) => {
+    listarFacturas()
+      .then((facturas) => {
         setFilas(facturas);
-        setProveedores(lista.map((item) => item.nombre).sort((a, b) => a.localeCompare(b, "es")));
       })
       .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudieron leer las facturas."));
   }
@@ -78,6 +75,11 @@ export function Facturas() {
   useEffect(() => {
     cargar();
   }, []);
+
+  const proveedores = useMemo(() => {
+    const nombres = new Set(filas.filter((fila) => fila.clase === "compra").map((fila) => fila.proveedor));
+    return [...nombres].sort((a, b) => a.localeCompare(b, "es"));
+  }, [filas]);
 
   const visibles = useMemo(() => {
     return filas.filter((fila) => {

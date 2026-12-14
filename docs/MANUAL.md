@@ -98,7 +98,7 @@ Registro de lo comprado a **un proveedor**, agrupado **por fecha**.
 
 ## Facturas (`/facturas`)
 
-Para adjuntar el comprobante de cada gasto sin mezclar los del mismo día. Comprar etiquetas, comprar en Temu y afilar pueden caer en la misma fecha y son gastos distintos: cada uno tiene su factura. Una compra de productos sigue siendo una sola por proveedor y fecha (por ejemplo un día de Temu). Cada gasto de fabricación es su propia fila, tenga o no archivo. El origen de esos insumos es **Fabricación propia**.
+Para adjuntar el comprobante de cada gasto sin mezclar los del mismo día. Comprar etiquetas, comprar en Temu y afilar pueden caer en la misma fecha y son gastos distintos: cada uno tiene su factura. Una compra de productos sigue siendo una sola por proveedor y fecha (por ejemplo un día de Temu). Cada gasto de fabricación es su propia fila, tenga o no archivo. El origen de esos insumos es **Fabricación propia**. En el desplegable, esa opción es la de los insumos; los demás orígenes son proveedores que tienen compras.
 
 Cada fila muestra la fecha, el origen, el detalle y **Total**. En una compra de productos, el total es el del día: la mercadería, menos el descuento, más el envío. En un gasto de fabricación, el total es el costo de ese gasto (por ejemplo **Etiquetas 100 unidades: 300, por $14.000**). **Adjuntar** sube el PDF o la foto de esa fila. La foto del celular se achica sola al subirla; el PDF tiene que pesar menos de 4 MB. Si ya hay una, la reemplaza y no toca las otras del mismo día. Al adjuntarla bien aparece **Adjuntada correctamente.** Si no se puede, aparece **No se pudo adjuntar.** **Ver** abre el archivo y **Quitar** lo saca.
 
