@@ -50,12 +50,12 @@ function Contenido({ ruta }: { ruta: string }) {
     const id = decodeURIComponent(ruta.slice("/producto/".length));
     if (id) return <DetalleProducto id={id} />;
   }
-  if (ruta === "/" || ruta === "/nuevo") return <Dashboard abrirAlta={ruta === "/nuevo"} />;
+  if (ruta === "/productos") return <Dashboard />;
   return (
     <section>
       <h1>Página no encontrada</h1>
       <p>La ruta {ruta} no existe en Alpodox.</p>
-      <a href="/">Volver al dashboard</a>
+      <a href="/productos">Volver a Productos</a>
     </section>
   );
 }
@@ -97,9 +97,20 @@ export function App() {
   }
 
   const ruta = rutaActual();
-  if (ruta === "/catalogo") return <Catalogo />;
+  if (ruta === "/catalogo" || ruta === "/nuevo") {
+    window.location.replace(ruta === "/nuevo" ? "/productos" : "/");
+    return null;
+  }
+  if (ruta === "/") return <Catalogo />;
 
   if (sesion === "verificando") return null;
+  if (ruta === "/ingresar") {
+    if (sesion === "activa") {
+      window.location.replace("/productos");
+      return null;
+    }
+    return <Login alEntrar={() => { setSesion("activa"); window.location.assign("/productos"); }} />;
+  }
   if (sesion === "inactiva") return <Login alEntrar={() => setSesion("activa")} />;
 
   return (
@@ -107,7 +118,7 @@ export function App() {
       <nav>
         <a
           className="marca"
-          href="/"
+          href="/productos"
           onClick={(evento) => {
             if (!window.matchMedia("(max-width: 800px)").matches) return;
             evento.preventDefault();
@@ -119,7 +130,7 @@ export function App() {
         <div className={`menu-nav${menuNav ? " abierto" : ""}`}>
           <button type="button" className="velo" aria-label="Cerrar menú" onClick={() => setMenuNav(false)} />
           <nav className="panel-nav" onClick={() => setMenuNav(false)}>
-            <a href="/" aria-current={ruta === "/" || ruta === "/nuevo" ? "page" : undefined}>Dashboard</a>
+            <a href="/productos" aria-current={ruta === "/productos" ? "page" : undefined}>Productos</a>
             <a href="/proveedores" aria-current={ruta.startsWith("/proveedor") ? "page" : undefined}>Proveedores</a>
             <a href="/gastos" aria-current={ruta === "/gastos" ? "page" : undefined}>Gastos</a>
             <a href="/facturas" aria-current={ruta === "/facturas" ? "page" : undefined}>Facturas</a>
@@ -129,7 +140,7 @@ export function App() {
             <a href="/videos" aria-current={ruta === "/videos" ? "page" : undefined}>Corregir videos</a>
           </nav>
         </div>
-        <a className="nav-pc" href="/" aria-current={ruta === "/" || ruta === "/nuevo" ? "page" : undefined}>Dashboard</a>
+        <a className="nav-pc" href="/productos" aria-current={ruta === "/productos" ? "page" : undefined}>Productos</a>
         <a className="nav-pc" href="/proveedores" aria-current={ruta.startsWith("/proveedor") ? "page" : undefined}>Proveedores</a>
         <a className="nav-pc" href="/gastos" aria-current={ruta === "/gastos" ? "page" : undefined}>Gastos</a>
         <a className="nav-pc" href="/facturas" aria-current={ruta === "/facturas" ? "page" : undefined}>Facturas</a>

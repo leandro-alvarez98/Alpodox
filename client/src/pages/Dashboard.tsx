@@ -106,7 +106,7 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
   }
 
   async function pedirEliminar(fila: FilaDashboard) {
-    const mensaje = `¿Eliminar "${fila.nombre}"?\nNo se borra de la base: deja de mostrarse en el dashboard.`;
+    const mensaje = `¿Eliminar "${fila.nombre}"?\nNo se borra de la base: deja de mostrarse en Productos.`;
     if (!window.confirm(mensaje)) return;
     setError("");
     try {
@@ -174,7 +174,7 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
       <div className="lista-dashboard">
       <header className="encabezado">
         <div>
-          <h1>Dashboard</h1>
+          <h1>Productos</h1>
           <p>Cada fila es un producto. Las publicaciones de cada cuenta se ven en el detalle.</p>
         </div>
         {datos && (
@@ -295,11 +295,11 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
           enModal
           alCerrar={() => {
             dialogAlta.current?.close();
-            if (window.location.pathname.replace(/\/$/, "") === "/nuevo") window.location.assign("/");
+            if (window.location.pathname.replace(/\/$/, "") === "/nuevo") window.location.assign("/productos");
           }}
           alGuardar={() => {
             dialogAlta.current?.close();
-            if (window.location.pathname.replace(/\/$/, "") === "/nuevo") window.location.assign("/");
+            if (window.location.pathname.replace(/\/$/, "") === "/nuevo") window.location.assign("/productos");
             else recargar();
           }}
         />

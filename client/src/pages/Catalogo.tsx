@@ -79,6 +79,7 @@ export function Catalogo() {
   return (
     <div className="catalogo-publico">
       <header className="catalogo-portada">
+        <a className="catalogo-ingresar" href="/ingresar">Ingresar</a>
         <img src="/marca-alpodox.png" alt="Alpodox. Productos y Servicios podológicos" />
       </header>
       <section className="catalogo-intro">

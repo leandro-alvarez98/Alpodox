@@ -109,7 +109,16 @@ main {
   max-height: none;
 }
 
+.filtros-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  align-self: start;
+}
 .filtros-acciones .alta-derecha { margin-left: auto; }
+.filtros-acciones button,
+.filtros-acciones a { flex: none; width: auto; }
 
 .barra-nota {
   flex: none;
@@ -649,6 +658,8 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .solo-celular, .boton.solo-celular { display: inline-block; }
   .boton-chico { font-size: 0.78rem; padding: 6px 8px; white-space: nowrap; }
   .filtros-acciones .alta-derecha { margin-left: 0; }
+  .pantalla:has(.lista-dashboard) { overflow: auto; }
+  .lista-dashboard { flex: none; overflow: visible; }
   .nav-pc { display: none; }
   .filtros, .grilla, .grilla.dos { grid-template-columns: 1fr; }
   .filtros-pareja { grid-template-columns: 1fr 1fr; }
@@ -666,9 +677,22 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 
 .catalogo-portada {
+  position: relative;
   background: #124349;
   display: flex;
   justify-content: center;
+}
+
+.catalogo-ingresar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  color: #fffcf7;
+  font-size: 0.9rem;
+  text-decoration: none;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 252, 247, 0.45);
+  border-radius: 8px;
 }
 
 .catalogo-portada img {

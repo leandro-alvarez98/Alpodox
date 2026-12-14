@@ -21,7 +21,7 @@ export class ErrorBoundary extends Component<Props, State> {
           <h1>Algo falló al mostrar esta página</h1>
           <p className="error">{this.state.error.message}</p>
           <p>
-            <a href="/">Volver al dashboard</a>
+            <a href="/productos">Volver a Productos</a>
           </p>
         </section>
       );

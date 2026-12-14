@@ -356,12 +356,12 @@ export function FabricacionProducto({ id }: { id: string }) {
 
   async function pedirEliminarProducto() {
     if (!datos) return;
-    if (!window.confirm(`¿Eliminar "${datos.nombre}"?\nDejará de mostrarse en el dashboard.`)) return;
+    if (!window.confirm(`¿Eliminar "${datos.nombre}"?\nDejará de mostrarse en Productos.`)) return;
     setEliminando(true);
     setError("");
     try {
       await eliminarProducto(id);
-      window.location.assign("/");
+      window.location.assign("/productos");
     } catch (causa: unknown) {
       setError(causa instanceof Error ? causa.message : "No se pudo eliminar el producto.");
       setEliminando(false);
@@ -380,7 +380,7 @@ export function FabricacionProducto({ id }: { id: string }) {
     return (
       <section className="pantalla">
         <p className="error">{error || "No se encontró el producto."}</p>
-        <a href="/">Volver al dashboard</a>
+        <a href="/productos">Volver a Productos</a>
       </section>
     );
   }
@@ -400,7 +400,7 @@ export function FabricacionProducto({ id }: { id: string }) {
           </div>
         </div>
         <div className="acciones-encabezado">
-          <a className="secundario enlace" href="/">
+          <a className="secundario enlace" href="/productos">
             Volver
           </a>
           <button type="button" className="texto" disabled={eliminando} onClick={() => void pedirEliminarProducto()}>

@@ -239,7 +239,7 @@ export function DetalleProducto({ id }: { id: string }) {
               <h1>{datos.nombre}</h1>
               <p>{datos.detalle}</p>
             </div>
-            <a className="volver" href="/">Volver</a>
+            <a className="volver" href="/productos">Volver</a>
           </div>
         </div>
         <div className="resumen">
@@ -271,7 +271,7 @@ export function DetalleProducto({ id }: { id: string }) {
           <colgroup>
             <col className="col-fecha" />
             <col className="col-texto" />
-            <col className="col-cant col-oculta-1200" />
+            <col className="col-cant" />
             <col className="col-cant" />
             <col className="col-monto" />
             <col className="col-monto col-oculta-1200" />
@@ -283,7 +283,7 @@ export function DetalleProducto({ id }: { id: string }) {
             <tr>
               <th>Fecha</th>
               <th>Proveedor</th>
-              <th className="col-oculta-1200">Unidades por paquete</th>
+              <th>Unidades por paquete</th>
               <th>Cantidad de paquetes</th>
               <th>Costo por paquete</th>
               <th className="col-oculta-1200">Costo total</th>
@@ -297,7 +297,7 @@ export function DetalleProducto({ id }: { id: string }) {
               <tr key={fila.id}>
                 <td>{dia(fila.fecha)}</td>
                 <td>{fila.proveedor || "Sin asignar"}</td>
-                <td className="col-oculta-1200">{cantidad(fila.unidadesPorPaquete)}</td>
+                <td>{cantidad(fila.unidadesPorPaquete)}</td>
                 <td>{cantidad(fila.cantidadPaquetes)}</td>
                 <td>{moneda(fila.costoPorPaquete)}</td>
                 <td className="col-oculta-1200">{moneda(fila.costoTotal)}</td>

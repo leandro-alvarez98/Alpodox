@@ -97,7 +97,7 @@ export function CrearProducto({
       setPublicaciones([publicacionVacia()]);
       setError("");
       if (alGuardar) alGuardar();
-      else window.location.assign("/");
+      else window.location.assign("/productos");
     } catch (causa: unknown) {
       setError(causa instanceof Error ? causa.message : "No se pudo guardar.");
       setGuardando(false);

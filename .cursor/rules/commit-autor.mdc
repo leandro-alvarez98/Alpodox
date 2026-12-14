@@ -1,0 +1,16 @@
+---
+description: Al hacer un commit, usar el autor de los commits anteriores de Alpodox sin cambiar la configuración de Git.
+alwaysApply: true
+---
+
+# Autor de los commits
+
+Cuando el usuario pida un commit, el autor es **Leandro Alvarez** `<leandro-alvarez98@users.noreply.github.com>`.
+
+Pasar esa identidad solo en el comando, sin `git config` y sin modificar la configuración de Git:
+
+```bash
+git -c user.name="Leandro Alvarez" -c user.email="leandro-alvarez98@users.noreply.github.com" commit ...
+```
+
+Seguir el protocolo de commit ya definido: ver estado, diff y mensajes recientes; no incluir secretos; no hacer push salvo que el usuario lo pida.
