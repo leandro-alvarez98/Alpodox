@@ -12,7 +12,7 @@ import {
   type FacturaAdjunta,
 } from "../api";
 
-const PERSONAL = "personal";
+const PROPIA = "propia";
 
 function dia(fecha: string): string {
   const [anio, mes, diaMes] = fecha.split("-");
@@ -21,7 +21,8 @@ function dia(fecha: string): string {
 }
 
 function origen(fila: FacturaAdjunta): string {
-  return fila.proveedor || "Fabricación personal";
+  if (fila.clase === "fabricacion") return "Fabricación propia";
+  return fila.proveedor;
 }
 
 function url(fila: FacturaAdjunta): string {
@@ -80,7 +81,7 @@ export function Facturas() {
 
   const visibles = useMemo(() => {
     return filas.filter((fila) => {
-      if (filtro === PERSONAL) return fila.clase === "fabricacion" && !fila.proveedor;
+      if (filtro === PROPIA) return fila.clase === "fabricacion";
       if (filtro) return fila.proveedor === filtro;
       return true;
     });
@@ -129,7 +130,7 @@ export function Facturas() {
           Origen
           <select value={filtro} onChange={(evento) => setFiltro(evento.target.value)}>
             <option value="">Todos</option>
-            <option value={PERSONAL}>Fabricación personal</option>
+            <option value={PROPIA}>Fabricación propia</option>
             {proveedores.map((nombre) => (
               <option key={nombre} value={nombre}>{nombre}</option>
             ))}
@@ -150,7 +151,7 @@ export function Facturas() {
           <tbody>
             {visibles.length === 0 && (
               <tr>
-                <td colSpan={5}>{filtro === PERSONAL ? "No hay facturas para este filtro." : "No hay compras para este filtro."}</td>
+                <td colSpan={5}>{filtro === PROPIA ? "No hay facturas para este filtro." : "No hay compras para este filtro."}</td>
               </tr>
             )}
             {visibles.map((fila) => (
