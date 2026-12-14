@@ -5,7 +5,7 @@ import multer from "multer";
 import { corregirCarpeta, corregirResolucion } from "./corregirVideo.js";
 import { elegirCarpeta } from "./elegirCarpeta.js";
 import { recortarCarpeta } from "./recortarEtiqueta.js";
-import { actualizarCategoriaGasto, actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarPagador, actualizarPresentacion, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, catalogoPublico, crearCategoriaGasto, crearCostoFabricacion, crearGasto, crearPagador, crearPresentacion, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCategoriaGasto, eliminarCompra, estadisticas, eliminarCostoFabricacion, eliminarGasto, eliminarPagador, eliminarPresentacion, eliminarProducto, eliminarProveedor, eliminarPublicacion, cambiarFechaCompraDia, catalogoCompraProveedor, crearGastoFabricacion, actualizarGastoFabricacion, eliminarGastoFabricacion, listarConceptosFabricacion, crearConceptoFabricacion, actualizarConceptoFabricacion, eliminarConceptoFabricacion, eliminarDiaCompra, extensionFactura, guardarEnvioCompra, guardarFacturaDia, leerFacturaDia, listarCategoriasGasto, listarGastos, listarPagadores, listarPresentaciones, listarProveedoresResumen, origenDeProducto, quitarFacturaDia, recuperadoEnVentas, renombrarProveedor, resumen, subirImagen, urlFotoCatalogo, urlImagen, vistaProveedor } from "./db.js";
+import { actualizarCategoriaGasto, actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarPagador, actualizarPresentacion, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, catalogoPublico, crearCategoriaGasto, crearCostoFabricacion, crearGasto, crearPagador, crearPresentacion, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCategoriaGasto, eliminarCompra, estadisticas, eliminarCostoFabricacion, eliminarGasto, eliminarPagador, eliminarPresentacion, eliminarProducto, eliminarProveedor, eliminarPublicacion, cambiarFechaCompraDia, catalogoCompraProveedor, crearGastoFabricacion, actualizarGastoFabricacion, eliminarGastoFabricacion, listarConceptosFabricacion, crearConceptoFabricacion, actualizarConceptoFabricacion, eliminarConceptoFabricacion, eliminarDiaCompra, extensionFactura, guardarEnvioCompra, guardarFacturaDia, guardarFacturaGastoFabricacion, leerFacturaDia, leerFacturaGastoFabricacion, listarFacturas, quitarFacturaGastoFabricacion, listarCategoriasGasto, listarGastos, listarPagadores, listarPresentaciones, listarProveedoresResumen, origenDeProducto, quitarFacturaDia, recuperadoEnVentas, renombrarProveedor, resumen, subirImagen, urlFotoCatalogo, urlImagen, vistaProveedor } from "./db.js";
 import { abrirSesion, cerrarSesion, claveCorrecta, exigirSesion, haySesion } from "./sesion.js";
 import type { CompraInput, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, GastoInput, InsumoCompraInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
 
@@ -642,6 +642,44 @@ app.patch("/api/gastos-fabricacion/:id", async (req, res) => {
     res.json({ ok: true });
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar el gasto.") });
+  }
+});
+
+app.get("/api/facturas", async (_req, res) => {
+  try {
+    res.json(await listarFacturas());
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudieron leer las facturas.") });
+  }
+});
+
+app.post("/api/gastos-fabricacion/:id/factura", facturasUpload.single("factura"), async (req, res) => {
+  try {
+    if (!req.file) throw new Error("Elegí un PDF o una imagen de la factura.");
+    await guardarFacturaGastoFabricacion(String(req.params.id), req.file);
+    res.status(204).end();
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar la factura.") });
+  }
+});
+
+app.get("/api/gastos-fabricacion/:id/factura", async (req, res) => {
+  try {
+    const factura = await leerFacturaGastoFabricacion(String(req.params.id));
+    res.setHeader("Content-Type", factura.tipo);
+    res.setHeader("Content-Disposition", `inline; filename="${factura.nombre.replace(/"/g, "")}"`);
+    res.send(factura.datos);
+  } catch (error) {
+    res.status(404).json({ error: mensajeDeError(error, "No se pudo abrir la factura.") });
+  }
+});
+
+app.delete("/api/gastos-fabricacion/:id/factura", async (req, res) => {
+  try {
+    await quitarFacturaGastoFabricacion(String(req.params.id));
+    res.status(204).end();
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo quitar la factura.") });
   }
 });
 

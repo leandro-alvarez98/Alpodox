@@ -185,6 +185,18 @@ export type GastoFabricacion = {
   reparto: "unidad" | "prorrateo";
   baseEnvase: boolean;
   costoPorUnidad: number;
+  tieneFactura: boolean;
+  nombreFactura: string | null;
+};
+
+export type FacturaAdjunta = {
+  id: string;
+  clase: "compra" | "fabricacion";
+  fecha: string;
+  proveedor: string;
+  detalle: string;
+  tieneFactura: boolean;
+  nombreFactura: string | null;
 };
 
 export type DetalleFabricacion = {
@@ -794,6 +806,37 @@ export async function subirFacturaDia(nombre: string, fecha: string, archivo: Fi
     const cuerpo = (await respuesta.json()) as { error?: string };
     throw new Error(cuerpo.error ?? "No se pudo guardar la factura.");
   }
+}
+
+export function urlFacturaGastoFabricacion(id: string): string {
+  return `/api/gastos-fabricacion/${encodeURIComponent(id)}/factura`;
+}
+
+export async function subirFacturaGastoFabricacion(id: string, archivo: File): Promise<void> {
+  const form = new FormData();
+  form.set("factura", archivo);
+  const respuesta = await pedir(`/api/gastos-fabricacion/${encodeURIComponent(id)}/factura`, { method: "POST", body: form });
+  if (!respuesta.ok) {
+    const cuerpo = (await respuesta.json()) as { error?: string };
+    throw new Error(cuerpo.error ?? "No se pudo guardar la factura.");
+  }
+}
+
+export async function quitarFacturaGastoFabricacion(id: string): Promise<void> {
+  const respuesta = await pedir(`/api/gastos-fabricacion/${encodeURIComponent(id)}/factura`, { method: "DELETE" });
+  if (!respuesta.ok) {
+    const cuerpo = (await respuesta.json()) as { error?: string };
+    throw new Error(cuerpo.error ?? "No se pudo quitar la factura.");
+  }
+}
+
+export async function listarFacturas(): Promise<FacturaAdjunta[]> {
+  const respuesta = await pedir("/api/facturas");
+  if (!respuesta.ok) {
+    const cuerpo = (await respuesta.json()) as { error?: string };
+    throw new Error(cuerpo.error ?? "No se pudieron leer las facturas.");
+  }
+  return respuesta.json() as Promise<FacturaAdjunta[]>;
 }
 
 export async function quitarFacturaDia(nombre: string, fecha: string): Promise<void> {

@@ -1,7 +1,7 @@
 import path from "node:path";
 import { costoBase, costoTotal, costoUnitarioPromedio, ganancia, relacionGanancia, totalInvertido, unidadesDeCompra } from "./calculos.js";
 import { BUCKET_FACTURAS, BUCKET_IMAGENES, sql, storage } from "./conexion.js";
-import type { BloqueProveedor, Compra, CompraInput, ConceptoFabricacion, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, Estadisticas, FilaCompraProveedor, FilaDashboard, FilaEstadistica, FilaPublicacionDetalle, Gasto, GastoFabricacion, GastoInput, FilaCatalogo, InsumoCompraInput, ModoConceptoFabricacion, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, ProductoParaCompra, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
+import type { BloqueProveedor, Compra, CompraInput, ConceptoFabricacion, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, Estadisticas, FacturaAdjunta, FilaCompraProveedor, FilaDashboard, FilaEstadistica, FilaPublicacionDetalle, Gasto, GastoFabricacion, GastoInput, FilaCatalogo, InsumoCompraInput, ModoConceptoFabricacion, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, ProductoParaCompra, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
 
 const PROVEEDOR_SIN_ASIGNAR = "Sin asignar";
 const ETIQUETA_FABRICACION_PROPIA = "Fabricación propia";
@@ -71,9 +71,9 @@ async function listarLineasInsumo(): Promise<LineaInsumo[]> {
 }
 
 async function gastosFabricacionDe(presentacionId: string, lineas: LineaInsumo[]): Promise<GastoFabricacion[]> {
-  const filas = await sql<GastoFabricacion[]>`
+  const filas = await sql<(GastoFabricacion & { facturaPath: string | null })[]>`
     SELECT g.id, g.fecha, COALESCE(v.nombre, '') AS proveedor, g.concepto_id, g.concepto, g.cantidad, g.costo_total,
-           g.presentacion_id, pr.nombre AS presentacion_nombre, g.reparto, g.base_envase
+           g.presentacion_id, pr.nombre AS presentacion_nombre, g.reparto, g.base_envase, g.factura_path
     FROM gastos_fabricacion g
     LEFT JOIN proveedores v ON v.id = g.proveedor_id
     LEFT JOIN presentaciones pr ON pr.id = g.presentacion_id
@@ -94,6 +94,8 @@ async function gastosFabricacionDe(presentacionId: string, lineas: LineaInsumo[]
       baseEnvase: Boolean(fila.baseEnvase),
       reparto: fila.reparto === "prorrateo" ? "prorrateo" : "unidad",
       costoPorUnidad: divisor > 0 ? costoTotal / divisor : 0,
+      tieneFactura: Boolean(fila.facturaPath),
+      nombreFactura: fila.facturaPath ? path.basename(fila.facturaPath).replace(/^[0-9a-f-]{36}-/i, "") : null,
     };
   });
 }
@@ -1068,12 +1070,13 @@ export async function actualizarGastoFabricacion(id: string, input: InsumoCompra
 }
 
 export async function eliminarGastoFabricacion(id: string): Promise<void> {
-  const [anterior] = await sql<{ proveedorId: string | null; fecha: string; gastoId: string | null }[]>`
-    SELECT proveedor_id, fecha, gasto_id FROM gastos_fabricacion WHERE id = ${id}`;
+  const [anterior] = await sql<{ proveedorId: string | null; fecha: string; gastoId: string | null; facturaPath: string | null }[]>`
+    SELECT proveedor_id, fecha, gasto_id, factura_path FROM gastos_fabricacion WHERE id = ${id}`;
   if (!anterior) throw new Error("No se encontró el gasto.");
   await sql`UPDATE gastos_fabricacion SET gasto_id = NULL WHERE id = ${id}`;
   if (anterior.gastoId) await sql`DELETE FROM gastos WHERE id = ${anterior.gastoId}`;
   await sql`DELETE FROM gastos_fabricacion WHERE id = ${id}`;
+  if (anterior.facturaPath) await borrarFacturaArchivo(anterior.facturaPath);
   if (anterior.proveedorId) {
     await limpiarDiaSinLineas(anterior.proveedorId, anterior.fecha);
     await reflejarGastoDelDia(anterior.proveedorId, anterior.fecha);
@@ -1553,14 +1556,97 @@ export async function quitarFacturaDia(nombreProveedor: string, fecha: string): 
     WHERE proveedor_id = ${dia.proveedorId} AND fecha = ${fecha} AND costo = 0 AND descuento = 0 AND factura_path IS NULL`;
 }
 
-export async function leerFacturaDia(nombreProveedor: string, fecha: string): Promise<{ datos: Buffer; tipo: string; nombre: string }> {
-  const dia = await diaDeCompra(nombreProveedor, fecha);
-  if (!dia.facturaPath) throw new Error("Esta compra no tiene factura.");
-  const { data, error } = await storage.from(BUCKET_FACTURAS).download(dia.facturaPath);
+function nombreVisibleFactura(ruta: string): string {
+  return path.basename(ruta).replace(/^[0-9a-f-]{36}-/i, "") || "factura";
+}
+
+async function leerArchivoFactura(ruta: string): Promise<{ datos: Buffer; tipo: string; nombre: string }> {
+  const { data, error } = await storage.from(BUCKET_FACTURAS).download(ruta);
   if (error || !data) throw new Error("No se pudo abrir la factura.");
-  const nombre = path.basename(dia.facturaPath).replace(/^[0-9a-f-]{36}-/i, "") || "factura";
+  const nombre = nombreVisibleFactura(ruta);
   const extension = path.extname(nombre).toLowerCase();
   const tipo = [...TIPOS_FACTURA.entries()].find(([, ext]) => ext === extension)?.[0] ?? "application/octet-stream";
   return { datos: Buffer.from(await data.arrayBuffer()), tipo, nombre };
+}
+
+export async function leerFacturaDia(nombreProveedor: string, fecha: string): Promise<{ datos: Buffer; tipo: string; nombre: string }> {
+  const dia = await diaDeCompra(nombreProveedor, fecha);
+  if (!dia.facturaPath) throw new Error("Esta compra no tiene factura.");
+  return leerArchivoFactura(dia.facturaPath);
+}
+
+export async function guardarFacturaGastoFabricacion(id: string, archivo: Express.Multer.File): Promise<void> {
+  const extension = extensionFactura(archivo);
+  if (!extension) throw new Error("La factura tiene que ser PDF, JPEG, PNG o WebP.");
+  const [fila] = await sql<{ facturaPath: string | null }[]>`
+    SELECT factura_path FROM gastos_fabricacion WHERE id = ${id}`;
+  if (!fila) throw new Error("No se encontró el gasto.");
+  const ruta = `fabricacion/${id}/${crypto.randomUUID()}-${nombreFacturaSeguro(archivo.originalname, extension)}`;
+  const { error } = await storage.from(BUCKET_FACTURAS).upload(ruta, archivo.buffer, { contentType: archivo.mimetype });
+  if (error) throw new Error(`No se pudo guardar la factura: ${error.message}`);
+  await sql`UPDATE gastos_fabricacion SET factura_path = ${ruta} WHERE id = ${id}`;
+  if (fila.facturaPath && fila.facturaPath !== ruta) await borrarFacturaArchivo(fila.facturaPath);
+}
+
+export async function quitarFacturaGastoFabricacion(id: string): Promise<void> {
+  const [fila] = await sql<{ facturaPath: string | null }[]>`
+    SELECT factura_path FROM gastos_fabricacion WHERE id = ${id}`;
+  if (!fila) throw new Error("No se encontró el gasto.");
+  if (!fila.facturaPath) return;
+  await sql`UPDATE gastos_fabricacion SET factura_path = NULL WHERE id = ${id}`;
+  await borrarFacturaArchivo(fila.facturaPath);
+}
+
+export async function leerFacturaGastoFabricacion(id: string): Promise<{ datos: Buffer; tipo: string; nombre: string }> {
+  const [fila] = await sql<{ facturaPath: string | null }[]>`
+    SELECT factura_path FROM gastos_fabricacion WHERE id = ${id}`;
+  if (!fila?.facturaPath) throw new Error("Este gasto no tiene factura.");
+  return leerArchivoFactura(fila.facturaPath);
+}
+
+export async function listarFacturas(): Promise<FacturaAdjunta[]> {
+  const compras = await sql<{ id: string; fecha: string; proveedor: string; detalle: string; facturaPath: string | null }[]>`
+    SELECT p.nombre || '|' || d.fecha AS id, d.fecha, p.nombre AS proveedor,
+           COALESCE(g.descripcion, 'Compra') AS detalle, e.factura_path
+    FROM (
+      SELECT proveedor_id, fecha FROM compras
+      UNION
+      SELECT proveedor_id, fecha FROM gastos_fabricacion WHERE proveedor_id IS NOT NULL
+    ) d
+    JOIN proveedores p ON p.id = d.proveedor_id
+    LEFT JOIN envios_compra e ON e.proveedor_id = d.proveedor_id AND e.fecha = d.fecha
+    LEFT JOIN LATERAL (
+      SELECT descripcion FROM gastos
+      WHERE proveedor_id = d.proveedor_id AND fecha = d.fecha
+      ORDER BY id
+      LIMIT 1
+    ) g ON true`;
+  const fabricacion = await sql<{ id: string; fecha: string; proveedor: string; detalle: string; facturaPath: string }[]>`
+    SELECT g.id, g.fecha, COALESCE(p.nombre, '') AS proveedor, g.concepto AS detalle, g.factura_path
+    FROM gastos_fabricacion g
+    LEFT JOIN proveedores p ON p.id = g.proveedor_id
+    WHERE g.factura_path IS NOT NULL`;
+  const filas: FacturaAdjunta[] = [
+    ...compras.map((fila) => ({
+      id: fila.id,
+      clase: "compra" as const,
+      fecha: fila.fecha,
+      proveedor: fila.proveedor,
+      detalle: fila.detalle,
+      tieneFactura: Boolean(fila.facturaPath),
+      nombreFactura: fila.facturaPath ? nombreVisibleFactura(fila.facturaPath) : null,
+    })),
+    ...fabricacion.map((fila) => ({
+      id: fila.id,
+      clase: "fabricacion" as const,
+      fecha: fila.fecha,
+      proveedor: fila.proveedor,
+      detalle: fila.detalle,
+      tieneFactura: true,
+      nombreFactura: nombreVisibleFactura(fila.facturaPath),
+    })),
+  ];
+  filas.sort((a, b) => b.fecha.localeCompare(a.fecha) || a.detalle.localeCompare(b.detalle, "es"));
+  return filas;
 }
 

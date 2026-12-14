@@ -6,6 +6,7 @@ import { DetalleProducto } from "./pages/DetalleProducto";
 import { Etiquetas } from "./pages/Etiquetas";
 import { Videos } from "./pages/Videos";
 import { Estadisticas } from "./pages/Estadisticas";
+import { Facturas } from "./pages/Facturas";
 import { Gastos } from "./pages/Gastos";
 import { Login } from "./pages/Login";
 import { Parametrias } from "./pages/Parametrias";
@@ -22,6 +23,7 @@ function rutaActual(): string {
 
 function Contenido({ ruta }: { ruta: string }) {
   if (ruta === "/gastos") return <Gastos />;
+  if (ruta === "/facturas") return <Facturas />;
   if (ruta === "/parametrias") return <Parametrias />;
   if (ruta === "/estadisticas") return <Estadisticas />;
   if (ruta === "/etiquetas") return <Etiquetas />;
@@ -120,6 +122,7 @@ export function App() {
             <a href="/" aria-current={ruta === "/" || ruta === "/nuevo" ? "page" : undefined}>Dashboard</a>
             <a href="/proveedores" aria-current={ruta.startsWith("/proveedor") ? "page" : undefined}>Proveedores</a>
             <a href="/gastos" aria-current={ruta === "/gastos" ? "page" : undefined}>Gastos</a>
+            <a href="/facturas" aria-current={ruta === "/facturas" ? "page" : undefined}>Facturas</a>
             <a href="/estadisticas" aria-current={ruta === "/estadisticas" ? "page" : undefined}>Estadísticas</a>
             <a href="/parametrias" aria-current={ruta === "/parametrias" ? "page" : undefined}>Parametrías</a>
             <a href="/etiquetas" aria-current={ruta === "/etiquetas" ? "page" : undefined}>Recortar etiquetas</a>
@@ -129,6 +132,7 @@ export function App() {
         <a className="nav-pc" href="/" aria-current={ruta === "/" || ruta === "/nuevo" ? "page" : undefined}>Dashboard</a>
         <a className="nav-pc" href="/proveedores" aria-current={ruta.startsWith("/proveedor") ? "page" : undefined}>Proveedores</a>
         <a className="nav-pc" href="/gastos" aria-current={ruta === "/gastos" ? "page" : undefined}>Gastos</a>
+        <a className="nav-pc" href="/facturas" aria-current={ruta === "/facturas" ? "page" : undefined}>Facturas</a>
         <a className="nav-pc" href="/estadisticas" aria-current={ruta === "/estadisticas" ? "page" : undefined}>Estadísticas</a>
         <a className="nav-pc" href="/parametrias" aria-current={ruta === "/parametrias" ? "page" : undefined}>Parametrías</a>
         <a className="nav-pc" href="/etiquetas" aria-current={ruta === "/etiquetas" ? "page" : undefined}>Recortar etiquetas</a>

@@ -148,6 +148,19 @@ export type GastoFabricacion = {
   baseEnvase: boolean;
   /** Lo que suma este gasto al costo de un pote. */
   costoPorUnidad: number;
+  tieneFactura: boolean;
+  nombreFactura: string | null;
+};
+
+export type FacturaAdjunta = {
+  id: string;
+  clase: "compra" | "fabricacion";
+  fecha: string;
+  /** Vacío cuando el gasto de fabricación no tiene vendedor. */
+  proveedor: string;
+  detalle: string;
+  tieneFactura: boolean;
+  nombreFactura: string | null;
 };
 
 export type CostoFabricacionInput = {

@@ -18,6 +18,9 @@ import {
   listarPresentaciones,
   moneda,
   obtenerFabricacion,
+  quitarFacturaGastoFabricacion,
+  subirFacturaGastoFabricacion,
+  urlFacturaGastoFabricacion,
   publicacionVacia,
   type ConceptoFabricacion,
   type CuentaMl,
@@ -109,6 +112,45 @@ function TablaPublicaciones({
   );
 }
 
+function FacturaGasto({
+  fila,
+  subiendo,
+  onAdjuntar,
+  onQuitar,
+}: {
+  fila: GastoFabricacion;
+  subiendo: boolean;
+  onAdjuntar: (archivo: File | undefined) => void;
+  onQuitar: () => void;
+}) {
+  const factura = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={factura}
+        type="file"
+        accept="application/pdf,image/jpeg,image/png,image/webp"
+        hidden
+        onChange={(evento) => {
+          onAdjuntar(evento.target.files?.[0]);
+          evento.target.value = "";
+        }}
+      />
+      <button type="button" className="texto" disabled={subiendo} onClick={() => factura.current?.click()}>
+        {subiendo ? "Subiendo…" : "Adjuntar"}
+      </button>
+      {fila.tieneFactura && (
+        <>
+          <a className="texto enlace" href={urlFacturaGastoFabricacion(fila.id)} target="_blank" rel="noreferrer" title={fila.nombreFactura ?? undefined}>
+            Ver
+          </a>
+          <button type="button" className="texto" onClick={onQuitar}>Quitar</button>
+        </>
+      )}
+    </>
+  );
+}
+
 export function FabricacionProducto({ id }: { id: string }) {
   const [datos, setDatos] = useState<DetalleFabricacion | null>(null);
   const [error, setError] = useState("");
@@ -128,6 +170,8 @@ export function FabricacionProducto({ id }: { id: string }) {
   const [gastoEnvase, setGastoEnvase] = useState("");
   const [eliminando, setEliminando] = useState(false);
   const [subiendoFoto, setSubiendoFoto] = useState(false);
+  const [subiendoFacturaId, setSubiendoFacturaId] = useState<string | null>(null);
+  const [facturaOk, setFacturaOk] = useState("");
   const dialogPublicacion = useRef<HTMLDialogElement>(null);
   const dialogGasto = useRef<HTMLDialogElement>(null);
 
@@ -271,6 +315,34 @@ export function FabricacionProducto({ id }: { id: string }) {
     }
   }
 
+  async function adjuntarFactura(fila: GastoFabricacion, archivo: File | undefined) {
+    if (!archivo) return;
+    setError("");
+    setFacturaOk("");
+    setSubiendoFacturaId(fila.id);
+    try {
+      await subirFacturaGastoFabricacion(fila.id, archivo);
+      setFacturaOk("Adjuntada correctamente.");
+      recargar();
+    } catch (causa: unknown) {
+      setError(causa instanceof Error ? causa.message : "No se pudo adjuntar.");
+    } finally {
+      setSubiendoFacturaId(null);
+    }
+  }
+
+  async function quitarFactura(fila: GastoFabricacion) {
+    if (!window.confirm(`¿Quitar la factura de "${fila.concepto}"?`)) return;
+    setError("");
+    setFacturaOk("");
+    try {
+      await quitarFacturaGastoFabricacion(fila.id);
+      recargar();
+    } catch (causa: unknown) {
+      setError(causa instanceof Error ? causa.message : "No se pudo quitar la factura.");
+    }
+  }
+
   async function pedirEliminarGasto(fila: GastoFabricacion) {
     if (!window.confirm(`¿Eliminar el gasto "${fila.concepto}"?`)) return;
     setError("");
@@ -356,7 +428,9 @@ export function FabricacionProducto({ id }: { id: string }) {
           <p className="ayuda">
             Compras hechas para fabricar este envase, y las que se reparten entre todos los potes. El concepto se elige
             del catálogo. En Gastos, el afilado queda como Afilado; etiquetas y envases dicen también de cuántas unidades son.
+            En cada fila se puede adjuntar la factura.
           </p>
+          {facturaOk && <p className="ok">{facturaOk}</p>}
           <div className="tabla-wrap acotada">
             <table>
               <thead>
@@ -383,7 +457,15 @@ export function FabricacionProducto({ id }: { id: string }) {
                     <td>{moneda(fila.costoTotal)}</td>
                     <td>{moneda(fila.costoPorUnidad)}</td>
                     <td>
-                      <AccionesFila onEditar={() => abrirEditarGasto(fila)} onEliminar={() => void pedirEliminarGasto(fila)} />
+                      <div className="factura-dia">
+                        <FacturaGasto
+                          fila={fila}
+                          subiendo={subiendoFacturaId === fila.id}
+                          onAdjuntar={(archivo) => void adjuntarFactura(fila, archivo)}
+                          onQuitar={() => void quitarFactura(fila)}
+                        />
+                        <AccionesFila onEditar={() => abrirEditarGasto(fila)} onEliminar={() => void pedirEliminarGasto(fila)} />
+                      </div>
                     </td>
                   </tr>
                 ))}
