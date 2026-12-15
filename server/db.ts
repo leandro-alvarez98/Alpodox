@@ -1631,7 +1631,8 @@ export async function quitarFacturaDia(nombreProveedor: string, fecha: string): 
   await borrarFacturaArchivo(dia.facturaPath);
   await sql`
     DELETE FROM envios_compra
-    WHERE proveedor_id = ${dia.proveedorId} AND fecha = ${fecha} AND costo = 0 AND descuento = 0 AND factura_path IS NULL`;
+    WHERE proveedor_id = ${dia.proveedorId} AND fecha = ${fecha}
+      AND costo = 0 AND descuento = 0 AND factura_path IS NULL AND a_nombre_de IS NULL`;
 }
 
 function nombreVisibleFactura(ruta: string): string {
@@ -1685,10 +1686,36 @@ export async function leerFacturaGastoFabricacion(id: string): Promise<{ datos: 
 const pesosFactura = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 2 });
 const cantidadFactura = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 });
 
+const SIN_NOMBRE_FACTURA = new Set(["alpodox", "alp", "entre los 3"]);
+
+async function personaDeFactura(valor: unknown): Promise<string | null> {
+  const texto = String(valor ?? "").trim();
+  if (!texto) return null;
+  if (SIN_NOMBRE_FACTURA.has(texto.toLowerCase())) throw new Error("Esa opción no va a nombre de la factura.");
+  const [pagador] = await sql<{ nombre: string }[]>`SELECT nombre FROM pagadores WHERE lower(nombre) = lower(${texto})`;
+  if (!pagador) throw new Error("Elegí una persona del catálogo.");
+  return pagador.nombre;
+}
+
+export async function guardarNombreFacturaCompra(nombreProveedor: string, fecha: string, valor: unknown): Promise<void> {
+  const dia = await diaDeCompra(nombreProveedor, fecha);
+  const nombre = await personaDeFactura(valor);
+  await sql`
+    INSERT INTO envios_compra (id, proveedor_id, fecha, costo, descuento, a_nombre_de)
+    VALUES (${crypto.randomUUID()}, ${dia.proveedorId}, ${fecha}, 0, 0, ${nombre})
+    ON CONFLICT (proveedor_id, fecha) DO UPDATE SET a_nombre_de = excluded.a_nombre_de`;
+}
+
+export async function guardarNombreFacturaFabricacion(id: string, valor: unknown): Promise<void> {
+  const nombre = await personaDeFactura(valor);
+  const resultado = await sql`UPDATE gastos_fabricacion SET a_nombre_de = ${nombre} WHERE id = ${id}`;
+  if (resultado.count === 0) throw new Error("No se encontró el gasto de fabricación.");
+}
+
 export async function listarFacturas(): Promise<FacturaAdjunta[]> {
-  const compras = await sql<{ id: string; fecha: string; proveedor: string; detalle: string; facturaPath: string | null; mercaderia: number; envio: number; descuento: number }[]>`
+  const compras = await sql<{ id: string; fecha: string; proveedor: string; detalle: string; facturaPath: string | null; aNombreDe: string | null; mercaderia: number; envio: number; descuento: number }[]>`
     SELECT p.nombre || '|' || d.fecha AS id, d.fecha, p.nombre AS proveedor,
-           COALESCE(g.descripcion, 'Compra') AS detalle, e.factura_path,
+           COALESCE(g.descripcion, 'Compra') AS detalle, e.factura_path, e.a_nombre_de,
            (
              COALESCE((SELECT SUM(c.cantidad_paquetes * c.costo_por_paquete) FROM compras c WHERE c.proveedor_id = d.proveedor_id AND c.fecha = d.fecha), 0)
              + COALESCE((SELECT SUM(gf.costo_total) FROM gastos_fabricacion gf WHERE gf.proveedor_id = d.proveedor_id AND gf.fecha = d.fecha), 0)
@@ -1703,9 +1730,9 @@ export async function listarFacturas(): Promise<FacturaAdjunta[]> {
       ORDER BY id
       LIMIT 1
     ) g ON true`;
-  const fabricacion = await sql<{ id: string; fecha: string; proveedor: string; concepto: string; modo: string; cantidadDiscos: number | null; cantidad: number; costoTotal: number; facturaPath: string | null }[]>`
+  const fabricacion = await sql<{ id: string; fecha: string; proveedor: string; concepto: string; modo: string; cantidadDiscos: number | null; cantidad: number; costoTotal: number; facturaPath: string | null; aNombreDe: string | null }[]>`
     SELECT g.id, g.fecha, COALESCE(p.nombre, '') AS proveedor, COALESCE(c.nombre, g.concepto) AS concepto,
-           COALESCE(c.modo, g.reparto) AS modo, pr.cantidad_discos, g.cantidad, g.costo_total, g.factura_path
+           COALESCE(c.modo, g.reparto) AS modo, pr.cantidad_discos, g.cantidad, g.costo_total, g.factura_path, g.a_nombre_de
     FROM gastos_fabricacion g
     LEFT JOIN proveedores p ON p.id = g.proveedor_id
     LEFT JOIN conceptos_fabricacion c ON c.id = g.concepto_id
@@ -1718,6 +1745,7 @@ export async function listarFacturas(): Promise<FacturaAdjunta[]> {
       proveedor: fila.proveedor,
       detalle: fila.detalle,
       total: Number(fila.mercaderia) - Number(fila.descuento) + Number(fila.envio),
+      aNombreDe: fila.aNombreDe,
       tieneFactura: Boolean(fila.facturaPath),
       nombreFactura: fila.facturaPath ? nombreVisibleFactura(fila.facturaPath) : null,
     })),
@@ -1732,6 +1760,7 @@ export async function listarFacturas(): Promise<FacturaAdjunta[]> {
         proveedor: fila.proveedor,
         detalle: `${nombre}: ${cantidadFactura.format(cantidad)}, por ${pesosFactura.format(costo)}`,
         total: costo,
+        aNombreDe: fila.aNombreDe,
         tieneFactura: Boolean(fila.facturaPath),
         nombreFactura: fila.facturaPath ? nombreVisibleFactura(fila.facturaPath) : null,
       };

@@ -182,6 +182,8 @@ input, select {
   padding: 8px 10px;
 }
 
+select.nombre-factura { min-width: 9rem; width: 9rem; }
+
 .tabla-wrap {
   flex: 1;
   min-height: 0;

@@ -160,6 +160,7 @@ export type FacturaAdjunta = {
   proveedor: string;
   detalle: string;
   total: number;
+  aNombreDe: string | null;
   tieneFactura: boolean;
   nombreFactura: string | null;
 };

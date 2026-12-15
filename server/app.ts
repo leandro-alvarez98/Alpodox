@@ -5,7 +5,7 @@ import multer from "multer";
 import { corregirCarpeta, corregirResolucion } from "./corregirVideo.js";
 import { elegirCarpeta } from "./elegirCarpeta.js";
 import { recortarCarpeta } from "./recortarEtiqueta.js";
-import { actualizarCategoriaGasto, actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarPagador, actualizarPresentacion, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, catalogoPublico, crearCategoriaGasto, crearCostoFabricacion, crearGasto, crearPagador, crearPresentacion, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCategoriaGasto, eliminarCompra, estadisticas, eliminarCostoFabricacion, eliminarGasto, eliminarPagador, eliminarPresentacion, eliminarProducto, eliminarProveedor, eliminarPublicacion, cambiarFechaCompraDia, catalogoCompraProveedor, crearGastoFabricacion, actualizarGastoFabricacion, eliminarGastoFabricacion, listarConceptosFabricacion, crearConceptoFabricacion, actualizarConceptoFabricacion, eliminarConceptoFabricacion, eliminarDiaCompra, extensionFactura, guardarEnvioCompra, guardarFacturaDia, guardarFacturaGastoFabricacion, leerFacturaDia, leerFacturaGastoFabricacion, listarFacturas, quitarFacturaGastoFabricacion, listarCategoriasGasto, listarGastos, listarDevoluciones, crearDevolucion, actualizarDevolucion, listarPagadores, listarPresentaciones, listarProveedoresResumen, origenDeProducto, quitarFacturaDia, recuperadoEnVentas, renombrarProveedor, resumen, subirImagen, urlFotoCatalogo, urlImagen, vistaProveedor } from "./db.js";
+import { actualizarCategoriaGasto, actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarPagador, actualizarPresentacion, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, catalogoPublico, crearCategoriaGasto, crearCostoFabricacion, crearGasto, crearPagador, crearPresentacion, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCategoriaGasto, eliminarCompra, estadisticas, eliminarCostoFabricacion, eliminarGasto, eliminarPagador, eliminarPresentacion, eliminarProducto, eliminarProveedor, eliminarPublicacion, cambiarFechaCompraDia, catalogoCompraProveedor, crearGastoFabricacion, actualizarGastoFabricacion, eliminarGastoFabricacion, listarConceptosFabricacion, crearConceptoFabricacion, actualizarConceptoFabricacion, eliminarConceptoFabricacion, eliminarDiaCompra, extensionFactura, guardarEnvioCompra, guardarFacturaDia, guardarFacturaGastoFabricacion, leerFacturaDia, leerFacturaGastoFabricacion, listarFacturas, guardarNombreFacturaCompra, guardarNombreFacturaFabricacion, quitarFacturaGastoFabricacion, listarCategoriasGasto, listarGastos, listarDevoluciones, crearDevolucion, actualizarDevolucion, listarPagadores, listarPresentaciones, listarProveedoresResumen, origenDeProducto, quitarFacturaDia, recuperadoEnVentas, renombrarProveedor, resumen, subirImagen, urlFotoCatalogo, urlImagen, vistaProveedor } from "./db.js";
 import { soltarConexion } from "./conexion.js";
 import { abrirSesion, cerrarSesion, claveCorrecta, exigirSesion, haySesion } from "./sesion.js";
 import type { CompraInput, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, GastoInput, InsumoCompraInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
@@ -657,6 +657,22 @@ app.get("/api/facturas", async (_req, res) => {
     res.json(await listarFacturas());
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudieron leer las facturas.") });
+  }
+});
+
+app.patch("/api/facturas/nombre", async (req, res) => {
+  try {
+    const cuerpo = req.body as { clase?: unknown; proveedor?: unknown; fecha?: unknown; id?: unknown; aNombreDe?: unknown };
+    if (cuerpo.clase === "compra") {
+      await guardarNombreFacturaCompra(String(cuerpo.proveedor ?? ""), String(cuerpo.fecha ?? ""), cuerpo.aNombreDe);
+    } else if (cuerpo.clase === "fabricacion") {
+      await guardarNombreFacturaFabricacion(String(cuerpo.id ?? ""), cuerpo.aNombreDe);
+    } else {
+      throw new Error("No se encontró la factura.");
+    }
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar a nombre de quién es la factura.") });
   }
 });
 

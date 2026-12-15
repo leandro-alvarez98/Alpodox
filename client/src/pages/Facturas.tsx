@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  guardarNombreFactura,
   listarFacturas,
+  listarPagadores,
   moneda,
   quitarFacturaDia,
   quitarFacturaGastoFabricacion,
@@ -12,6 +14,7 @@ import {
 } from "../api";
 
 const PROPIA = "propia";
+const SIN_NOMBRE = new Set(["alpodox", "alp", "entre los 3"]);
 
 function dia(fecha: string): string {
   const [anio, mes, diaMes] = fecha.split("-");
@@ -58,6 +61,7 @@ function AdjuntarCompra({
 
 export function Facturas() {
   const [filas, setFilas] = useState<FacturaAdjunta[]>([]);
+  const [personas, setPersonas] = useState<string[]>([]);
   const [filtro, setFiltro] = useState("");
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
@@ -74,6 +78,9 @@ export function Facturas() {
 
   useEffect(() => {
     cargar();
+    listarPagadores()
+      .then((lista) => setPersonas(lista.map((item) => item.nombre).filter((nombre) => !SIN_NOMBRE.has(nombre.toLowerCase()))))
+      .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudo leer el catálogo de pagadores."));
   }, []);
 
   const proveedores = useMemo(() => {
@@ -146,6 +153,7 @@ export function Facturas() {
               <th>Fecha</th>
               <th>Origen</th>
               <th>Detalle</th>
+              <th>A nombre de</th>
               <th>Total</th>
               <th></th>
             </tr>
@@ -153,7 +161,7 @@ export function Facturas() {
           <tbody>
             {visibles.length === 0 && (
               <tr>
-                <td colSpan={5}>{filtro === PROPIA ? "No hay facturas para este filtro." : "No hay compras para este filtro."}</td>
+                <td colSpan={6}>{filtro === PROPIA ? "No hay facturas para este filtro." : "No hay compras para este filtro."}</td>
               </tr>
             )}
             {visibles.map((fila) => (
@@ -161,6 +169,28 @@ export function Facturas() {
                 <td>{dia(fila.fecha)}</td>
                 <td>{origen(fila)}</td>
                 <td>{fila.detalle}</td>
+                <td>
+                  <select
+                    className="nombre-factura"
+                    aria-label="A nombre de"
+                    value={fila.aNombreDe ?? ""}
+                    onChange={(evento) => {
+                      const valor = evento.target.value;
+                      setError("");
+                      setOk("");
+                      guardarNombreFactura(fila, valor)
+                        .then(() => setFilas((lista) => lista.map((item) => (
+                          item.clase === fila.clase && item.id === fila.id ? { ...item, aNombreDe: valor || null } : item
+                        ))))
+                        .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudo guardar a nombre de quién es la factura."));
+                    }}
+                  >
+                    <option value=""></option>
+                    {personas.map((nombre) => (
+                      <option key={nombre} value={nombre}>{nombre}</option>
+                    ))}
+                  </select>
+                </td>
                 <td>{moneda(fila.total)}</td>
                 <td>
                   <div className="factura-dia">

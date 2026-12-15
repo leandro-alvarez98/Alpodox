@@ -198,6 +198,7 @@ export type FacturaAdjunta = {
   proveedor: string;
   detalle: string;
   total: number;
+  aNombreDe: string | null;
   tieneFactura: boolean;
   nombreFactura: string | null;
 };
@@ -871,6 +872,24 @@ export async function quitarFacturaGastoFabricacion(id: string): Promise<void> {
   if (!respuesta.ok) {
     const cuerpo = (await respuesta.json()) as { error?: string };
     throw new Error(cuerpo.error ?? "No se pudo quitar la factura.");
+  }
+}
+
+export async function guardarNombreFactura(fila: Pick<FacturaAdjunta, "clase" | "id" | "proveedor" | "fecha">, aNombreDe: string): Promise<void> {
+  const respuesta = await pedir("/api/facturas/nombre", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      clase: fila.clase,
+      id: fila.id,
+      proveedor: fila.proveedor,
+      fecha: fila.fecha,
+      aNombreDe,
+    }),
+  });
+  if (!respuesta.ok) {
+    const cuerpo = (await respuesta.json()) as { error?: string };
+    throw new Error(cuerpo.error ?? "No se pudo guardar a nombre de quién es la factura.");
   }
 }
 
