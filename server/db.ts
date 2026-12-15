@@ -1,7 +1,7 @@
 import path from "node:path";
 import { costoBase, costoTotal, costoUnitarioPromedio, ganancia, relacionGanancia, totalInvertido, unidadesDeCompra } from "./calculos.js";
 import { BUCKET_FACTURAS, BUCKET_IMAGENES, sql, storage } from "./conexion.js";
-import type { BloqueProveedor, Compra, CompraInput, ConceptoFabricacion, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, Estadisticas, FacturaAdjunta, FilaCompraProveedor, FilaDashboard, FilaEstadistica, FilaPublicacionDetalle, Gasto, GastoFabricacion, GastoInput, FilaCatalogo, InsumoCompraInput, ModoConceptoFabricacion, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, ProductoParaCompra, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
+import type { BloqueProveedor, Compra, CompraInput, ConceptoFabricacion, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, Devolucion, Estadisticas, FacturaAdjunta, FilaCompraProveedor, FilaDashboard, FilaEstadistica, FilaPublicacionDetalle, Gasto, GastoFabricacion, GastoInput, FilaCatalogo, InsumoCompraInput, ModoConceptoFabricacion, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, ProductoParaCompra, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
 
 const PROVEEDOR_SIN_ASIGNAR = "Sin asignar";
 const ETIQUETA_FABRICACION_PROPIA = "Fabricación propia";
@@ -1024,6 +1024,7 @@ async function reflejarGastoInsumo(fabricacionId: string): Promise<void> {
   const descripcion = textoGastoFabricacion(fila.concepto, fila.modo, fila.cantidadDiscos === null ? null : Number(fila.cantidadDiscos));
   const precio = Number(fila.cantidad) > 0 ? Number(fila.costoTotal) / Number(fila.cantidad) : 0;
   if (fila.gastoId) {
+    await exigirTotalCubreDevoluciones(fila.gastoId, Number(fila.costoTotal));
     await sql`
       UPDATE gastos
       SET fecha = ${fila.fecha}, descripcion = ${descripcion}, cantidad = ${fila.cantidad}, precio = ${precio}, total = ${fila.costoTotal}
@@ -1107,6 +1108,9 @@ async function reflejarGastoDelDia(proveedorId: string, fecha: string): Promise<
   if (!proveedor) return;
   const [hayCompra] = await sql`SELECT 1 FROM compras WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha} LIMIT 1`;
   if (!hayCompra) {
+    const [gastoDia] = await sql<{ id: string }[]>`
+      SELECT id FROM gastos WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha}`;
+    if (gastoDia) await exigirSinDevoluciones(gastoDia.id);
     await sql`DELETE FROM gastos WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha}`;
     await numerarComprasDelProveedor(proveedorId, proveedor.nombre);
     return;
@@ -1120,6 +1124,7 @@ async function reflejarGastoDelDia(proveedorId: string, fecha: string): Promise<
   const [existente] = await sql<{ id: string }[]>`
     SELECT id FROM gastos WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha}`;
   if (existente) {
+    await exigirTotalCubreDevoluciones(existente.id, total);
     await sql`
       UPDATE gastos SET cantidad = 1, precio = ${total}, total = ${total}
       WHERE id = ${existente.id}`;
@@ -1140,7 +1145,8 @@ async function reflejarGastoDelDia(proveedorId: string, fecha: string): Promise<
 export async function listarGastos(): Promise<Gasto[]> {
   return [...(await sql<Gasto[]>`
     SELECT g.id, g.fecha, g.categoria, g.descripcion, g.cantidad, g.precio, g.pagado_por, g.total, g.proveedor_id, p.nombre AS proveedor,
-      (gf.id IS NOT NULL) AS de_insumo
+      (gf.id IS NOT NULL) AS de_insumo,
+      COALESCE((SELECT SUM(monto) FROM devoluciones d WHERE d.gasto_id = g.id), 0)::float8 AS devuelto
     FROM gastos g
     LEFT JOIN proveedores p ON p.id = g.proveedor_id
     LEFT JOIN gastos_fabricacion gf ON gf.gasto_id = g.id
@@ -1414,11 +1420,81 @@ export async function crearGasto(gasto: GastoInput): Promise<void> {
       ${datos.cantidad}, ${datos.precio}, ${datos.pagadoPor}, ${total})`;
 }
 
+const DESDE_DEVOLUCION = "2026-12-14";
+
+function esCajaPagadora(nombre: string): boolean {
+  return nombre === "Alpodox" || nombre === "ALP";
+}
+
+function generaDeuda(fecha: string, pagadoPor: string): boolean {
+  return fecha >= DESDE_DEVOLUCION && !esCajaPagadora(pagadoPor);
+}
+
+async function devueltoDe(gastoId: string): Promise<number> {
+  const [fila] = await sql<{ devuelto: number }[]>`
+    SELECT COALESCE(SUM(monto), 0)::float8 AS devuelto FROM devoluciones WHERE gasto_id = ${gastoId}`;
+  return Number(fila?.devuelto ?? 0);
+}
+
+async function exigirTotalCubreDevoluciones(gastoId: string, total: number): Promise<void> {
+  const devuelto = await devueltoDe(gastoId);
+  if (devuelto - total > 0.009) throw new Error("El total quedaría por debajo de lo ya devuelto.");
+}
+
+async function exigirSinDevoluciones(gastoId: string): Promise<void> {
+  const devuelto = await devueltoDe(gastoId);
+  if (devuelto > 0.009) throw new Error("Este gasto tiene devoluciones anotadas. No se puede quitar mientras haya plata devuelta.");
+}
+
+async function exigirPersonaSiHayDevoluciones(gastoId: string, pagadoPor: string): Promise<void> {
+  if (!esCajaPagadora(pagadoPor)) return;
+  const devuelto = await devueltoDe(gastoId);
+  if (devuelto > 0.009) throw new Error("Hay devoluciones anotadas. Quien pagó tiene que seguir siendo una persona.");
+}
+
+export async function listarDevoluciones(gastoId: string): Promise<Devolucion[]> {
+  const [gasto] = await sql`SELECT id FROM gastos WHERE id = ${gastoId}`;
+  if (!gasto) throw new Error("No se encontró el gasto.");
+  return [...(await sql<Devolucion[]>`
+    SELECT id, fecha, monto::float8 AS monto, nota
+    FROM devoluciones WHERE gasto_id = ${gastoId}
+    ORDER BY fecha, orden`)];
+}
+
+export async function crearDevolucion(gastoId: string, fecha: string, monto: number, nota: string): Promise<void> {
+  const [gasto] = await sql<{ pagadoPor: string; total: number; fecha: string }[]>`
+    SELECT pagado_por, total::float8 AS total, fecha FROM gastos WHERE id = ${gastoId}`;
+  if (!gasto) throw new Error("No se encontró el gasto.");
+  if (!generaDeuda(gasto.fecha, gasto.pagadoPor)) throw new Error("Este gasto no tiene plata para devolver.");
+  if (monto < 0) throw new Error("El monto tiene que ser un número mayor o igual a 0.");
+  const devuelto = await devueltoDe(gastoId);
+  if (devuelto + monto - Number(gasto.total) > 0.009) throw new Error("La suma de las devoluciones no puede pasar el total del gasto.");
+  await sql`
+    INSERT INTO devoluciones (id, gasto_id, fecha, monto, nota)
+    VALUES (${crypto.randomUUID()}, ${gastoId}, ${fecha}, ${monto}, ${nota.trim()})`;
+}
+
+export async function actualizarDevolucion(gastoId: string, devolucionId: string, fecha: string, monto: number, nota: string): Promise<void> {
+  const [actual] = await sql<{ monto: number }[]>`
+    SELECT monto::float8 AS monto FROM devoluciones WHERE id = ${devolucionId} AND gasto_id = ${gastoId}`;
+  if (!actual) throw new Error("No se encontró la devolución.");
+  const [gasto] = await sql<{ total: number }[]>`SELECT total::float8 AS total FROM gastos WHERE id = ${gastoId}`;
+  if (!gasto) throw new Error("No se encontró el gasto.");
+  if (monto < 0) throw new Error("El monto tiene que ser un número mayor o igual a 0.");
+  const devuelto = await devueltoDe(gastoId);
+  const suma = devuelto - Number(actual.monto) + monto;
+  if (suma - Number(gasto.total) > 0.009) throw new Error("La suma de las devoluciones no puede pasar el total del gasto.");
+  await sql`
+    UPDATE devoluciones SET fecha = ${fecha}, monto = ${monto}, nota = ${nota.trim()}
+    WHERE id = ${devolucionId}`;
+}
+
 export async function actualizarGasto(id: string, gasto: GastoInput): Promise<void> {
   const datos = await gastoDeCatalogo(gasto);
   const [actual] = await sql<{ proveedorId: string | null; fecha: string }[]>`
     SELECT proveedor_id, fecha FROM gastos WHERE id = ${id}`;
   if (!actual) throw new Error("No se encontró el gasto.");
+  await exigirPersonaSiHayDevoluciones(id, datos.pagadoPor);
   if (actual.proveedorId) {
     await sql`
       UPDATE gastos SET categoria = ${datos.categoria}, descripcion = ${datos.descripcion}, pagado_por = ${datos.pagadoPor}
@@ -1427,6 +1503,7 @@ export async function actualizarGasto(id: string, gasto: GastoInput): Promise<vo
     return;
   }
   const total = datos.cantidad * datos.precio;
+  await exigirTotalCubreDevoluciones(id, total);
   await sql`
     UPDATE gastos SET fecha = ${datos.fecha}, categoria = ${datos.categoria}, descripcion = ${datos.descripcion},
       cantidad = ${datos.cantidad}, precio = ${datos.precio}, pagado_por = ${datos.pagadoPor}, total = ${total}

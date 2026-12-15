@@ -232,6 +232,15 @@ export type Gasto = {
   proveedor: string | null;
   /** Si viene de un insumo de fabricación, no se borra desde Gastos. */
   deInsumo: boolean;
+  /** Suma de las devoluciones anotadas en este gasto. */
+  devuelto: number;
+};
+
+export type Devolucion = {
+  id: string;
+  fecha: string;
+  monto: number;
+  nota: string;
 };
 
 export type GastoInput = {

@@ -106,7 +106,13 @@ Cada fila muestra la fecha, el origen, el detalle y **Total**. En una compra de 
 
 Gastos del negocio fuera del detalle de cada producto. **+ Nuevo gasto** está a la derecha del título. Lo más reciente queda arriba. La columna **Precio unidad** es el precio de una unidad; el total de la fila es cantidad por ese precio.
 
-Arriba se ven **Total gastado**, **Reinversión (Alpodox)** (lo pagado por Alpodox) y **Reinversión (ALP)** (lo pagado por ALP). **Reinversión (ALP)** solo aparece en el escritorio; en el celular quedan los dos primeros, para no apretar el encabezado. **Proveedor** y **Categoría** van juntos en una fila. El buscador mira la descripción y filtra al escribir. En el celular se oculta el texto bajo el título para que se vea la grilla.
+Arriba se ven **Total gastado**, **Reinversión (Alpodox)** (lo pagado por Alpodox) y **Reinversión (ALP)** (lo pagado por ALP). **Reinversión (ALP)** solo aparece en el escritorio; en el celular quedan los dos primeros, para no apretar el encabezado.
+
+Lo cargado antes del **14/12/2026** fue inversión: no entra en lo que hay que devolver, aunque **Pagado por** sea una persona. Desde esa fecha, Alpodox y ALP siguen siendo las cajas del negocio y un gasto pagado por ellas no se devuelve. Si **Pagado por** es una persona, esa plata se adelantó (de su bolsillo o con la tarjeta) y hay que devolvérsela desde las ganancias. En la computadora, **Pendiente de devolver** suma lo que falta. La columna **A devolver** es lo que falta de esa fila. Un clic en la fila abre las devoluciones de ese gasto: se agregan o se editan, y no se borran. Para corregir un monto se edita la fila; puede quedar en cero. La suma no puede pasar el total del gasto, y el pendiente baja con cada monto. Si una compra o un insumo bajaran el total por debajo de lo ya devuelto, el guardado no deja hacerlo.
+
+## A devolver
+
+En el celular, el menú abre **A devolver**. Cada tarjeta es una persona y el número es lo que falta. Al abrirla se ven solo los gastos que todavía tienen saldo. Al tocar un gasto se anotan las mismas devoluciones que en la computadora. Lo ya cubierto no aparece. En la computadora esta pantalla no está en la barra: el seguimiento está en Gastos. **Proveedor** y **Categoría** van juntos en una fila. El buscador mira la descripción y filtra al escribir. En el celular se oculta el texto bajo el título para que se vea la grilla.
 
 **Categoría** y **Pagado por** se eligen de un catálogo. Si falta una opción, se da de alta en **Parametrías**. Un gasto nuevo propone **Alpodox** como quien paga.
 
@@ -122,7 +128,7 @@ Para mantener las listas que el resto de las pantallas solo elige: categorías d
 
 ## Navegación en el celular
 
-En el celular la barra de arriba muestra la marca **Alpodox** y la cuenta. Tocás Alpodox y se abre un menú desde la izquierda con todas las pantallas. Tocás un destino, el fondo o de nuevo la marca y se cierra. En el escritorio los enlaces siguen en la barra.
+En el celular la barra de arriba muestra la marca **Alpodox** y la cuenta. Tocás Alpodox y se abre un menú desde la izquierda con todas las pantallas, incluida **A devolver**. Tocás un destino, el fondo o de nuevo la marca y se cierra. En el escritorio los enlaces siguen en la barra.
 
 ## Recortar etiquetas
 

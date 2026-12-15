@@ -230,7 +230,30 @@ export type Gasto = {
   proveedorId: string | null;
   proveedor: string | null;
   deInsumo?: boolean;
+  devuelto: number;
 };
+
+export type Devolucion = {
+  id: string;
+  fecha: string;
+  monto: number;
+  nota: string;
+};
+
+export const DESDE_DEVOLUCION = "2026-12-14";
+
+export function esCajaPagadora(nombre: string): boolean {
+  return nombre.trim() === "Alpodox" || nombre.trim() === "ALP";
+}
+
+export function generaDeuda(gasto: Pick<Gasto, "fecha" | "pagadoPor">): boolean {
+  return gasto.fecha >= DESDE_DEVOLUCION && !esCajaPagadora(gasto.pagadoPor);
+}
+
+export function pendienteDevolver(gasto: Pick<Gasto, "fecha" | "total" | "devuelto" | "pagadoPor">): number {
+  if (!generaDeuda(gasto)) return 0;
+  return Math.max(0, Number(gasto.total) - Number(gasto.devuelto));
+}
 
 export type Proveedor = {
   id: string;
@@ -915,7 +938,7 @@ export async function obtenerGastos(): Promise<ResumenGastos> {
   return respuesta.json();
 }
 
-export async function crearGasto(gasto: Omit<Gasto, "id" | "total">): Promise<ResumenGastos> {
+export async function crearGasto(gasto: Pick<Gasto, "fecha" | "categoria" | "descripcion" | "cantidad" | "precio" | "pagadoPor">): Promise<ResumenGastos> {
   const respuesta = await pedir("/api/gastos", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -926,7 +949,7 @@ export async function crearGasto(gasto: Omit<Gasto, "id" | "total">): Promise<Re
   return { gastos: cuerpo.gastos ?? [], recuperadoVentas: cuerpo.recuperadoVentas ?? 0 };
 }
 
-export async function actualizarGasto(id: string, gasto: Omit<Gasto, "id" | "total">): Promise<ResumenGastos> {
+export async function actualizarGasto(id: string, gasto: Pick<Gasto, "fecha" | "categoria" | "descripcion" | "cantidad" | "precio" | "pagadoPor">): Promise<ResumenGastos> {
   const respuesta = await pedir(`/api/gastos/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -935,6 +958,41 @@ export async function actualizarGasto(id: string, gasto: Omit<Gasto, "id" | "tot
   const cuerpo = (await respuesta.json()) as ResumenGastos & { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el gasto.");
   return { gastos: cuerpo.gastos ?? [], recuperadoVentas: cuerpo.recuperadoVentas ?? 0 };
+}
+
+export type RespuestaDevoluciones = ResumenGastos & { devoluciones: Devolucion[] };
+
+export async function listarDevoluciones(gastoId: string): Promise<Devolucion[]> {
+  const respuesta = await pedir(`/api/gastos/${encodeURIComponent(gastoId)}/devoluciones`);
+  const cuerpo = (await respuesta.json()) as { devoluciones?: Devolucion[]; error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudieron leer las devoluciones.");
+  return cuerpo.devoluciones ?? [];
+}
+
+export async function crearDevolucion(gastoId: string, datos: { fecha: string; monto: string; nota: string }): Promise<RespuestaDevoluciones> {
+  const respuesta = await pedir(`/api/gastos/${encodeURIComponent(gastoId)}/devoluciones`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(datos),
+  });
+  const cuerpo = (await respuesta.json()) as RespuestaDevoluciones & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar la devolución.");
+  return { gastos: cuerpo.gastos ?? [], recuperadoVentas: cuerpo.recuperadoVentas ?? 0, devoluciones: cuerpo.devoluciones ?? [] };
+}
+
+export async function actualizarDevolucion(
+  gastoId: string,
+  devolucionId: string,
+  datos: { fecha: string; monto: string; nota: string },
+): Promise<RespuestaDevoluciones> {
+  const respuesta = await pedir(`/api/gastos/${encodeURIComponent(gastoId)}/devoluciones/${encodeURIComponent(devolucionId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(datos),
+  });
+  const cuerpo = (await respuesta.json()) as RespuestaDevoluciones & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar la devolución.");
+  return { gastos: cuerpo.gastos ?? [], recuperadoVentas: cuerpo.recuperadoVentas ?? 0, devoluciones: cuerpo.devoluciones ?? [] };
 }
 
 export async function eliminarGasto(id: string): Promise<ResumenGastos> {

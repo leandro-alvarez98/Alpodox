@@ -7,6 +7,7 @@ import { Etiquetas } from "./pages/Etiquetas";
 import { Videos } from "./pages/Videos";
 import { Estadisticas } from "./pages/Estadisticas";
 import { Facturas } from "./pages/Facturas";
+import { Devolver } from "./pages/Devolver";
 import { Gastos } from "./pages/Gastos";
 import { Login } from "./pages/Login";
 import { Parametrias } from "./pages/Parametrias";
@@ -23,6 +24,7 @@ function rutaActual(): string {
 
 function Contenido({ ruta }: { ruta: string }) {
   if (ruta === "/gastos") return <Gastos />;
+  if (ruta === "/devolver") return <Devolver />;
   if (ruta === "/facturas") return <Facturas />;
   if (ruta === "/parametrias") return <Parametrias />;
   if (ruta === "/estadisticas") return <Estadisticas />;
@@ -133,6 +135,7 @@ export function App() {
             <a href="/productos" aria-current={ruta === "/productos" ? "page" : undefined}>Productos</a>
             <a href="/proveedores" aria-current={ruta.startsWith("/proveedor") ? "page" : undefined}>Proveedores</a>
             <a href="/gastos" aria-current={ruta === "/gastos" ? "page" : undefined}>Gastos</a>
+            <a href="/devolver" aria-current={ruta === "/devolver" ? "page" : undefined}>A devolver</a>
             <a href="/facturas" aria-current={ruta === "/facturas" ? "page" : undefined}>Facturas</a>
             <a href="/estadisticas" aria-current={ruta === "/estadisticas" ? "page" : undefined}>Estadísticas</a>
             <a href="/parametrias" aria-current={ruta === "/parametrias" ? "page" : undefined}>Parametrías</a>

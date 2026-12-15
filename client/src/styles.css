@@ -437,6 +437,13 @@ button.icono svg, button.tacho svg { width: 18px; height: 18px; fill: var(--verd
   margin-top: 12px;
 }
 
+button.tarjeta-fecha {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
 .tarjeta-fecha, .tarjeta-producto {
   display: flex;
   flex-direction: column;

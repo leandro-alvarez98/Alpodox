@@ -5,7 +5,7 @@ import multer from "multer";
 import { corregirCarpeta, corregirResolucion } from "./corregirVideo.js";
 import { elegirCarpeta } from "./elegirCarpeta.js";
 import { recortarCarpeta } from "./recortarEtiqueta.js";
-import { actualizarCategoriaGasto, actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarPagador, actualizarPresentacion, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, catalogoPublico, crearCategoriaGasto, crearCostoFabricacion, crearGasto, crearPagador, crearPresentacion, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCategoriaGasto, eliminarCompra, estadisticas, eliminarCostoFabricacion, eliminarGasto, eliminarPagador, eliminarPresentacion, eliminarProducto, eliminarProveedor, eliminarPublicacion, cambiarFechaCompraDia, catalogoCompraProveedor, crearGastoFabricacion, actualizarGastoFabricacion, eliminarGastoFabricacion, listarConceptosFabricacion, crearConceptoFabricacion, actualizarConceptoFabricacion, eliminarConceptoFabricacion, eliminarDiaCompra, extensionFactura, guardarEnvioCompra, guardarFacturaDia, guardarFacturaGastoFabricacion, leerFacturaDia, leerFacturaGastoFabricacion, listarFacturas, quitarFacturaGastoFabricacion, listarCategoriasGasto, listarGastos, listarPagadores, listarPresentaciones, listarProveedoresResumen, origenDeProducto, quitarFacturaDia, recuperadoEnVentas, renombrarProveedor, resumen, subirImagen, urlFotoCatalogo, urlImagen, vistaProveedor } from "./db.js";
+import { actualizarCategoriaGasto, actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarPagador, actualizarPresentacion, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, catalogoPublico, crearCategoriaGasto, crearCostoFabricacion, crearGasto, crearPagador, crearPresentacion, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCategoriaGasto, eliminarCompra, estadisticas, eliminarCostoFabricacion, eliminarGasto, eliminarPagador, eliminarPresentacion, eliminarProducto, eliminarProveedor, eliminarPublicacion, cambiarFechaCompraDia, catalogoCompraProveedor, crearGastoFabricacion, actualizarGastoFabricacion, eliminarGastoFabricacion, listarConceptosFabricacion, crearConceptoFabricacion, actualizarConceptoFabricacion, eliminarConceptoFabricacion, eliminarDiaCompra, extensionFactura, guardarEnvioCompra, guardarFacturaDia, guardarFacturaGastoFabricacion, leerFacturaDia, leerFacturaGastoFabricacion, listarFacturas, quitarFacturaGastoFabricacion, listarCategoriasGasto, listarGastos, listarDevoluciones, crearDevolucion, actualizarDevolucion, listarPagadores, listarPresentaciones, listarProveedoresResumen, origenDeProducto, quitarFacturaDia, recuperadoEnVentas, renombrarProveedor, resumen, subirImagen, urlFotoCatalogo, urlImagen, vistaProveedor } from "./db.js";
 import { soltarConexion } from "./conexion.js";
 import { abrirSesion, cerrarSesion, claveCorrecta, exigirSesion, haySesion } from "./sesion.js";
 import type { CompraInput, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, GastoInput, InsumoCompraInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
@@ -759,6 +759,42 @@ function publicacionDesdeCuerpo(cuerpo: PublicacionInput): PublicacionInput {
 
 app.get("/api/gastos", async (_req, res) => {
   res.json(await respuestaGastos());
+});
+
+app.get("/api/gastos/:id/devoluciones", async (req, res) => {
+  try {
+    res.json({ devoluciones: await listarDevoluciones(req.params.id) });
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudieron leer las devoluciones.") });
+  }
+});
+
+function devolucionDesdeCuerpo(cuerpo: { fecha?: unknown; monto?: unknown; nota?: unknown }) {
+  return {
+    fecha: fechaValida(cuerpo.fecha, "Fecha"),
+    monto: numeroNoNegativo(cuerpo.monto, "Monto"),
+    nota: String(cuerpo.nota ?? "").trim(),
+  };
+}
+
+app.post("/api/gastos/:id/devoluciones", async (req, res) => {
+  try {
+    const datos = devolucionDesdeCuerpo(req.body as { fecha?: unknown; monto?: unknown; nota?: unknown });
+    await crearDevolucion(req.params.id, datos.fecha, datos.monto, datos.nota);
+    res.status(201).json({ ...(await respuestaGastos()), devoluciones: await listarDevoluciones(req.params.id) });
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar la devolución.") });
+  }
+});
+
+app.patch("/api/gastos/:id/devoluciones/:devolucionId", async (req, res) => {
+  try {
+    const datos = devolucionDesdeCuerpo(req.body as { fecha?: unknown; monto?: unknown; nota?: unknown });
+    await actualizarDevolucion(req.params.id, req.params.devolucionId, datos.fecha, datos.monto, datos.nota);
+    res.json({ ...(await respuestaGastos()), devoluciones: await listarDevoluciones(req.params.id) });
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar la devolución.") });
+  }
 });
 
 app.post("/api/gastos", async (req, res) => {

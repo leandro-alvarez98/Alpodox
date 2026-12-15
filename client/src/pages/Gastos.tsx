@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { IconoEditar, IconoEliminar } from "../components/AccionesFila";
+import { ModalDevoluciones } from "../components/ModalDevoluciones";
 import { SelectorCatalogo } from "../components/SelectorCatalogo";
 import {
   actualizarGasto,
@@ -8,8 +9,10 @@ import {
   hoy,
   listarCategoriasGasto,
   listarPagadores,
+  generaDeuda,
   moneda,
   obtenerGastos,
+  pendienteDevolver,
   type Gasto,
   type ItemCatalogo,
 } from "../api";
@@ -49,6 +52,7 @@ export function Gastos() {
   const [categoria, setCategoria] = useState("");
   const [texto, setTexto] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
+  const [devolucion, setDevolucion] = useState<Gasto | null>(null);
 
   function aplicarResumen(res: { gastos: Gasto[]; recuperadoVentas: number }) {
     setGastos(res.gastos);
@@ -127,6 +131,10 @@ export function Gastos() {
   const gastado = useMemo(() => visibles.reduce((suma, gasto) => suma + gasto.total, 0), [visibles]);
   const reinversion = useMemo(() => totalPorPagador(visibles, "Alpodox"), [visibles]);
   const reinversionAlp = useMemo(() => totalPorPagador(visibles, "ALP"), [visibles]);
+  const pendiente = useMemo(
+    () => gastos.reduce((suma, gasto) => suma + pendienteDevolver(gasto), 0),
+    [gastos],
+  );
 
   const deCompra = Boolean(editandoId && gastos.some((gasto) => gasto.id === editandoId && gasto.proveedorId));
 
@@ -154,6 +162,10 @@ export function Gastos() {
           <article className="solo-escritorio">
             <span>Reinversión (ALP)</span>
             <strong>{moneda(reinversionAlp)}</strong>
+          </article>
+          <article className="solo-escritorio">
+            <span>Pendiente de devolver</span>
+            <strong>{moneda(pendiente)}</strong>
           </article>
         </div>
       </header>
@@ -225,12 +237,19 @@ export function Gastos() {
                 <th>Precio unidad</th>
                 <th>Pagado por</th>
                 <th>Total</th>
+                <th className="solo-escritorio">A devolver</th>
                 <th></th>
               </tr>
             </thead>
             <tbody>
-              {visibles.map((gasto) => (
-                <tr key={gasto.id}>
+              {visibles.map((gasto) => {
+                const personal = generaDeuda(gasto);
+                return (
+                <tr
+                  key={gasto.id}
+                  className={personal ? "fila-click" : undefined}
+                  onClick={() => { if (personal) setDevolucion(gasto); }}
+                >
                   <td>{dia(gasto.fecha)}</td>
                   <td>{gasto.categoria}</td>
                   <td>{gasto.descripcion}</td>
@@ -238,8 +257,9 @@ export function Gastos() {
                   <td>{moneda(gasto.precio)}</td>
                   <td>{gasto.pagadoPor}</td>
                   <td>{moneda(gasto.total)}</td>
+                  <td className="solo-escritorio">{personal ? moneda(pendienteDevolver(gasto)) : ""}</td>
                   <td>
-                    <span className="acciones-fila">
+                    <span className="acciones-fila" onClick={(evento) => evento.stopPropagation()}>
                       <button
                         type="button"
                         className="texto icono"
@@ -271,7 +291,8 @@ export function Gastos() {
                     </span>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -321,6 +342,13 @@ export function Gastos() {
           </div>
         </form>
       </dialog>
+      {devolucion && (
+        <ModalDevoluciones
+          gasto={gastos.find((gasto) => gasto.id === devolucion.id) ?? devolucion}
+          onCerrar={() => setDevolucion(null)}
+          onActualizar={aplicarResumen}
+        />
+      )}
     </section>
   );
 }
