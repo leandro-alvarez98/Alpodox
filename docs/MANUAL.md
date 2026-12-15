@@ -2,15 +2,9 @@
 
 Documento de producto: qué hace cada pantalla y para qué sirve. Actualizarlo cuando cambie una funcionalidad visible para el usuario.
 
-## Catálogo público (`/`)
-
-Página de inicio, para quien busca la marca por fuera de Mercado Libre. No pide contraseña y no muestra el menú de la app. **Ingresar**, arriba a la derecha de la marca, abre la contraseña del sistema. `/catalogo` lleva a esta misma portada. Arriba está la imagen de marca (Alpodox, productos y servicios podológicos) y el texto de que fabrican discos para podología y también venden cuidado de pies, uñas y medias. El teléfono visible es 11 5662-0441. WhatsApp abre el chat a ese número. **Escribinos por correo** y **Pedir por correo** abren el mail hacia leandro.discospodo@gmail.com, con el pedido escrito (en cada producto, el asunto lleva el nombre). Están todos los productos activos: foto, nombre, detalle y el precio publicado del pack más chico de la cuenta Alpodox. Si no hay publicación, el precio dice Consultar. Los de fabricación propia se marcan así. **Pedir por WhatsApp** abre el chat con el nombre del producto ya escrito. No hay carrito ni cobro en la página. Costos, ganancias, proveedores y compras no salen acá: siguen en Productos, con contraseña.
-
-Arriba de la grilla se filtra por tipo de producto: Discos de podología, Fresas y repuestos, Cuidado de uñas, Pies y callos, Medias y Otros. El grupo se arma en la página según el nombre (y si es fabricación propia). No es una categoría que se cargue en Productos.
-
 ## Acceso
 
-Quien entra a la página ve la portada. **Ingresar** pide la contraseña compartida, la misma para todos los que usan el sistema, y la sesión queda abierta 30 días. Con la sesión abierta, el menú lleva a Productos, proveedores, gastos y el resto. El ícono de puerta, al final del menú, abre **Cerrar sesión** y la cierra en ese dispositivo.
+La página es la app. Sin contraseña se ve el ingreso, con la marca de Alpodox de fondo (productos y servicios podológicos). La vidriera de productos está en Tienda Nube. **Entrar** pide la contraseña compartida, la misma para todos los que usan el sistema, y la sesión queda abierta 30 días. Con la sesión abierta, el menú lleva a Productos, proveedores, gastos y el resto. `/` y `/catalogo` abren Productos si ya hay sesión. El ícono de puerta, al final del menú, abre **Cerrar sesión** y la cierra en ese dispositivo.
 
 En el celular se instala como app: en el navegador, **Agregar a pantalla de inicio** (en iPhone, el botón Compartir). Queda con ícono propio y se abre sin la barra del navegador. En esa pantalla no aparecen **Recortar etiquetas** ni **Corregir videos**: esas dos se usan en la computadora.
 
@@ -68,7 +62,7 @@ Alta de producto desde Productos, en un cuadro que no se cierra con un click afu
 
 ## Proveedores
 
-Listado de proveedores y acceso a las compras de cada uno. Los productos de fabricación propia **no** aparecen en estas grillas. Un gasto de fabricación (pote, etiqueta, afilado) sí puede figurar en el día de compra del proveedor: es plata pagada, no un producto a vender, y no abre una ficha de producto. No entra en Productos, el catálogo ni la mercadería invertida.
+Listado de proveedores y acceso a las compras de cada uno. Los productos de fabricación propia **no** aparecen en estas grillas. Un gasto de fabricación (pote, etiqueta, afilado) sí puede figurar en el día de compra del proveedor: es plata pagada, no un producto a vender, y no abre una ficha de producto. No entra en Productos ni en la mercadería invertida.
 
 - **Compras** es la cantidad de veces que se compró: una por fecha, no la cantidad de productos de ese día.
 - **Total invertido** suma la mercadería de esas fechas, resta el descuento del día y suma el envío.

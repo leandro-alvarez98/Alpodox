@@ -1,7 +1,7 @@
 import path from "node:path";
 import { costoBase, costoTotal, costoUnitarioPromedio, ganancia, relacionGanancia, totalInvertido, unidadesDeCompra } from "./calculos.js";
 import { BUCKET_FACTURAS, BUCKET_IMAGENES, sql, storage } from "./conexion.js";
-import type { BloqueProveedor, Compra, CompraInput, ConceptoFabricacion, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, Devolucion, Estadisticas, FacturaAdjunta, FilaCompraProveedor, FilaDashboard, FilaEstadistica, FilaPublicacionDetalle, Gasto, GastoFabricacion, GastoInput, FilaCatalogo, InsumoCompraInput, ModoConceptoFabricacion, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, ProductoParaCompra, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
+import type { BloqueProveedor, Compra, CompraInput, ConceptoFabricacion, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, Devolucion, Estadisticas, FacturaAdjunta, FilaCompraProveedor, FilaDashboard, FilaEstadistica, FilaPublicacionDetalle, Gasto, GastoFabricacion, GastoInput, InsumoCompraInput, ModoConceptoFabricacion, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, ProductoParaCompra, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
 
 const PROVEEDOR_SIN_ASIGNAR = "Sin asignar";
 const ETIQUETA_FABRICACION_PROPIA = "Fabricación propia";
@@ -330,38 +330,6 @@ function publicacionPrincipal(lista: Publicacion[]): Publicacion | undefined {
   const alpodox = lista.filter((item) => normalizarCuenta(item.cuenta) === "Alpodox");
   const pool = alpodox.length > 0 ? alpodox : lista;
   return [...pool].sort((a, b) => a.unidadesPorPaqueteVenta - b.unidadesPorPaqueteVenta)[0];
-}
-
-export async function catalogoPublico(): Promise<FilaCatalogo[]> {
-  const [listaProductos, listaPublicaciones] = await Promise.all([
-    sql<FilaProducto[]>`SELECT id, nombre, detalle, imagen, origen FROM productos WHERE NOT eliminado`,
-    sql<Pick<Publicacion, "productoId" | "cuenta" | "unidadesPorPaqueteVenta" | "precioPublicado">[]>`
-      SELECT producto_id, cuenta, unidades_por_paquete_venta, precio_publicado FROM publicaciones`,
-  ]);
-  const filas: FilaCatalogo[] = listaProductos.map((producto) => {
-    const pubs = listaPublicaciones.filter((item) => item.productoId === producto.id);
-    const principal = publicacionPrincipal(pubs as Publicacion[]);
-    return {
-      id: producto.id,
-      nombre: producto.nombre,
-      detalle: producto.detalle,
-      origen: normalizarOrigen(producto.origen),
-      imagen: producto.imagen,
-      precioPublicado: principal ? principal.precioPublicado : null,
-      unidades: principal ? principal.unidadesPorPaqueteVenta : null,
-    };
-  });
-  filas.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
-  return filas;
-}
-
-/** Solo el archivo de foto de un producto activo. No abre facturas ni otros buckets. */
-export async function urlFotoCatalogo(archivo: string): Promise<string | null> {
-  if (!/^[\w.-]+$/.test(archivo)) return null;
-  const [fila] = await sql<{ imagen: string }[]>`
-    SELECT imagen FROM productos WHERE imagen = ${archivo} AND NOT eliminado LIMIT 1`;
-  if (!fila) return null;
-  return urlImagen(archivo);
 }
 
 export async function resumen(): Promise<ResumenDashboard> {

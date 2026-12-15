@@ -13,7 +13,6 @@ import { Login } from "./pages/Login";
 import { Parametrias } from "./pages/Parametrias";
 import { CompraProveedor, Proveedor } from "./pages/Proveedor";
 import { Proveedores } from "./pages/Proveedores";
-import { Catalogo } from "./pages/Catalogo";
 import { FabricacionProducto } from "./pages/FabricacionProducto";
 
 type EstadoSesion = "verificando" | "activa" | "inactiva";
@@ -99,14 +98,13 @@ export function App() {
   }
 
   const ruta = rutaActual();
-  if (ruta === "/catalogo" || ruta === "/nuevo") {
-    window.location.replace(ruta === "/nuevo" ? "/productos" : "/");
+  if (ruta === "/nuevo") {
+    window.location.replace("/productos");
     return null;
   }
-  if (ruta === "/") return <Catalogo />;
 
   if (sesion === "verificando") return null;
-  if (ruta === "/ingresar") {
+  if (ruta === "/" || ruta === "/catalogo" || ruta === "/ingresar") {
     if (sesion === "activa") {
       window.location.replace("/productos");
       return null;
