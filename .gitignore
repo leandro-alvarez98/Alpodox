@@ -1,5 +1,7 @@
 node_modules/
 dist/
+entrega/
+release/
 Documentos/
 .env
 .vercel/
