@@ -127,9 +127,10 @@ function cuentaMl(valor: unknown, indice: number): CuentaMl {
 
 function leerPublicaciones(body: Record<string, unknown>): PublicacionInput[] {
   const crudo = JSON.parse(String(body.publicaciones ?? "[]")) as PublicacionInput[];
-  if (!Array.isArray(crudo) || crudo.length === 0) {
-    throw new Error("Cargá al menos una publicación.");
+  if (!Array.isArray(crudo)) {
+    throw new Error("Las publicaciones no tienen un formato válido.");
   }
+  if (crudo.length === 0) return [];
   const publicaciones = crudo.map((item, indice) => ({
     cuenta: cuentaMl(item.cuenta, indice + 1),
     numeroPublicacion: String(item.numeroPublicacion ?? "").trim(),
@@ -417,7 +418,8 @@ app.post("/api/sistema/elegir-carpeta", async (req, res) => {
 
 app.delete("/api/productos/:id", async (req, res) => {
   try {
-    await eliminarProducto(req.params.id);
+    const imagen = await eliminarProducto(req.params.id);
+    if (imagen) await borrarImagen(imagen).catch(() => undefined);
     res.json({ ok: true });
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo eliminar el producto.") });

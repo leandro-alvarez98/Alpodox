@@ -26,7 +26,7 @@ Lista productos con resumen de costos y ganancia de la publicación principal. A
 
 - **Crear producto** abre un cuadro en esta misma pantalla. Un click afuera no lo cierra: hay que usar **Cerrar** o guardar.
 - El lápiz en la grilla cambia nombre, detalle y, si elegís un archivo, la foto del producto (no abre el detalle).
-- El tacho hace baja lógica: deja de mostrarse pero no borra historial en la base.
+- El tacho borra el producto de la base si no tiene compras (también sus publicaciones y la foto). Si ya tiene compras, hace baja lógica: deja de mostrarse y el historial queda.
 - Si el producto es de **fabricación propia**, la columna proveedor muestra ese texto y al abrir la fila vas a la pantalla de costos de fabricación (no hay compras en proveedores).
 
 ## Estadísticas (`/estadisticas`)
@@ -60,7 +60,7 @@ Vista de productos que fabrican (discos abrasivos y otros que marques como fabri
 
 ## Crear producto
 
-Alta de producto desde Productos, en un cuadro que no se cierra con un click afuera. El proveedor se elige de los que ya existen; uno nuevo se carga en Proveedores. La foto y el título de cada publicación se pueden dejar vacíos y completarlos después. El formulario va en dos columnas (producto y detalle, foto y fabricación propia). En una compra, fecha y proveedor van juntos, y unidades, cantidad y costo en tres columnas. Las publicaciones quedan en dos columnas.
+Alta de producto desde Productos, en un cuadro que no se cierra con un click afuera. El proveedor se elige de los que ya existen; uno nuevo se carga en Proveedores. La publicación no es obligatoria: se puede comprar y cargar el pack, el precio y el número después, en el detalle del producto. En el cuadro de alta, **Publicaciones** arranca cerrado; un clic lo abre y otro lo cierra. Si la fila queda en blanco, no se guarda. La foto y el título, cuando hay publicación, se pueden dejar vacíos y completarlos después. El formulario va en dos columnas (producto y detalle, foto y fabricación propia). En una compra, fecha y proveedor van juntos, y unidades, cantidad y costo en tres columnas. Las publicaciones quedan en dos columnas.
 
 - Por defecto: compras iniciales con proveedor en cada línea.
 - Con **Fabricación propia**: sin compras; cargás grano, diámetro y envase (cantidad de discos). El detalle de costos se completa en la pantalla de fabricación.
@@ -82,7 +82,7 @@ Registro de lo comprado a **un proveedor**, agrupado **por fecha**.
 - **+ Nueva compra**, a la derecha del título, pide solo la fecha. Al guardar se abre el detalle de ese día, exista o no.
 - Cada tarjeta es un día de compra. Muestra la fecha y el total gastado de ese día (costo de los paquetes, menos el descuento, más el envío). El día más reciente queda primero.
 - **Editar** cambia la fecha de todo el día (productos, envío, descuento y factura) y pide confirmación. Si esa fecha ya tiene una compra de este proveedor, no se mezcla.
-- **Eliminar** pide confirmación y quita el día entero: productos, envío, descuento, factura y la fila de Gastos. Si un producto se quedaría sin ninguna compra, el día no se borra.
+- **Eliminar** pide confirmación y quita el día entero: productos, envío, descuento, factura y la fila de Gastos. Un producto puede quedar sin compras; después se borra desde Productos.
 - Al abrir la tarjeta se ve solo esa fecha: envío, descuento, factura y una grilla que se recorre dentro de la pantalla.
 
 ## Detalle de una compra (`/proveedor/.../compra/...`)

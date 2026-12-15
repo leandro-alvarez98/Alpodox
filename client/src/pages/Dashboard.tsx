@@ -106,7 +106,7 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
   }
 
   async function pedirEliminar(fila: FilaDashboard) {
-    const mensaje = `¿Eliminar "${fila.nombre}"?\nNo se borra de la base: deja de mostrarse en Productos.`;
+    const mensaje = `¿Eliminar "${fila.nombre}"?\nSi no tiene compras, se borra de la base. Si tiene compras, deja de mostrarse y el historial queda.`;
     if (!window.confirm(mensaje)) return;
     setError("");
     try {

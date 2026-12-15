@@ -356,7 +356,7 @@ export function FabricacionProducto({ id }: { id: string }) {
 
   async function pedirEliminarProducto() {
     if (!datos) return;
-    if (!window.confirm(`¿Eliminar "${datos.nombre}"?\nDejará de mostrarse en Productos.`)) return;
+    if (!window.confirm(`¿Eliminar "${datos.nombre}"?\nSi no tiene compras, se borra de la base. Si tiene compras, deja de mostrarse y el historial queda.`)) return;
     setEliminando(true);
     setError("");
     try {

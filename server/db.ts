@@ -541,7 +541,7 @@ export async function crearProducto(input: NuevoProducto, imagen: string | null)
       INSERT INTO productos (id, nombre, detalle, imagen, origen)
       VALUES (${productoId}, ${input.nombre.trim()}, ${input.detalle.trim()}, ${imagen}, 'compra')`;
     await tx`INSERT INTO compras ${tx(compras)}`;
-    await tx`INSERT INTO publicaciones ${tx(publicaciones)}`;
+    if (publicaciones.length > 0) await tx`INSERT INTO publicaciones ${tx(publicaciones)}`;
   });
   const dias = new Set(compras.map((compra) => `${compra.proveedorId}|${compra.fecha}`));
   for (const dia of dias) {
@@ -564,7 +564,7 @@ export async function crearProductoFabricacion(input: NuevoProductoFabricacion, 
     await tx`
       INSERT INTO discos (producto_id, grano, diametro_mm, presentacion_id)
       VALUES (${productoId}, ${input.grano}, ${input.diametroMm}, ${presentacion.id})`;
-    await tx`INSERT INTO publicaciones ${tx(publicaciones)}`;
+    if (publicaciones.length > 0) await tx`INSERT INTO publicaciones ${tx(publicaciones)}`;
   });
 }
 
@@ -716,9 +716,24 @@ export async function actualizarProducto(
   return null;
 }
 
-export async function eliminarProducto(id: string): Promise<void> {
-  const resultado = await sql`UPDATE productos SET eliminado = true WHERE id = ${id} AND NOT eliminado`;
-  if (resultado.count === 0) throw new Error("No se encontró el producto.");
+export async function eliminarProducto(id: string): Promise<string | null> {
+  const [producto] = await sql<{ imagen: string | null }[]>`
+    SELECT imagen FROM productos WHERE id = ${id} AND NOT eliminado`;
+  if (!producto) throw new Error("No se encontró el producto.");
+
+  const [compras] = await sql<{ n: number }[]>`
+    SELECT COUNT(*)::int AS n FROM compras WHERE producto_id = ${id}`;
+  if (compras.n > 0) {
+    await sql`UPDATE productos SET eliminado = true WHERE id = ${id} AND NOT eliminado`;
+    return null;
+  }
+
+  await sql.begin(async (tx) => {
+    await tx`DELETE FROM publicaciones WHERE producto_id = ${id}`;
+    const resultado = await tx`DELETE FROM productos WHERE id = ${id} AND NOT eliminado`;
+    if (resultado.count === 0) throw new Error("No se encontró el producto.");
+  });
+  return producto.imagen;
 }
 
 export async function vistaProveedor(nombre: string): Promise<VistaProveedor> {
@@ -866,9 +881,6 @@ export async function actualizarCompra(id: string, compra: CompraInput): Promise
 
 export async function eliminarCompra(id: string): Promise<string> {
   const productoId = await productoDeCompra(id);
-  const [{ n }] = await sql<{ n: number }[]>`
-    SELECT COUNT(*)::int AS n FROM compras WHERE producto_id = ${productoId} AND id <> ${id}`;
-  if (n === 0) throw new Error("El producto tiene que conservar al menos una compra.");
   const [dia] = await sql<{ proveedorId: string; fecha: string }[]>`SELECT proveedor_id, fecha FROM compras WHERE id = ${id}`;
   await sql`DELETE FROM compras WHERE id = ${id}`;
   if (dia) {
@@ -902,17 +914,6 @@ export async function eliminarDiaCompra(nombre: string, fecha: string): Promise<
   const registro = await proveedorPorNombre(nombre);
   if (!registro) throw new Error("No se encontró el proveedor.");
   if (!(await hayMovimientoDia(registro.id, fecha))) throw new Error("Esa fecha no tiene compras de este proveedor.");
-  const huerfanos = await sql<{ nombre: string }[]>`
-    SELECT p.nombre FROM productos p
-    WHERE p.id IN (SELECT producto_id FROM compras WHERE proveedor_id = ${registro.id} AND fecha = ${fecha})
-      AND NOT EXISTS (
-        SELECT 1 FROM compras c
-        WHERE c.producto_id = p.id AND NOT (c.proveedor_id = ${registro.id} AND c.fecha = ${fecha})
-      )
-    ORDER BY p.nombre`;
-  if (huerfanos.length > 0) {
-    throw new Error(`No se puede eliminar: ${huerfanos.map((fila) => fila.nombre).join(", ")} se quedaría sin compras.`);
-  }
   await sql`DELETE FROM compras WHERE proveedor_id = ${registro.id} AND fecha = ${fecha}`;
   const ligados = await sql<{ gastoId: string }[]>`
     UPDATE gastos_fabricacion SET gasto_id = NULL

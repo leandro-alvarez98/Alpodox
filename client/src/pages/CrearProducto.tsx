@@ -27,6 +27,7 @@ export function CrearProducto({
   const [claveFoto, setClaveFoto] = useState(0);
   const [compras, setCompras] = useState<CompraForm[]>([compraVacia()]);
   const [publicaciones, setPublicaciones] = useState<PublicacionForm[]>([publicacionVacia()]);
+  const [publicacionesAbiertas, setPublicacionesAbiertas] = useState(false);
   const [grano, setGrano] = useState("");
   const [diametroMm, setDiametroMm] = useState("");
   const [presentacionId, setPresentacionId] = useState("");
@@ -79,7 +80,16 @@ export function CrearProducto({
         ),
       );
     }
-    form.set("publicaciones", JSON.stringify(publicaciones));
+    const publicacionesCargadas = publicaciones.filter((publicacion) =>
+      [
+        publicacion.numeroPublicacion,
+        publicacion.titulo,
+        publicacion.unidadesPorPaqueteVenta,
+        publicacion.precioPublicado,
+        publicacion.totalRecibido,
+      ].some((valor) => valor.trim() !== ""),
+    );
+    form.set("publicaciones", JSON.stringify(publicacionesCargadas));
     setGuardando(true);
     try {
       if (imagen) form.set("imagen", await achicarImagen(imagen));
@@ -95,6 +105,7 @@ export function CrearProducto({
       setPresentacionId("");
       setCompras([compraVacia()]);
       setPublicaciones([publicacionVacia()]);
+      setPublicacionesAbiertas(false);
       setError("");
       if (alGuardar) alGuardar();
       else window.location.assign("/productos");
@@ -229,9 +240,20 @@ export function CrearProducto({
           </fieldset>
         )}
 
-        <fieldset>
-          <legend>Publicaciones</legend>
-          {publicaciones.map((publicacion, indice) => (
+        <fieldset className={enModal && !publicacionesAbiertas ? "publicaciones-cerradas" : undefined}>
+          {enModal ? (
+            <button
+              type="button"
+              className="publicaciones-toggle"
+              aria-expanded={publicacionesAbiertas}
+              onClick={() => setPublicacionesAbiertas((abierta) => !abierta)}
+            >
+              Publicaciones
+            </button>
+          ) : (
+            <legend>Publicaciones</legend>
+          )}
+          {(!enModal || publicacionesAbiertas) && publicaciones.map((publicacion, indice) => (
             <div className="publicacion" key={indice}>
               <div className="grilla dos">
                 <label>
@@ -296,9 +318,11 @@ export function CrearProducto({
               )}
             </div>
           ))}
-          <button type="button" className="secundario" onClick={() => setPublicaciones((lista) => [...lista, publicacionVacia()])}>
-            Agregar otra publicación
-          </button>
+          {(!enModal || publicacionesAbiertas) && (
+            <button type="button" className="secundario" onClick={() => setPublicaciones((lista) => [...lista, publicacionVacia()])}>
+              Agregar otra publicación
+            </button>
+          )}
         </fieldset>
 
         {error && <p className="error">{error}</p>}
