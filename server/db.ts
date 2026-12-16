@@ -1389,7 +1389,7 @@ export async function crearGasto(gasto: GastoInput): Promise<void> {
       ${datos.cantidad}, ${datos.precio}, ${datos.pagadoPor}, ${total})`;
 }
 
-const DESDE_DEVOLUCION = "2026-12-14";
+const DESDE_DEVOLUCION = "2026-12-10";
 
 function esCajaPagadora(nombre: string): boolean {
   return nombre === "Alpodox" || nombre === "ALP";

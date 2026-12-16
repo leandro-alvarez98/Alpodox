@@ -241,7 +241,7 @@ export type Devolucion = {
   nota: string;
 };
 
-export const DESDE_DEVOLUCION = "2026-12-14";
+export const DESDE_DEVOLUCION = "2026-12-10";
 
 export function esCajaPagadora(nombre: string): boolean {
   return nombre.trim() === "Alpodox" || nombre.trim() === "ALP";
