@@ -721,8 +721,8 @@ export async function vistaProveedor(nombre: string): Promise<VistaProveedor> {
     listarCompras({ proveedorId: registro.id }),
     ajustesPorProveedor(registro.id),
     listarPublicaciones(),
-    sql<(Pick<Producto, "id" | "nombre" | "detalle" | "origen"> & { eliminado: boolean })[]>`
-      SELECT id, nombre, detalle, origen, eliminado FROM productos`,
+    sql<(Pick<Producto, "id" | "nombre" | "detalle" | "origen" | "imagen"> & { eliminado: boolean })[]>`
+      SELECT id, nombre, detalle, origen, imagen, eliminado FROM productos`,
   ]);
   const productoPorId = new Map(productos.map((producto) => [producto.id, producto]));
   const porFecha = new Map<string, FilaCompraProveedor[]>();
@@ -743,6 +743,7 @@ export async function vistaProveedor(nombre: string): Promise<VistaProveedor> {
       fecha: compra.fecha,
       nombre: producto ? (producto.eliminado ? `${producto.nombre} (eliminado)` : producto.nombre) : "Producto no encontrado",
       detalle: producto?.detalle ?? "",
+      imagen: producto?.imagen ?? null,
       unidadesPorPaquete: compra.unidadesPorPaquete,
       cantidadPaquetes: compra.cantidadPaquetes,
       costoPorPaquete: compra.costoPorPaquete,
@@ -785,6 +786,7 @@ export async function vistaProveedor(nombre: string): Promise<VistaProveedor> {
       fecha: gasto.fecha,
       nombre: gasto.concepto,
       detalle: gasto.envase ?? "Todos los envases",
+      imagen: null,
       unidadesPorPaquete: cantidad,
       cantidadPaquetes: 1,
       costoPorPaquete: costoTotal,
@@ -1594,13 +1596,13 @@ async function borrarFacturaArchivo(ruta: string): Promise<void> {
   await storage.from(BUCKET_FACTURAS).remove([ruta]);
 }
 
-async function diaDeCompra(nombreProveedor: string, fecha: string): Promise<{ proveedorId: string; facturaPath: string | null }> {
+async function diaDeCompra(nombreProveedor: string, fecha: string): Promise<{ proveedorId: string; facturaPath: string | null; carritoPath: string | null }> {
   const registro = await proveedorPorNombre(nombreProveedor);
   if (!registro) throw new Error("No se encontró el proveedor.");
   if (!(await hayMovimientoDia(registro.id, fecha))) throw new Error("Esa fecha no tiene compras de este proveedor.");
-  const [fila] = await sql<{ facturaPath: string | null }[]>`
-    SELECT factura_path FROM envios_compra WHERE proveedor_id = ${registro.id} AND fecha = ${fecha}`;
-  return { proveedorId: registro.id, facturaPath: fila?.facturaPath ?? null };
+  const [fila] = await sql<{ facturaPath: string | null; carritoPath: string | null }[]>`
+    SELECT factura_path, carrito_path FROM envios_compra WHERE proveedor_id = ${registro.id} AND fecha = ${fecha}`;
+  return { proveedorId: registro.id, facturaPath: fila?.facturaPath ?? null, carritoPath: fila?.carritoPath ?? null };
 }
 
 async function hayMovimientoDia(proveedorId: string, fecha: string): Promise<boolean> {
@@ -1614,10 +1616,11 @@ async function hayMovimientoDia(proveedorId: string, fecha: string): Promise<boo
 
 async function limpiarDiaSinLineas(proveedorId: string, fecha: string): Promise<void> {
   if (await hayMovimientoDia(proveedorId, fecha)) return;
-  const [fila] = await sql<{ facturaPath: string | null }[]>`
-    SELECT factura_path FROM envios_compra WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha}`;
+  const [fila] = await sql<{ facturaPath: string | null; carritoPath: string | null }[]>`
+    SELECT factura_path, carrito_path FROM envios_compra WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha}`;
   await sql`DELETE FROM envios_compra WHERE proveedor_id = ${proveedorId} AND fecha = ${fecha}`;
   if (fila?.facturaPath) await borrarFacturaArchivo(fila.facturaPath);
+  if (fila?.carritoPath) await borrarFacturaArchivo(fila.carritoPath);
 }
 
 export async function guardarFacturaDia(nombreProveedor: string, fecha: string, archivo: Express.Multer.File): Promise<void> {
@@ -1644,7 +1647,46 @@ export async function quitarFacturaDia(nombreProveedor: string, fecha: string): 
   await sql`
     DELETE FROM envios_compra
     WHERE proveedor_id = ${dia.proveedorId} AND fecha = ${fecha}
-      AND costo = 0 AND descuento = 0 AND factura_path IS NULL AND a_nombre_de IS NULL`;
+      AND costo = 0 AND descuento = 0 AND factura_path IS NULL AND carrito_path IS NULL AND a_nombre_de IS NULL`;
+}
+
+const TIPOS_IMAGEN = new Map([
+  ["image/jpeg", ".jpg"],
+  ["image/png", ".png"],
+  ["image/webp", ".webp"],
+]);
+
+export async function guardarCarritoDia(nombreProveedor: string, fecha: string, archivo: Express.Multer.File): Promise<void> {
+  const extension = TIPOS_IMAGEN.get(archivo.mimetype);
+  if (!extension) throw new Error("El carrito tiene que ser una imagen JPEG, PNG o WebP.");
+  const dia = await diaDeCompra(nombreProveedor, fecha);
+  const ruta = `${dia.proveedorId}/${fecha}/carrito-${crypto.randomUUID()}-${nombreFacturaSeguro(archivo.originalname, extension)}`;
+  const { error } = await storage.from(BUCKET_FACTURAS).upload(ruta, archivo.buffer, { contentType: archivo.mimetype });
+  if (error) throw new Error(`No se pudo guardar la foto del carrito: ${error.message}`);
+  await sql`
+    INSERT INTO envios_compra (id, proveedor_id, fecha, costo, descuento, carrito_path)
+    VALUES (${crypto.randomUUID()}, ${dia.proveedorId}, ${fecha}, 0, 0, ${ruta})
+    ON CONFLICT (proveedor_id, fecha) DO UPDATE SET carrito_path = excluded.carrito_path`;
+  if (dia.carritoPath && dia.carritoPath !== ruta) await borrarFacturaArchivo(dia.carritoPath);
+}
+
+export async function quitarCarritoDia(nombreProveedor: string, fecha: string): Promise<void> {
+  const dia = await diaDeCompra(nombreProveedor, fecha);
+  if (!dia.carritoPath) return;
+  await sql`
+    UPDATE envios_compra SET carrito_path = NULL
+    WHERE proveedor_id = ${dia.proveedorId} AND fecha = ${fecha}`;
+  await borrarFacturaArchivo(dia.carritoPath);
+  await sql`
+    DELETE FROM envios_compra
+    WHERE proveedor_id = ${dia.proveedorId} AND fecha = ${fecha}
+      AND costo = 0 AND descuento = 0 AND factura_path IS NULL AND carrito_path IS NULL AND a_nombre_de IS NULL`;
+}
+
+export async function leerCarritoDia(nombreProveedor: string, fecha: string): Promise<{ datos: Buffer; tipo: string; nombre: string }> {
+  const dia = await diaDeCompra(nombreProveedor, fecha);
+  if (!dia.carritoPath) throw new Error("Esta compra no tiene foto del carrito.");
+  return leerArchivoFactura(dia.carritoPath);
 }
 
 function nombreVisibleFactura(ruta: string): string {
@@ -1725,9 +1767,9 @@ export async function guardarNombreFacturaFabricacion(id: string, valor: unknown
 }
 
 export async function listarFacturas(): Promise<FacturaAdjunta[]> {
-  const compras = await sql<{ id: string; fecha: string; proveedor: string; detalle: string; facturaPath: string | null; aNombreDe: string | null; mercaderia: number; envio: number; descuento: number }[]>`
+  const compras = await sql<{ id: string; fecha: string; proveedor: string; detalle: string; facturaPath: string | null; carritoPath: string | null; aNombreDe: string | null; mercaderia: number; envio: number; descuento: number }[]>`
     SELECT p.nombre || '|' || d.fecha AS id, d.fecha, p.nombre AS proveedor,
-           COALESCE(g.descripcion, 'Compra') AS detalle, e.factura_path, e.a_nombre_de,
+           COALESCE(g.descripcion, 'Compra') AS detalle, e.factura_path, e.carrito_path, e.a_nombre_de,
            (
              COALESCE((SELECT SUM(c.cantidad_paquetes * c.costo_por_paquete) FROM compras c WHERE c.proveedor_id = d.proveedor_id AND c.fecha = d.fecha), 0)
              + COALESCE((SELECT SUM(gf.costo_total) FROM gastos_fabricacion gf WHERE gf.proveedor_id = d.proveedor_id AND gf.fecha = d.fecha), 0)
@@ -1760,6 +1802,8 @@ export async function listarFacturas(): Promise<FacturaAdjunta[]> {
       aNombreDe: fila.aNombreDe,
       tieneFactura: Boolean(fila.facturaPath),
       nombreFactura: fila.facturaPath ? nombreVisibleFactura(fila.facturaPath) : null,
+      tieneCarrito: Boolean(fila.carritoPath),
+      nombreCarrito: fila.carritoPath ? nombreVisibleFactura(fila.carritoPath) : null,
     })),
     ...fabricacion.map((fila) => {
       const nombre = textoGastoFabricacion(fila.concepto, fila.modo, fila.cantidadDiscos === null ? null : Number(fila.cantidadDiscos));
@@ -1775,6 +1819,8 @@ export async function listarFacturas(): Promise<FacturaAdjunta[]> {
         aNombreDe: fila.aNombreDe,
         tieneFactura: Boolean(fila.facturaPath),
         nombreFactura: fila.facturaPath ? nombreVisibleFactura(fila.facturaPath) : null,
+        tieneCarrito: false,
+        nombreCarrito: null,
       };
     }),
   ];

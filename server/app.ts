@@ -5,7 +5,7 @@ import multer from "multer";
 import { corregirCarpeta, corregirResolucion } from "./corregirVideo.js";
 import { elegirCarpeta } from "./elegirCarpeta.js";
 import { recortarCarpeta } from "./recortarEtiqueta.js";
-import { actualizarCategoriaGasto, actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarPagador, actualizarPresentacion, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, crearCategoriaGasto, crearCostoFabricacion, crearGasto, crearPagador, crearPresentacion, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCategoriaGasto, eliminarCompra, estadisticas, eliminarCostoFabricacion, eliminarGasto, eliminarPagador, eliminarPresentacion, eliminarProducto, eliminarProveedor, eliminarPublicacion, cambiarFechaCompraDia, catalogoCompraProveedor, crearGastoFabricacion, actualizarGastoFabricacion, eliminarGastoFabricacion, listarConceptosFabricacion, crearConceptoFabricacion, actualizarConceptoFabricacion, eliminarConceptoFabricacion, eliminarDiaCompra, extensionFactura, guardarEnvioCompra, guardarFacturaDia, guardarFacturaGastoFabricacion, leerFacturaDia, leerFacturaGastoFabricacion, listarFacturas, guardarNombreFacturaCompra, guardarNombreFacturaFabricacion, quitarFacturaGastoFabricacion, listarCategoriasGasto, listarGastos, listarDevoluciones, crearDevolucion, actualizarDevolucion, listarPagadores, listarPresentaciones, guardarContactoProveedor, listarProveedoresResumen, origenDeProducto, quitarFacturaDia, recuperadoEnVentas, renombrarProveedor, resumen, subirImagen, urlImagen, vistaProveedor } from "./db.js";
+import { actualizarCategoriaGasto, actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarPagador, actualizarPresentacion, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, crearCategoriaGasto, crearCostoFabricacion, crearGasto, crearPagador, crearPresentacion, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCategoriaGasto, eliminarCompra, estadisticas, eliminarCostoFabricacion, eliminarGasto, eliminarPagador, eliminarPresentacion, eliminarProducto, eliminarProveedor, eliminarPublicacion, cambiarFechaCompraDia, catalogoCompraProveedor, crearGastoFabricacion, actualizarGastoFabricacion, eliminarGastoFabricacion, listarConceptosFabricacion, crearConceptoFabricacion, actualizarConceptoFabricacion, eliminarConceptoFabricacion, eliminarDiaCompra, extensionFactura, guardarEnvioCompra, guardarFacturaDia, guardarCarritoDia, guardarFacturaGastoFabricacion, leerFacturaDia, leerCarritoDia, leerFacturaGastoFabricacion, listarFacturas, guardarNombreFacturaCompra, guardarNombreFacturaFabricacion, quitarFacturaGastoFabricacion, listarCategoriasGasto, listarGastos, listarDevoluciones, crearDevolucion, actualizarDevolucion, listarPagadores, listarPresentaciones, guardarContactoProveedor, listarProveedoresResumen, origenDeProducto, quitarFacturaDia, quitarCarritoDia, recuperadoEnVentas, renombrarProveedor, resumen, subirImagen, urlImagen, vistaProveedor } from "./db.js";
 import { soltarConexion } from "./conexion.js";
 import { abrirSesion, cerrarSesion, claveCorrecta, exigirSesion, haySesion } from "./sesion.js";
 import type { CompraInput, ContactoProveedor, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, GastoInput, InsumoCompraInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
@@ -609,6 +609,42 @@ app.get("/api/proveedores/:nombre/facturas", async (req, res) => {
     res.send(factura.datos);
   } catch (error) {
     res.status(404).json({ error: mensajeDeError(error, "No se pudo abrir la factura.") });
+  }
+});
+
+app.post("/api/proveedores/:nombre/carrito", facturasUpload.single("carrito"), async (req, res) => {
+  try {
+    const nombre = decodeURIComponent(String(req.params.nombre));
+    const fecha = fechaValida((req.body as { fecha?: unknown }).fecha, "Fecha");
+    if (!req.file) throw new Error("Elegí una imagen del carrito.");
+    await guardarCarritoDia(nombre, fecha, req.file);
+    res.status(204).end();
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar la foto del carrito.") });
+  }
+});
+
+app.get("/api/proveedores/:nombre/carrito", async (req, res) => {
+  try {
+    const nombre = decodeURIComponent(String(req.params.nombre));
+    const fecha = fechaValida(req.query.fecha, "Fecha");
+    const carrito = await leerCarritoDia(nombre, fecha);
+    res.setHeader("Content-Type", carrito.tipo);
+    res.setHeader("Content-Disposition", `inline; filename="${carrito.nombre.replace(/"/g, "")}"`);
+    res.send(carrito.datos);
+  } catch (error) {
+    res.status(404).json({ error: mensajeDeError(error, "No se pudo abrir la foto del carrito.") });
+  }
+});
+
+app.delete("/api/proveedores/:nombre/carrito", async (req, res) => {
+  try {
+    const nombre = decodeURIComponent(String(req.params.nombre));
+    const fecha = fechaValida(req.query.fecha, "Fecha");
+    await quitarCarritoDia(nombre, fecha);
+    res.status(204).end();
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo quitar la foto del carrito.") });
   }
 });
 

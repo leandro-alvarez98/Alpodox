@@ -169,6 +169,8 @@ export type FacturaAdjunta = {
   aNombreDe: string | null;
   tieneFactura: boolean;
   nombreFactura: string | null;
+  tieneCarrito: boolean;
+  nombreCarrito: string | null;
 };
 
 export type CostoFabricacionInput = {
@@ -280,6 +282,7 @@ export type FilaCompraProveedor = {
   fecha: string;
   nombre: string;
   detalle: string;
+  imagen: string | null;
   unidadesPorPaquete: number;
   cantidadPaquetes: number;
   costoPorPaquete: number;

@@ -25,6 +25,7 @@ export type FilaCompraProveedor = {
   fecha: string;
   nombre: string;
   detalle: string;
+  imagen: string | null;
   unidadesPorPaquete: number;
   cantidadPaquetes: number;
   costoPorPaquete: number;
@@ -201,6 +202,8 @@ export type FacturaAdjunta = {
   aNombreDe: string | null;
   tieneFactura: boolean;
   nombreFactura: string | null;
+  tieneCarrito: boolean;
+  nombreCarrito: string | null;
 };
 
 export type DetalleFabricacion = {
@@ -864,6 +867,29 @@ export async function actualizarCompra(id: string, compra: CompraForm, productoI
 export async function eliminarCompra(id: string, productoId?: string): Promise<DetalleProducto> {
   const respuesta = await pedir(`/api/compras/${id}`, { method: "DELETE" });
   return detalleDesdeRespuesta(respuesta, "No se pudo eliminar la compra.", productoId);
+}
+
+export function urlCarritoDia(nombre: string, fecha: string): string {
+  return `/api/proveedores/${encodeURIComponent(nombre)}/carrito?fecha=${encodeURIComponent(fecha)}`;
+}
+
+export async function subirCarritoDia(nombre: string, fecha: string, archivo: File): Promise<void> {
+  const form = new FormData();
+  form.set("fecha", fecha);
+  form.set("carrito", await achicarImagen(archivo));
+  const respuesta = await pedir(`/api/proveedores/${encodeURIComponent(nombre)}/carrito`, { method: "POST", body: form });
+  if (!respuesta.ok) {
+    const cuerpo = (await respuesta.json()) as { error?: string };
+    throw new Error(cuerpo.error ?? "No se pudo guardar la foto del carrito.");
+  }
+}
+
+export async function quitarCarritoDia(nombre: string, fecha: string): Promise<void> {
+  const respuesta = await pedir(`/api/proveedores/${encodeURIComponent(nombre)}/carrito?fecha=${encodeURIComponent(fecha)}`, { method: "DELETE" });
+  if (!respuesta.ok) {
+    const cuerpo = (await respuesta.json()) as { error?: string };
+    throw new Error(cuerpo.error ?? "No se pudo quitar la foto del carrito.");
+  }
 }
 
 export function urlFacturaDia(nombre: string, fecha: string): string {

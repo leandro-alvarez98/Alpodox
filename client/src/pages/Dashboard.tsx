@@ -269,10 +269,29 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
           {filas.map((fila) => {
             const esFabricacion = fila.origen === "fabricacion" || fila.proveedor === "Fabricación propia";
             const href = esFabricacion ? `/producto/${fila.productoId}/fabricacion` : `/producto/${fila.productoId}`;
+            const sinPublicacion = fila.titulo === "—";
+            const claseGanancia = fila.ganancia > 0 ? "pastilla-positiva" : fila.ganancia < 0 ? "pastilla-negativa" : "pastilla-neutra";
             return (
               <a key={fila.productoId} className="tarjeta-producto" href={href}>
                 {fila.imagen ? <img className="foto" src={`/imagenes/${fila.imagen}`} alt="" /> : <span className="sin-foto">Sin foto</span>}
-                <strong>{fila.nombre}</strong>
+                <span className="producto-datos">
+                  <strong>{fila.nombre}</strong>
+                  <span className="titulo-publicacion">{fila.titulo}</span>
+                  <span className="metricas-producto">
+                    <span>
+                      <small>Costo u.</small>
+                      <b className="fecha-celeste">{moneda(fila.costoPorUnidad)}</b>
+                    </span>
+                    <span>
+                      <small>Pack</small>
+                      <b className={sinPublicacion ? undefined : "pastilla-dorado"}>{sinPublicacion ? "—" : moneda(fila.costoPaqueteVenta)}</b>
+                    </span>
+                    <span>
+                      <small>Ganancia</small>
+                      <b className={sinPublicacion ? undefined : claseGanancia}>{sinPublicacion ? "—" : moneda(fila.ganancia)}</b>
+                    </span>
+                  </span>
+                </span>
                 <span className="acciones-fila" onClick={(evento) => evento.preventDefault()}>
                   <AccionesFila
                     onEditar={() => abrirEditar(fila)}

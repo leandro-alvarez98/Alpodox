@@ -472,7 +472,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
         <button type="button" className="boton" onClick={abrirProducto}>+ Producto</button>
       </div>
 
-      <div className="tabla-wrap">
+      <div className="tabla-wrap solo-escritorio">
         <table>
           <thead>
             <tr>
@@ -502,6 +502,56 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
             )}
           </tbody>
         </table>
+      </div>
+      <div className="tarjetas-registros">
+        {(!bloque || bloque.filas.length === 0) && <p>No hay productos en esta fecha.</p>}
+        {bloque?.filas.map((fila) => (
+          <article key={fila.compraId} className="tarjeta-registro con-titulo">
+            <div className="tarjeta-titulo">
+              <span>Producto</span>
+              <strong>
+                {fila.gastoFabricacion ? fila.nombre : (
+                  <a className="enlace" href={`/producto/${fila.productoId}`}>{fila.nombre}</a>
+                )}
+                {fila.detalle ? ` · ${fila.detalle}` : ""}
+              </strong>
+            </div>
+            <div className="tarjeta-columnas con-foto">
+              <dl>
+                <div>
+                  <dt>Fecha</dt>
+                  <dd className="fecha-celeste">{dia(fila.fecha)}</dd>
+                </div>
+                <div>
+                  <dt>Unidades x paquete</dt>
+                  <dd>{cantidad(fila.unidadesPorPaquete)}</dd>
+                </div>
+                <div>
+                  <dt>Paquetes</dt>
+                  <dd>{cantidad(fila.cantidadPaquetes)}</dd>
+                </div>
+              </dl>
+              <dl>
+                <div>
+                  <dt>Costo x paquete</dt>
+                  <dd>{moneda(fila.costoPorPaquete)}</dd>
+                </div>
+                <div>
+                  <dt>Costo total</dt>
+                  <dd className="pastilla-positiva">{moneda(fila.costoTotal)}</dd>
+                </div>
+                <div>
+                  <dt>Costo x unidad</dt>
+                  <dd className="pastilla-positiva">{moneda(fila.costoPorUnidad)}</dd>
+                </div>
+              </dl>
+              {fila.imagen ? <img className="foto" src={`/imagenes/${fila.imagen}`} alt="" /> : <span className="sin-foto">Sin foto</span>}
+            </div>
+            <div className="acciones-tarjeta">
+              <AccionesFila onEditar={() => abrirEditar(fila)} onEliminar={() => pedirEliminar(fila)} />
+            </div>
+          </article>
+        ))}
       </div>
 
       <dialog ref={dialogProducto} className="modal" onClick={(evento) => { if (evento.target === dialogProducto.current) dialogProducto.current?.close(); }}>
