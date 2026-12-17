@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { achicarImagen } from "../achicarImagen";
 import { AccionesFila } from "../components/AccionesFila";
 import { CambiarFoto } from "../components/CambiarFoto";
@@ -105,6 +105,103 @@ function TablaPublicaciones({
   );
 }
 
+function copiarTexto(valor: string, alCopiar: () => void) {
+  const respaldo = () => {
+    const area = document.createElement("textarea");
+    area.value = valor;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.left = "-9999px";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    area.remove();
+    return ok;
+  };
+  void navigator.clipboard.writeText(valor).then(alCopiar).catch(() => {
+    if (respaldo()) alCopiar();
+  });
+}
+
+function clasePastilla(valor: number): string {
+  if (valor > 0) return "pastilla-positiva";
+  if (valor < 0) return "pastilla-negativa";
+  return "pastilla-neutra";
+}
+
+function NumeroCopiable({ numero }: { numero: string | null }) {
+  const [aviso, setAviso] = useState("");
+  if (!numero) return "—";
+  return (
+    <button
+      type="button"
+      className="copiable"
+      onClick={() => copiarTexto(numero, () => {
+        setAviso("Copiado");
+        window.setTimeout(() => setAviso(""), 1500);
+      })}
+    >
+      {aviso || numero}
+    </button>
+  );
+}
+
+function Campos({ filas }: { filas: { etiqueta: string; valor: ReactNode; clase?: string }[] }) {
+  return (
+    <dl>
+      {filas.map((fila) => (
+        <div key={fila.etiqueta}>
+          <dt>{fila.etiqueta}</dt>
+          <dd className={fila.clase}>{fila.valor}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function TarjetasPublicaciones({
+  filas,
+  onEditar,
+  onEliminar,
+}: {
+  filas: FilaPublicacionDetalle[];
+  onEditar: (fila: FilaPublicacionDetalle) => void;
+  onEliminar: (fila: FilaPublicacionDetalle) => void;
+}) {
+  if (filas.length === 0) return <p>No hay publicaciones en esta cuenta.</p>;
+  return (
+    <div className="tarjetas-registros">
+      {filas.map((fila) => (
+        <article key={fila.id} className="tarjeta-registro con-titulo">
+          <div className="tarjeta-titulo">
+            <span>Título</span>
+            <strong>{fila.titulo || "—"}</strong>
+          </div>
+          <div className="tarjeta-columnas">
+            <Campos
+              filas={[
+                { etiqueta: "Número", valor: <NumeroCopiable numero={fila.numeroPublicacion} /> },
+                { etiqueta: "Pack venta", valor: cantidad(fila.unidadesPorPaqueteVenta), clase: "fecha-celeste" },
+                { etiqueta: "Precio publicado", valor: moneda(fila.precioPublicado) },
+              ]}
+            />
+            <Campos
+              filas={[
+                { etiqueta: "Total recibido", valor: moneda(fila.totalRecibido) },
+                { etiqueta: "Ganancia", valor: moneda(fila.ganancia) },
+                { etiqueta: "Ganancia / costo", valor: cantidad(fila.relacion), clase: clasePastilla(fila.relacion) },
+              ]}
+            />
+          </div>
+          <div className="acciones-tarjeta">
+            <AccionesFila onEditar={() => onEditar(fila)} onEliminar={() => onEliminar(fila)} />
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
 export function DetalleProducto({ id }: { id: string }) {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState("");
@@ -119,6 +216,7 @@ export function DetalleProducto({ id }: { id: string }) {
   const [subiendoFoto, setSubiendoFoto] = useState(false);
   const dialogCompra = useRef<HTMLDialogElement>(null);
   const dialogPublicacion = useRef<HTMLDialogElement>(null);
+  const dialogListaPublicaciones = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     obtenerProducto(id)
@@ -261,12 +359,17 @@ export function DetalleProducto({ id }: { id: string }) {
       <div className="cuerpo cuerpo-detalle">
       <div className="barra-grilla">
         <h2>Compras</h2>
-        <button type="button" className="boton" onClick={() => { setEditandoId(null); setCompra(compraVacia()); dialogCompra.current?.showModal(); }}>
-          + Nueva compra
-        </button>
+        <div className="barra-acciones">
+          <button type="button" className="boton solo-celular" onClick={() => dialogListaPublicaciones.current?.showModal()}>
+            Ver publicaciones
+          </button>
+          <button type="button" className="boton" onClick={() => { setEditandoId(null); setCompra(compraVacia()); dialogCompra.current?.showModal(); }}>
+            + Compra
+          </button>
+        </div>
       </div>
       <p className="nota">El costo por unidad sale del precio del paquete. El envío y el descuento del día se cargan en Compras del proveedor y no entran en este costo ni en la ganancia de la publicación.</p>
-      <div className="tabla-wrap tabla-compras tabla-ajusta">
+      <div className="tabla-wrap tabla-compras tabla-ajusta solo-escritorio">
         <table>
           <colgroup>
             <col className="col-fecha" />
@@ -330,10 +433,57 @@ export function DetalleProducto({ id }: { id: string }) {
           </tbody>
         </table>
       </div>
+      <div className="tarjetas-registros">
+        {compras.map((fila) => (
+          <article key={fila.id} className="tarjeta-registro">
+            <div className="tarjeta-columnas">
+              <Campos
+                filas={[
+                  { etiqueta: "Fecha", valor: dia(fila.fecha), clase: "fecha-celeste" },
+                  { etiqueta: "Proveedor", valor: fila.proveedor || "Sin asignar", clase: "pastilla-dorado" },
+                  { etiqueta: "Unidades por paquete", valor: cantidad(fila.unidadesPorPaquete) },
+                  { etiqueta: "Cantidad de paquetes", valor: cantidad(fila.cantidadPaquetes) },
+                ]}
+              />
+              <Campos
+                filas={[
+                  { etiqueta: "Costo por paquete", valor: moneda(fila.costoPorPaquete) },
+                  { etiqueta: "Costo total", valor: moneda(fila.costoTotal), clase: "pastilla-positiva" },
+                  { etiqueta: "Unidades totales", valor: cantidad(fila.unidadesTotales) },
+                  { etiqueta: "Costo por unidad", valor: moneda(fila.costoPorUnidad) },
+                ]}
+              />
+            </div>
+            <div className="acciones-tarjeta">
+            <AccionesFila
+              onEditar={() => {
+                setEditandoId(fila.id);
+                dialogCompra.current?.showModal();
+                setCompra({
+                  fecha: fila.fecha,
+                  proveedor: fila.proveedor || "",
+                  unidadesPorPaquete: String(fila.unidadesPorPaquete),
+                  cantidadPaquetes: String(fila.cantidadPaquetes),
+                  costoPorPaquete: String(fila.costoPorPaquete),
+                });
+              }}
+              onEliminar={() => {
+                if (!window.confirm("¿Eliminar esta compra?")) return;
+                setError("");
+                eliminarCompra(fila.id, id)
+                  .then(setDatos)
+                  .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudo eliminar la compra."));
+              }}
+            />
+            </div>
+          </article>
+        ))}
+      </div>
 
+      <div className="solo-escritorio">
       <div className="barra-grilla">
         <h2>Publicaciones en Mercado Libre</h2>
-        <button type="button" className="boton" onClick={() => abrirNuevaPublicacion(cuentaVista)}>+ Nueva publicación</button>
+        <button type="button" className="boton" onClick={() => abrirNuevaPublicacion(cuentaVista)}>+ Publicación</button>
       </div>
       <div className="publicaciones-cuentas">
         <div className="pestanas-cuenta" role="tablist">
@@ -346,9 +496,32 @@ export function DetalleProducto({ id }: { id: string }) {
           onEliminar={pedirEliminarPublicacion}
         />
       </div>
+      </div>
 
       {error && <p className="error">{error}</p>}
       </div>
+
+      <dialog ref={dialogListaPublicaciones} className="modal" onClick={(evento) => { if (evento.target === dialogListaPublicaciones.current) dialogListaPublicaciones.current?.close(); }}>
+        <div className="modal-contenido">
+          <div className="modal-cabeza">
+            <h3>Publicaciones</h3>
+            <button type="button" className="secundario" onClick={() => dialogListaPublicaciones.current?.close()}>Cerrar</button>
+          </div>
+          <div className="pestanas-cuenta" role="tablist">
+            <button type="button" role="tab" aria-selected={cuentaVista === "Alpodox"} className={cuentaVista === "Alpodox" ? "boton" : "texto"} onClick={() => setCuentaVista("Alpodox")}>Alpodox</button>
+            <button type="button" role="tab" aria-selected={cuentaVista === "ALP"} className={cuentaVista === "ALP" ? "boton" : "texto"} onClick={() => setCuentaVista("ALP")}>ALP</button>
+          </div>
+          <div className="barra-grilla">
+            <h2>{cuentaVista}</h2>
+            <button type="button" className="boton" onClick={() => abrirNuevaPublicacion(cuentaVista)}>+ Publicación</button>
+          </div>
+          <TarjetasPublicaciones
+            filas={cuentaVista === "Alpodox" ? publicacionesAlpodox : publicacionesAlp}
+            onEditar={abrirEditarPublicacion}
+            onEliminar={pedirEliminarPublicacion}
+          />
+        </div>
+      </dialog>
 
       <dialog ref={dialogCompra} className="modal" onClick={(evento) => { if (evento.target === dialogCompra.current) dialogCompra.current?.close(); }}>
       <form className="formulario modal-contenido" onSubmit={enviarCompra}>

@@ -74,14 +74,14 @@ export function ModalDevoluciones({
   return (
     <dialog ref={dialog} className="modal" onClick={(evento) => { if (evento.target === dialog.current) onCerrar(); }}>
       <form className="formulario modal-contenido" onSubmit={enviar}>
-        <header className="modal-cabeza">
+        <header className="modal-cabeza apilada">
           <h3>Devoluciones</h3>
           <p>
             {dia(gasto.fecha)} · {gasto.descripcion}. Lo puso {gasto.pagadoPor}. Total {moneda(gasto.total)}. Falta {moneda(pendiente)}.
           </p>
         </header>
         {error && <p className="error">{error}</p>}
-        <div className="tabla-wrap acotada">
+        <div className="tabla-wrap acotada solo-escritorio">
           <table>
             <thead>
               <tr>
@@ -118,6 +118,45 @@ export function ModalDevoluciones({
               ))}
             </tbody>
           </table>
+        </div>
+        <div className="tarjetas-registros">
+          {filas.length === 0 ? (
+            <p>Todavía no hay devoluciones de este gasto.</p>
+          ) : filas.map((fila) => (
+            <article key={fila.id} className="tarjeta-registro">
+              <div className="tarjeta-columnas">
+                <dl>
+                  <div>
+                    <dt>Fecha</dt>
+                    <dd className="fecha-celeste">{dia(fila.fecha)}</dd>
+                  </div>
+                </dl>
+                <dl>
+                  <div>
+                    <dt>Monto</dt>
+                    <dd className="pastilla-positiva">{moneda(fila.monto)}</dd>
+                  </div>
+                </dl>
+              </div>
+              <div className="tarjeta-nota">
+                <span>Nota</span>
+                <p>{fila.nota || "—"}</p>
+              </div>
+              <div className="acciones-tarjeta">
+                <button
+                  type="button"
+                  className="texto icono"
+                  aria-label="Editar"
+                  onClick={() => {
+                    setEditandoId(fila.id);
+                    setForm({ fecha: fila.fecha, monto: String(fila.monto), nota: fila.nota });
+                  }}
+                >
+                  <IconoEditar />
+                </button>
+              </div>
+            </article>
+          ))}
         </div>
         <div className="grilla">
           <label>

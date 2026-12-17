@@ -17,6 +17,19 @@ import {
   type ItemCatalogo,
 } from "../api";
 
+function Campos({ filas }: { filas: { etiqueta: string; valor: string; clase?: string }[] }) {
+  return (
+    <dl>
+      {filas.map((fila) => (
+        <div key={fila.etiqueta}>
+          <dt>{fila.etiqueta}</dt>
+          <dd className={fila.clase}>{fila.valor}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function dia(fecha: string): string {
   const [anio, mes, diaMes] = fecha.split("-");
   if (!anio || !mes || !diaMes) return fecha;
@@ -28,6 +41,13 @@ const vacio = { fecha: hoy(), categoria: "", descripcion: "", cantidad: "1", pre
 function totalPorPagador(lista: Gasto[], pagador: string): number {
   const clave = pagador.trim().toLowerCase();
   return lista.filter((gasto) => gasto.pagadoPor.trim().toLowerCase() === clave).reduce((suma, gasto) => suma + gasto.total, 0);
+}
+
+function pendientePorPersona(lista: Gasto[], persona: string): number {
+  const clave = persona.trim().toLowerCase();
+  return lista
+    .filter((gasto) => gasto.pagadoPor.trim().toLowerCase() === clave)
+    .reduce((suma, gasto) => suma + pendienteDevolver(gasto), 0);
 }
 
 function gastoAForm(gasto: Gasto) {
@@ -135,11 +155,13 @@ export function Gastos() {
     () => gastos.reduce((suma, gasto) => suma + pendienteDevolver(gasto), 0),
     [gastos],
   );
+  const devolverLeandro = useMemo(() => pendientePorPersona(gastos, "Leandro"), [gastos]);
+  const devolverCecilia = useMemo(() => pendientePorPersona(gastos, "Cecilia"), [gastos]);
 
   const deCompra = Boolean(editandoId && gastos.some((gasto) => gasto.id === editandoId && gasto.proveedorId));
 
   return (
-    <section className="pantalla">
+    <section className="pantalla lista-gastos">
       <header className="encabezado">
         <div className="titulo-accion">
           <div>
@@ -148,7 +170,7 @@ export function Gastos() {
               El total de cada fila es cantidad por precio unidad. La reinversión separa lo pagado por Alpodox y por ALP.
             </p>
           </div>
-          <button type="button" className="boton solo-celular" onClick={abrirNuevo}>+ Nuevo gasto</button>
+          <button type="button" className="boton solo-celular" onClick={abrirNuevo}>+ Gasto</button>
         </div>
         <div className="resumen">
           <article>
@@ -166,6 +188,14 @@ export function Gastos() {
           <article className="solo-escritorio">
             <span>Pendiente de devolver</span>
             <strong>{moneda(pendiente)}</strong>
+          </article>
+          <article>
+            <span>A devolver (Leandro)</span>
+            <strong>{moneda(devolverLeandro)}</strong>
+          </article>
+          <article>
+            <span>A devolver (Cecilia)</span>
+            <strong>{moneda(devolverCecilia)}</strong>
           </article>
         </div>
       </header>
@@ -191,15 +221,15 @@ export function Gastos() {
             </select>
           </label>
         </div>
-        <label>
-          Buscar
-          <input
-            value={texto}
-            onChange={(evento) => setTexto(evento.target.value)}
-            placeholder="Descripción"
-          />
-        </label>
-        <div className="filtros-acciones">
+        <div className="filtros-buscar">
+          <label>
+            Buscar
+            <input
+              value={texto}
+              onChange={(evento) => setTexto(evento.target.value)}
+              placeholder="Descripción"
+            />
+          </label>
           <button type="button" className="secundario" onClick={limpiarFiltros} disabled={!hayFiltros}>
             Limpiar filtros
           </button>
@@ -211,7 +241,7 @@ export function Gastos() {
           <h2>Movimientos</h2>
           <p className="nota nota-fija">Las filas que salen de una compra actualizan el monto con los productos, el descuento y el envío.</p>
         </div>
-        <button type="button" className="boton solo-escritorio" onClick={abrirNuevo}>+ Nuevo gasto</button>
+        <button type="button" className="boton solo-escritorio" onClick={abrirNuevo}>+ Gasto</button>
       </div>
 
       {error && <p className="error">{error}</p>}
@@ -226,7 +256,8 @@ export function Gastos() {
           </button>
         </p>
       ) : (
-        <div className="tabla-wrap">
+        <>
+        <div className="tabla-wrap solo-escritorio">
           <table>
             <thead>
               <tr>
@@ -296,6 +327,73 @@ export function Gastos() {
             </tbody>
           </table>
         </div>
+        <div className="tarjetas-registros">
+          {visibles.map((gasto) => {
+            const personal = generaDeuda(gasto);
+            return (
+              <article
+                key={gasto.id}
+                className={personal ? "tarjeta-registro con-titulo tarjeta-click" : "tarjeta-registro con-titulo"}
+                onClick={() => { if (personal) setDevolucion(gasto); }}
+              >
+                <div className="tarjeta-titulo">
+                  <span>Descripción</span>
+                  <strong>{gasto.descripcion}</strong>
+                </div>
+                <div className="tarjeta-columnas">
+                  <Campos
+                    filas={[
+                      { etiqueta: "Fecha", valor: dia(gasto.fecha), clase: "fecha-celeste" },
+                      { etiqueta: "Categoría", valor: gasto.categoria },
+                      { etiqueta: "Pagado por", valor: gasto.pagadoPor },
+                    ]}
+                  />
+                  <Campos
+                    filas={[
+                      { etiqueta: "Cantidad", valor: String(gasto.cantidad) },
+                      { etiqueta: "Precio unidad", valor: moneda(gasto.precio) },
+                      { etiqueta: "Total", valor: moneda(gasto.total), clase: "pastilla-positiva" },
+                      { etiqueta: "A devolver", valor: personal ? moneda(pendienteDevolver(gasto)) : "", clase: personal ? "pastilla-neutra" : undefined },
+                    ]}
+                  />
+                </div>
+                <div className="acciones-tarjeta" onClick={(evento) => evento.stopPropagation()}>
+                  <span className="acciones-fila">
+                    <button
+                      type="button"
+                      className="texto icono"
+                      aria-label="Editar"
+                      onClick={() => {
+                        setEditandoId(gasto.id);
+                        setForm(gastoAForm(gasto));
+                        dialog.current?.showModal();
+                      }}
+                    >
+                      <IconoEditar />
+                    </button>
+                    {!gasto.proveedorId && !gasto.deInsumo && (
+                      <button
+                        type="button"
+                        className="texto icono"
+                        aria-label="Eliminar"
+                        onClick={() => {
+                          if (!window.confirm("¿Eliminar este gasto?")) return;
+                          setError("");
+                          eliminarGasto(gasto.id)
+                            .then(aplicarResumen)
+                            .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudo eliminar el gasto."));
+                        }}
+                      >
+                        <IconoEliminar />
+                      </button>
+                    )}
+                  </span>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+        </>
       )}
 
       <dialog ref={dialog} className="modal" onClick={(evento) => { if (evento.target === dialog.current) cerrarModal(); }}>
@@ -319,14 +417,16 @@ export function Gastos() {
               Descripción
               <input value={form.descripcion} onChange={(evento) => setForm({ ...form, descripcion: evento.target.value })} required />
             </label>
-            <label>
-              Cantidad
-              <input inputMode="decimal" value={form.cantidad} onChange={(evento) => setForm({ ...form, cantidad: evento.target.value })} required readOnly={deCompra} />
-            </label>
-            <label>
-              Precio unidad
-              <input inputMode="decimal" value={form.precio} onChange={(evento) => setForm({ ...form, precio: evento.target.value })} required readOnly={deCompra} />
-            </label>
+            <div className="grilla pareja">
+              <label>
+                Cantidad
+                <input inputMode="decimal" value={form.cantidad} onChange={(evento) => setForm({ ...form, cantidad: evento.target.value })} required readOnly={deCompra} />
+              </label>
+              <label>
+                Precio unidad
+                <input inputMode="decimal" value={form.precio} onChange={(evento) => setForm({ ...form, precio: evento.target.value })} required readOnly={deCompra} />
+              </label>
+            </div>
             <SelectorCatalogo
               etiqueta="Pagado por"
               value={form.pagadoPor}

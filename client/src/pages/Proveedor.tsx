@@ -123,7 +123,7 @@ export function Proveedor({ nombre }: { nombre: string }) {
             <p>Cada tarjeta es un día de compra. Al abrirla ves el detalle de esa fecha, con una sola grilla.</p>
           </div>
           <div className="acciones">
-            <button type="button" className="boton boton-chico" onClick={abrirNueva}>+ Nueva compra</button>
+            <button type="button" className="boton boton-chico" onClick={abrirNueva}>+ Compra</button>
             <a className="secundario enlace" href="/proveedores">Volver</a>
           </div>
         </div>

@@ -259,6 +259,23 @@ export function pendienteDevolver(gasto: Pick<Gasto, "fecha" | "total" | "devuel
 export type Proveedor = {
   id: string;
   nombre: string;
+  mail?: string | null;
+  telefono?: string | null;
+  whatsapp?: string | null;
+  montoMinimo?: string | null;
+  aceptaTarjeta?: boolean | null;
+  tiempoEnvio?: string | null;
+  zona?: string | null;
+};
+
+export type ContactoProveedor = {
+  mail: string;
+  telefono: string;
+  whatsapp: string;
+  montoMinimo: string;
+  aceptaTarjeta: boolean | null;
+  tiempoEnvio: string;
+  zona: string;
 };
 
 export type ProveedorResumen = Proveedor & {
@@ -689,6 +706,17 @@ export async function renombrarProveedor(id: string, nombre: string): Promise<Pr
   });
   const cuerpo = (await respuesta.json()) as Proveedor & { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el proveedor.");
+  return cuerpo;
+}
+
+export async function guardarContactoProveedor(id: string, contacto: ContactoProveedor): Promise<Proveedor> {
+  const respuesta = await pedir(`/api/proveedores/${encodeURIComponent(id)}/contacto`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(contacto),
+  });
+  const cuerpo = (await respuesta.json()) as Proveedor & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el contacto.");
   return cuerpo;
 }
 

@@ -6,6 +6,23 @@ export type Proveedor = {
   id: string;
   nombre: string;
   eliminado?: boolean;
+  mail?: string | null;
+  telefono?: string | null;
+  whatsapp?: string | null;
+  montoMinimo?: string | null;
+  aceptaTarjeta?: boolean | null;
+  tiempoEnvio?: string | null;
+  zona?: string | null;
+};
+
+export type ContactoProveedor = {
+  mail: string | null;
+  telefono: string | null;
+  whatsapp: string | null;
+  montoMinimo: string | null;
+  aceptaTarjeta: boolean | null;
+  tiempoEnvio: string | null;
+  zona: string | null;
 };
 
 export type ProveedorResumen = Proveedor & {

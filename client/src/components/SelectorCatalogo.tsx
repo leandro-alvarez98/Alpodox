@@ -83,7 +83,7 @@ export function SelectorCatalogo({
         <button type="button" className="texto" onClick={() => setMostrarAlta(true)}>
           {textoAlta}
         </button>
-      ) : (
+      ) : crear ? (
         <div className="alta-proveedor">
           <label>
             {placeholderAlta}
@@ -104,7 +104,7 @@ export function SelectorCatalogo({
             Cancelar
           </button>
         </div>
-      )}
+      ) : null}
       {error && <p className="error">{error}</p>}
     </div>
   );

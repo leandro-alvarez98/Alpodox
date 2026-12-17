@@ -1,7 +1,7 @@
 import path from "node:path";
 import { costoBase, costoTotal, costoUnitarioPromedio, ganancia, relacionGanancia, totalInvertido, unidadesDeCompra } from "./calculos.js";
 import { BUCKET_FACTURAS, BUCKET_IMAGENES, sql, storage } from "./conexion.js";
-import type { BloqueProveedor, Compra, CompraInput, ConceptoFabricacion, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, Devolucion, Estadisticas, FacturaAdjunta, FilaCompraProveedor, FilaDashboard, FilaEstadistica, FilaPublicacionDetalle, Gasto, GastoFabricacion, GastoInput, InsumoCompraInput, ModoConceptoFabricacion, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, ProductoParaCompra, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
+import type { BloqueProveedor, Compra, CompraInput, ConceptoFabricacion, ContactoProveedor, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, Devolucion, Estadisticas, FacturaAdjunta, FilaCompraProveedor, FilaDashboard, FilaEstadistica, FilaPublicacionDetalle, Gasto, GastoFabricacion, GastoInput, InsumoCompraInput, ModoConceptoFabricacion, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, ProductoParaCompra, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
 
 const PROVEEDOR_SIN_ASIGNAR = "Sin asignar";
 const ETIQUETA_FABRICACION_PROPIA = "Fabricación propia";
@@ -253,7 +253,7 @@ export async function guardarEnvioCompra(
 export async function listarProveedoresResumen(): Promise<ProveedorResumen[]> {
   const [catalogo, todas, ajustes] = await Promise.all([
     sql<Proveedor[]>`
-      SELECT id, nombre FROM proveedores
+      SELECT id, nombre, mail, telefono, whatsapp, monto_minimo, acepta_tarjeta, tiempo_envio, zona FROM proveedores
       WHERE NOT eliminado AND lower(nombre) <> lower(${PROVEEDOR_SIN_ASIGNAR})
       ORDER BY lower(nombre) COLLATE "C"`,
     sql<{ proveedorId: string; fecha: string; cantidadPaquetes: number; costoPorPaquete: number }[]>`
@@ -274,6 +274,13 @@ export async function listarProveedoresResumen(): Promise<ProveedorResumen[]> {
     return {
       id: proveedor.id,
       nombre: proveedor.nombre,
+      mail: proveedor.mail ?? null,
+      telefono: proveedor.telefono ?? null,
+      whatsapp: proveedor.whatsapp ?? null,
+      montoMinimo: proveedor.montoMinimo ?? null,
+      aceptaTarjeta: proveedor.aceptaTarjeta ?? null,
+      tiempoEnvio: proveedor.tiempoEnvio ?? null,
+      zona: proveedor.zona ?? null,
       cantidadCompras: fechas.size,
       totalInvertido: totalInvertido(comprasProveedor) + totalAjustesEnFechas(ajustesProveedor, fechas),
     };
@@ -1240,6 +1247,43 @@ export async function renombrarProveedor(id: string, nombre: string): Promise<Pr
   }
   await sql`UPDATE proveedores SET nombre = ${texto} WHERE id = ${id}`;
   return { id, nombre: texto };
+}
+
+function textoContacto(valor: unknown): string | null {
+  const texto = String(valor ?? "").trim();
+  return texto || null;
+}
+
+function tarjetaContacto(valor: unknown): boolean | null {
+  if (valor === true || valor === "si") return true;
+  if (valor === false || valor === "no") return false;
+  return null;
+}
+
+export async function guardarContactoProveedor(id: string, entrada: ContactoProveedor): Promise<Proveedor> {
+  const [registro] = await sql<Proveedor[]>`SELECT id, nombre FROM proveedores WHERE id = ${id} AND NOT eliminado`;
+  if (!registro) throw new Error("No se encontró el proveedor.");
+  const contacto: ContactoProveedor = {
+    mail: textoContacto(entrada.mail),
+    telefono: textoContacto(entrada.telefono),
+    whatsapp: textoContacto(entrada.whatsapp),
+    montoMinimo: textoContacto(entrada.montoMinimo),
+    aceptaTarjeta: tarjetaContacto(entrada.aceptaTarjeta),
+    tiempoEnvio: textoContacto(entrada.tiempoEnvio),
+    zona: textoContacto(entrada.zona),
+  };
+  const [guardado] = await sql<Proveedor[]>`
+    UPDATE proveedores SET
+      mail = ${contacto.mail},
+      telefono = ${contacto.telefono},
+      whatsapp = ${contacto.whatsapp},
+      monto_minimo = ${contacto.montoMinimo},
+      acepta_tarjeta = ${contacto.aceptaTarjeta},
+      tiempo_envio = ${contacto.tiempoEnvio},
+      zona = ${contacto.zona}
+    WHERE id = ${id}
+    RETURNING id, nombre, mail, telefono, whatsapp, monto_minimo, acepta_tarjeta, tiempo_envio, zona`;
+  return guardado;
 }
 
 function modoConcepto(valor: string): ModoConceptoFabricacion {
