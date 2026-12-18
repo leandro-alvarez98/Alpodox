@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { abrirCuadro } from "../abrirCuadro";
 import { AccionesFila, IconoEditar, IconoEliminar } from "../components/AccionesFila";
 import { SelectorProveedor } from "../components/SelectorProveedor";
 import {
@@ -62,7 +63,7 @@ export function Proveedor({ nombre }: { nombre: string }) {
 
   function abrirNueva() {
     setFechaCompra(hoy());
-    dialog.current?.showModal();
+    abrirCuadro(dialog.current);
   }
 
   function irAlDetalle(evento: FormEvent) {
@@ -74,7 +75,7 @@ export function Proveedor({ nombre }: { nombre: string }) {
     setError("");
     setFechaEditada(fecha);
     setFechaNueva(fecha);
-    dialogFecha.current?.showModal();
+    abrirCuadro(dialogFecha.current);
   }
 
   function pedirConfirmarFecha(evento: FormEvent) {
@@ -187,7 +188,7 @@ export function Proveedor({ nombre }: { nombre: string }) {
         </div>
       </div>
 
-      <dialog ref={dialog} className="modal" onClick={(evento) => { if (evento.target === dialog.current) dialog.current?.close(); }}>
+      <dialog ref={dialog} className="modal" tabIndex={-1} onClick={(evento) => { if (evento.target === dialog.current) dialog.current?.close(); }}>
         <form className="formulario modal-contenido" onSubmit={irAlDetalle}>
           <fieldset>
             <legend>Nueva compra</legend>
@@ -205,7 +206,7 @@ export function Proveedor({ nombre }: { nombre: string }) {
         </form>
       </dialog>
 
-      <dialog ref={dialogFecha} className="modal" onClick={(evento) => { if (evento.target === dialogFecha.current) dialogFecha.current?.close(); }}>
+      <dialog ref={dialogFecha} className="modal" tabIndex={-1} onClick={(evento) => { if (evento.target === dialogFecha.current) dialogFecha.current?.close(); }}>
         <form className="formulario modal-contenido" onSubmit={pedirConfirmarFecha}>
           <fieldset>
             <legend>Editar compra</legend>
@@ -336,7 +337,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
       cantidadPaquetes: String(fila.cantidadPaquetes),
       costoPorPaquete: String(fila.costoPorPaquete),
     });
-    dialog.current?.showModal();
+    abrirCuadro(dialog.current);
   }
 
   async function enviar(evento: FormEvent) {
@@ -649,7 +650,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
         </form>
       </dialog>
 
-      <dialog ref={dialog} className="modal" onClick={(evento) => { if (evento.target === dialog.current) dialog.current?.close(); }}>
+      <dialog ref={dialog} className="modal" tabIndex={-1} onClick={(evento) => { if (evento.target === dialog.current) dialog.current?.close(); }}>
         <form className="formulario modal-contenido" onSubmit={(evento) => void enviar(evento)}>
           <fieldset>
             <legend>Editar compra</legend>

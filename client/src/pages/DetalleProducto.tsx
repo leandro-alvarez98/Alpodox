@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { abrirCuadro } from "../abrirCuadro";
 import { achicarImagen } from "../achicarImagen";
 import { AccionesFila } from "../components/AccionesFila";
 import { CambiarFoto } from "../components/CambiarFoto";
@@ -367,7 +368,7 @@ export function DetalleProducto({ id }: { id: string }) {
           <button type="button" className="boton solo-celular" onClick={() => dialogListaPublicaciones.current?.showModal()}>
             Ver publicaciones
           </button>
-          <button type="button" className="boton" onClick={() => { setEditandoId(null); setCompra(compraVacia()); dialogCompra.current?.showModal(); }}>
+          <button type="button" className="boton" onClick={() => { setEditandoId(null); setCompra(compraVacia()); abrirCuadro(dialogCompra.current); }}>
             + Compra
           </button>
         </div>
@@ -414,7 +415,7 @@ export function DetalleProducto({ id }: { id: string }) {
                   <AccionesFila
                     onEditar={() => {
                       setEditandoId(fila.id);
-                      dialogCompra.current?.showModal();
+                      abrirCuadro(dialogCompra.current);
                       setCompra({
                         fecha: fila.fecha,
                         proveedor: fila.proveedor || "",
@@ -462,7 +463,7 @@ export function DetalleProducto({ id }: { id: string }) {
             <AccionesFila
               onEditar={() => {
                 setEditandoId(fila.id);
-                dialogCompra.current?.showModal();
+                abrirCuadro(dialogCompra.current);
                 setCompra({
                   fecha: fila.fecha,
                   proveedor: fila.proveedor || "",
@@ -527,7 +528,7 @@ export function DetalleProducto({ id }: { id: string }) {
         </div>
       </dialog>
 
-      <dialog ref={dialogCompra} className="modal" onClick={(evento) => { if (evento.target === dialogCompra.current) dialogCompra.current?.close(); }}>
+      <dialog ref={dialogCompra} className="modal" tabIndex={-1} onClick={(evento) => { if (evento.target === dialogCompra.current) dialogCompra.current?.close(); }}>
       <form className="formulario modal-contenido" onSubmit={enviarCompra}>
         <fieldset>
           <legend>{editandoId ? "Editar compra" : "Nueva compra"}</legend>

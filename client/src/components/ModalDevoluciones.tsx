@@ -10,6 +10,7 @@ import {
   type Gasto,
   type ResumenGastos,
 } from "../api";
+import { abrirCuadro } from "../abrirCuadro";
 import { IconoEditar } from "./AccionesFila";
 
 function dia(fecha: string): string {
@@ -38,7 +39,7 @@ export function ModalDevoluciones({
   const pendiente = pendienteDevolver(gasto);
 
   useEffect(() => {
-    dialog.current?.showModal();
+    abrirCuadro(dialog.current);
   }, []);
 
   useEffect(() => {
@@ -72,7 +73,7 @@ export function ModalDevoluciones({
   }
 
   return (
-    <dialog ref={dialog} className="modal" onClick={(evento) => { if (evento.target === dialog.current) onCerrar(); }}>
+    <dialog ref={dialog} className="modal" tabIndex={-1} onClick={(evento) => { if (evento.target === dialog.current) onCerrar(); }}>
       <form className="formulario modal-contenido" onSubmit={enviar}>
         <header className="modal-cabeza apilada">
           <h3>Devoluciones</h3>

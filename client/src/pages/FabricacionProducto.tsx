@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { abrirCuadro } from "../abrirCuadro";
 import { achicarImagen } from "../achicarImagen";
 import { AccionesFila } from "../components/AccionesFila";
 import { CambiarFoto } from "../components/CambiarFoto";
@@ -370,7 +371,7 @@ export function FabricacionProducto({ id }: { id: string }) {
     setGastoTotal("");
     setGastoEnvase(datos.presentacion.id);
     cargarListasGasto();
-    dialogGasto.current?.showModal();
+    abrirCuadro(dialogGasto.current);
   }
 
   function abrirEditarGasto(fila: GastoFabricacion) {
@@ -381,7 +382,7 @@ export function FabricacionProducto({ id }: { id: string }) {
     setGastoTotal(String(fila.costoTotal));
     setGastoEnvase(fila.presentacionId ?? datos?.presentacion.id ?? "");
     cargarListasGasto();
-    dialogGasto.current?.showModal();
+    abrirCuadro(dialogGasto.current);
   }
 
   async function enviarGasto(evento: FormEvent) {
@@ -740,6 +741,7 @@ export function FabricacionProducto({ id }: { id: string }) {
       <dialog
         ref={dialogGasto}
         className="modal"
+        tabIndex={-1}
         onClick={(evento) => {
           if (evento.target === dialogGasto.current) dialogGasto.current?.close();
         }}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { abrirCuadro } from "../abrirCuadro";
 import { IconoEditar, IconoEliminar } from "../components/AccionesFila";
 import { ModalDevoluciones } from "../components/ModalDevoluciones";
 import { SelectorCatalogo } from "../components/SelectorCatalogo";
@@ -90,7 +91,7 @@ export function Gastos() {
   function abrirNuevo() {
     setEditandoId(null);
     setForm({ ...vacio, fecha: hoy() });
-    dialog.current?.showModal();
+    abrirCuadro(dialog.current);
   }
 
   function cerrarModal() {
@@ -298,7 +299,7 @@ export function Gastos() {
                         onClick={() => {
                           setEditandoId(gasto.id);
                           setForm(gastoAForm(gasto));
-                          dialog.current?.showModal();
+                          abrirCuadro(dialog.current);
                         }}
                       >
                         <IconoEditar />
@@ -366,7 +367,7 @@ export function Gastos() {
                       onClick={() => {
                         setEditandoId(gasto.id);
                         setForm(gastoAForm(gasto));
-                        dialog.current?.showModal();
+                        abrirCuadro(dialog.current);
                       }}
                     >
                       <IconoEditar />
@@ -396,7 +397,7 @@ export function Gastos() {
         </>
       )}
 
-      <dialog ref={dialog} className="modal" onClick={(evento) => { if (evento.target === dialog.current) cerrarModal(); }}>
+      <dialog ref={dialog} className="modal" tabIndex={-1} onClick={(evento) => { if (evento.target === dialog.current) cerrarModal(); }}>
         <form className="formulario modal-contenido" onSubmit={enviar}>
           <header className="modal-cabeza">
             <h3>{editandoId ? "Editar gasto" : "Nuevo gasto"}</h3>
