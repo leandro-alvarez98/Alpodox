@@ -52,6 +52,8 @@ export type BloqueProveedor = {
   total: number;
   tieneFactura: boolean;
   nombreFactura: string | null;
+  tieneCarrito: boolean;
+  nombreCarrito: string | null;
 };
 
 export type VistaProveedor = {
@@ -151,6 +153,7 @@ export type DetalleProducto = {
   unidadesTotales: number;
   totalInvertido: number;
   costoPaqueteVenta: number;
+  paquetesAVender: number | null;
 };
 
 export type Presentacion = {
@@ -426,6 +429,10 @@ function normalizarDetalleProducto(cuerpo: DetalleProducto): DetalleProducto {
   if (!cuerpo.id || !Array.isArray(cuerpo.compras) || !Array.isArray(cuerpo.publicaciones)) {
     throw new Error("La API devolvió un producto incompleto. Reiniciá el servidor (npm run dev).");
   }
+  const paquetesAVender =
+    typeof cuerpo.paquetesAVender === "number" && Number.isFinite(cuerpo.paquetesAVender)
+      ? cuerpo.paquetesAVender
+      : null;
   return {
     ...cuerpo,
     compras: cuerpo.compras,
@@ -433,6 +440,7 @@ function normalizarDetalleProducto(cuerpo: DetalleProducto): DetalleProducto {
       ...fila,
       cuenta: fila.cuenta === "ALP" ? "ALP" : "Alpodox",
     })),
+    paquetesAVender,
   };
 }
 

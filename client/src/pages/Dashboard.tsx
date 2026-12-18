@@ -277,22 +277,22 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
                 <span className="producto-datos">
                   <strong>{fila.nombre}</strong>
                   <span className="titulo-publicacion">{fila.titulo}</span>
-                  <span className="metricas-producto">
-                    <span>
-                      <small>Costo u.</small>
-                      <b className="fecha-celeste">{moneda(fila.costoPorUnidad)}</b>
-                    </span>
-                    <span>
-                      <small>Pack</small>
-                      <b className={sinPublicacion ? undefined : "pastilla-dorado"}>{sinPublicacion ? "—" : moneda(fila.costoPaqueteVenta)}</b>
-                    </span>
-                    <span>
-                      <small>Ganancia</small>
-                      <b className={sinPublicacion ? undefined : claseGanancia}>{sinPublicacion ? "—" : moneda(fila.ganancia)}</b>
-                    </span>
+                </span>
+                <span className="metricas-producto">
+                  <span>
+                    <small>Costo u.</small>
+                    <b className="fecha-celeste">{moneda(fila.costoPorUnidad)}</b>
+                  </span>
+                  <span>
+                    <small>Pack</small>
+                    <b className={sinPublicacion ? undefined : "pastilla-dorado"}>{sinPublicacion ? "—" : moneda(fila.costoPaqueteVenta)}</b>
+                  </span>
+                  <span>
+                    <small>Ganancia</small>
+                    <b className={sinPublicacion ? undefined : claseGanancia}>{sinPublicacion ? "—" : moneda(fila.ganancia)}</b>
                   </span>
                 </span>
-                <span className="acciones-fila" onClick={(evento) => evento.preventDefault()}>
+                <span className="acciones-tarjeta" onClick={(evento) => evento.preventDefault()}>
                   <AccionesFila
                     onEditar={() => abrirEditar(fila)}
                     onEliminar={() => void pedirEliminar(fila)}

@@ -224,6 +224,8 @@ export type DetalleProducto = {
   unidadesTotales: number;
   totalInvertido: number;
   costoPaqueteVenta: number;
+  /** Unidades totales / pack de la publicación principal. Null si no hay pack. */
+  paquetesAVender: number | null;
 };
 
 export type Gasto = {
@@ -313,6 +315,8 @@ export type BloqueProveedor = {
   total: number;
   tieneFactura: boolean;
   nombreFactura: string | null;
+  tieneCarrito: boolean;
+  nombreCarrito: string | null;
 };
 
 export type VistaProveedor = {

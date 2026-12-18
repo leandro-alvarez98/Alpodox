@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AccionesFila, IconoEditar, IconoEliminar } from "../components/AccionesFila";
 import { SelectorProveedor } from "../components/SelectorProveedor";
 import {
@@ -16,8 +16,11 @@ import {
   hoy,
   moneda,
   obtenerProveedor,
+  quitarCarritoDia,
   quitarFacturaDia,
+  subirCarritoDia,
   subirFacturaDia,
+  urlCarritoDia,
   urlFacturaDia,
   type CompraForm,
   type FilaCompraProveedor,
@@ -255,6 +258,9 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
   const [subiendoFactura, setSubiendoFactura] = useState(false);
   const [facturaAdjuntada, setFacturaAdjuntada] = useState(false);
   const [errorFactura, setErrorFactura] = useState("");
+  const [subiendoCarrito, setSubiendoCarrito] = useState(false);
+  const [carritoAdjuntado, setCarritoAdjuntado] = useState(false);
+  const [errorCarrito, setErrorCarrito] = useState("");
   const [catalogo, setCatalogo] = useState<ProductoParaCompra[]>([]);
   const [productoId, setProductoId] = useState("");
   const [unidades, setUnidades] = useState("");
@@ -406,6 +412,34 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
       .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudo quitar la factura."));
   }
 
+  async function adjuntarCarrito(archivo: File | undefined) {
+    if (!archivo) return;
+    setError("");
+    setErrorCarrito("");
+    setCarritoAdjuntado(false);
+    setSubiendoCarrito(true);
+    try {
+      await subirCarritoDia(nombre, fecha, archivo);
+      setCarritoAdjuntado(true);
+      recargar();
+    } catch {
+      setCarritoAdjuntado(false);
+      setErrorCarrito("No se pudo adjuntar la foto del carrito.");
+    } finally {
+      setSubiendoCarrito(false);
+    }
+  }
+
+  function pedirQuitarCarrito() {
+    if (!window.confirm("¿Quitar la foto del carrito?")) return;
+    setError("");
+    setErrorCarrito("");
+    setCarritoAdjuntado(false);
+    quitarCarritoDia(nombre, fecha)
+      .then(() => recargar())
+      .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudo quitar la foto del carrito."));
+  }
+
   function pedirEliminar(fila: FilaCompraProveedor) {
     if (!window.confirm("¿Eliminar esta compra?")) return;
     setError("");
@@ -424,7 +458,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
   const volver = `/proveedor/${encodeURIComponent(datos.proveedor)}`;
 
   return (
-    <section className="pantalla">
+    <section className="pantalla lista-compra-dia">
       <header className="encabezado">
         <div>
           <h1>Compra del {dia(fecha)} en {datos.proveedor}</h1>
@@ -461,11 +495,22 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
             onAdjuntar={(archivo) => void adjuntarFactura(archivo)}
             onQuitar={pedirQuitarFactura}
           />
+          <CarritoDia
+            proveedor={datos.proveedor}
+            fecha={fecha}
+            tieneCarrito={bloque.tieneCarrito}
+            nombreCarrito={bloque.nombreCarrito}
+            subiendo={subiendoCarrito}
+            onAdjuntar={(archivo) => void adjuntarCarrito(archivo)}
+            onQuitar={pedirQuitarCarrito}
+          />
         </form>
       )}
 
       {facturaAdjuntada && <p className="ok">Adjuntada correctamente.</p>}
       {errorFactura && <p className="error">{errorFactura}</p>}
+      {carritoAdjuntado && <p className="ok">Foto del carrito adjuntada.</p>}
+      {errorCarrito && <p className="error">{errorCarrito}</p>}
 
       <div className="barra-grilla">
         <h2>Productos</h2>
@@ -613,7 +658,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
                 Fecha
                 <input type="date" value={compra.fecha} onChange={(evento) => setCompra({ ...compra, fecha: evento.target.value })} required />
               </label>
-              <SelectorProveedor value={compra.proveedor} onChange={(proveedor) => setCompra({ ...compra, proveedor })} />
+              <SelectorProveedor value={compra.proveedor} permitirAlta={false} onChange={(proveedor) => setCompra({ ...compra, proveedor })} />
               <label>
                 {editandoGasto ? "Cantidad" : "Unidades por paquete"}
                 <input inputMode="decimal" value={compra.unidadesPorPaquete} onChange={(evento) => setCompra({ ...compra, unidadesPorPaquete: evento.target.value })} required />
@@ -696,6 +741,72 @@ function FacturaDia({
   );
 }
 
+function CarritoDia({
+  proveedor,
+  fecha,
+  tieneCarrito,
+  nombreCarrito,
+  subiendo,
+  onAdjuntar,
+  onQuitar,
+}: {
+  proveedor: string;
+  fecha: string;
+  tieneCarrito: boolean;
+  nombreCarrito: string | null;
+  subiendo: boolean;
+  onAdjuntar: (archivo: File | undefined) => void;
+  onQuitar: () => void;
+}) {
+  const archivo = useRef<HTMLInputElement>(null);
+  return (
+    <div className="factura-dia">
+      <input
+        ref={archivo}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(evento) => {
+          onAdjuntar(evento.target.files?.[0]);
+          evento.target.value = "";
+        }}
+      />
+      <button type="button" className="texto" disabled={subiendo} onClick={() => archivo.current?.click()}>
+        {subiendo ? "Subiendo…" : "Carrito"}
+      </button>
+      {tieneCarrito && (
+        <>
+          <a className="texto enlace" href={urlCarritoDia(proveedor, fecha)} target="_blank" rel="noreferrer" title={nombreCarrito ?? undefined}>
+            Ver carrito
+          </a>
+          <button type="button" className="texto" onClick={onQuitar}>Quitar carrito</button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function CeldaFoto({ imagen, children }: { imagen: string | null; children: ReactNode }) {
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  if (!imagen) return <td>{children}</td>;
+  return (
+    <td
+      className="celda-foto-hover"
+      onMouseEnter={(evento) => {
+        const caja = evento.currentTarget.getBoundingClientRect();
+        const ancho = 112;
+        const x = caja.right + 8 + ancho > window.innerWidth ? Math.max(8, caja.left - ancho - 8) : caja.right + 8;
+        const y = Math.min(caja.top, window.innerHeight - ancho - 8);
+        setPos({ x, y });
+      }}
+      onMouseLeave={() => setPos(null)}
+    >
+      {children}
+      {pos && <img className="foto-hover" src={`/imagenes/${imagen}`} alt="" style={{ left: pos.x, top: pos.y }} />}
+    </td>
+  );
+}
+
 function Fila({
   fila,
   onEditar,
@@ -705,19 +816,15 @@ function Fila({
   onEditar: () => void;
   onEliminar: () => void;
 }) {
+  const abreProducto = !fila.gastoFabricacion && Boolean(fila.productoId);
   return (
-    <tr>
+    <tr
+      className={abreProducto ? "fila-click" : undefined}
+      onClick={abreProducto ? () => { window.location.href = `/producto/${fila.productoId}`; } : undefined}
+    >
       <td>{dia(fila.fecha)}</td>
-      <td>
-        {fila.gastoFabricacion ? (
-          fila.nombre
-        ) : (
-          <a className="enlace" href={`/producto/${fila.productoId}`} onClick={(evento) => evento.stopPropagation()}>
-            {fila.nombre}
-          </a>
-        )}
-      </td>
-      <td>{fila.detalle}</td>
+      <CeldaFoto imagen={fila.imagen}>{fila.nombre}</CeldaFoto>
+      <CeldaFoto imagen={fila.imagen}>{fila.detalle}</CeldaFoto>
       <td>{cantidad(fila.unidadesPorPaquete)}</td>
       <td>{cantidad(fila.cantidadPaquetes)}</td>
       <td>{moneda(fila.costoPorPaquete)}</td>
@@ -727,7 +834,7 @@ function Fila({
       <td>{celda(fila.paquetesPosibles)}</td>
       <td>{celda(fila.unidadesPorPaqueteVenta)}</td>
       <td>{celda(fila.costoBase, true)}</td>
-      <td>
+      <td className="celda-acciones" onClick={(evento) => evento.stopPropagation()}>
         <AccionesFila onEditar={onEditar} onEliminar={onEliminar} />
       </td>
     </tr>

@@ -350,6 +350,10 @@ export function DetalleProducto({ id }: { id: string }) {
             <strong>{Number.isFinite(datos.costoPaqueteVenta) && datos.costoPaqueteVenta > 0 ? moneda(datos.costoPaqueteVenta) : "—"}</strong>
           </article>
           <article>
+            <span>Paquetes a vender</span>
+            <strong>{datos.paquetesAVender != null && Number.isFinite(datos.paquetesAVender) ? cantidad(datos.paquetesAVender) : "—"}</strong>
+          </article>
+          <article>
             <span>Total invertido</span>
             <strong>{Number.isFinite(datos.totalInvertido) ? moneda(datos.totalInvertido) : "—"}</strong>
           </article>

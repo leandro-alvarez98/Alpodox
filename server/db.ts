@@ -204,12 +204,12 @@ async function listarCompras(filtro: { productoId?: string; proveedorId?: string
     ORDER BY c.fecha DESC, c.orden DESC`)];
 }
 
-type AjusteDia = { costo: number; descuento: number; facturaPath: string | null };
+type AjusteDia = { costo: number; descuento: number; facturaPath: string | null; carritoPath: string | null };
 
 async function ajustesPorProveedor(proveedorId: string): Promise<Map<string, AjusteDia>> {
-  const filas = await sql<{ fecha: string; costo: number; descuento: number; facturaPath: string | null }[]>`
-    SELECT fecha, costo, descuento, factura_path FROM envios_compra WHERE proveedor_id = ${proveedorId}`;
-  return new Map(filas.map((fila) => [fila.fecha, { costo: Number(fila.costo), descuento: Number(fila.descuento), facturaPath: fila.facturaPath }]));
+  const filas = await sql<{ fecha: string; costo: number; descuento: number; facturaPath: string | null; carritoPath: string | null }[]>`
+    SELECT fecha, costo, descuento, factura_path, carrito_path FROM envios_compra WHERE proveedor_id = ${proveedorId}`;
+  return new Map(filas.map((fila) => [fila.fecha, { costo: Number(fila.costo), descuento: Number(fila.descuento), facturaPath: fila.facturaPath, carritoPath: fila.carritoPath }]));
 }
 
 function totalAjustesEnFechas(ajustes: Map<string, AjusteDia>, fechas: Iterable<string>): number {
@@ -595,14 +595,17 @@ export async function detalleProducto(id: string): Promise<DetalleProducto | nul
   const lista = comprasProducto.map(filaCompra);
   const costoPorUnidad = costoUnitarioPromedio(comprasProducto);
   const principal = publicacionPrincipal(publicaciones);
+  const unidadesTotales = lista.reduce((suma, compra) => suma + compra.unidadesTotales, 0);
+  const pack = principal?.unidadesPorPaqueteVenta ?? 0;
   return {
     ...producto,
     origen,
     compras: lista,
     publicaciones: filasPublicacion(publicaciones, costoPorUnidad),
-    unidadesTotales: lista.reduce((suma, compra) => suma + compra.unidadesTotales, 0),
+    unidadesTotales,
     totalInvertido: lista.reduce((suma, compra) => suma + compra.costoTotal, 0),
     costoPaqueteVenta: principal ? costoBase(costoPorUnidad, principal.unidadesPorPaqueteVenta) : 0,
+    paquetesAVender: principal && pack > 0 ? unidadesTotales / pack : null,
   };
 }
 
@@ -811,7 +814,7 @@ export async function vistaProveedor(nombre: string): Promise<VistaProveedor> {
 
   const bloques: BloqueProveedor[] = [...porFecha.entries()]
     .map(([fecha, filas]) => {
-      const ajuste = ajustes.get(fecha) ?? { costo: 0, descuento: 0, facturaPath: null };
+      const ajuste = ajustes.get(fecha) ?? { costo: 0, descuento: 0, facturaPath: null, carritoPath: null };
       const mercaderia = filas.reduce((suma, fila) => suma + fila.costoTotal, 0);
       return {
         fecha,
@@ -821,6 +824,8 @@ export async function vistaProveedor(nombre: string): Promise<VistaProveedor> {
         total: mercaderia - ajuste.descuento + ajuste.costo,
         tieneFactura: Boolean(ajuste.facturaPath),
         nombreFactura: ajuste.facturaPath ? path.basename(ajuste.facturaPath) : null,
+        tieneCarrito: Boolean(ajuste.carritoPath),
+        nombreCarrito: ajuste.carritoPath ? nombreVisibleFactura(ajuste.carritoPath) : null,
       };
     })
     .sort((a, b) => b.fecha.localeCompare(a.fecha));

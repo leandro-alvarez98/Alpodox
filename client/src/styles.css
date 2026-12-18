@@ -341,6 +341,18 @@ thead th:last-child { border-top-right-radius: 11px; }
 }
 
 .foto { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; background: #eee; }
+.foto-hover {
+  position: fixed;
+  z-index: 30;
+  width: 112px;
+  height: 112px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #eee;
+  border: 1px solid var(--borde);
+  box-shadow: 0 8px 24px rgba(15, 61, 58, 0.18);
+  pointer-events: none;
+}
 .foto-grande { width: 84px; height: 84px; }
 .producto-cabeza { display: flex; gap: 14px; align-items: center; }
 .foto-producto { display: flex; flex-direction: row; align-items: center; gap: 6px; }
@@ -591,6 +603,11 @@ button.copiable {
   gap: 4px;
 }
 
+.producto-datos strong,
+.titulo-publicacion {
+  padding-right: 58px;
+}
+
 .titulo-publicacion {
   color: var(--muted);
   font-size: 0.82rem;
@@ -601,8 +618,10 @@ button.copiable {
 }
 
 .metricas-producto {
+  flex: 1 0 100%;
   display: flex;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .metricas-producto span {
@@ -610,6 +629,10 @@ button.copiable {
   flex-direction: column;
   gap: 1px;
   min-width: 0;
+}
+
+.metricas-producto b {
+  white-space: nowrap;
 }
 
 .metricas-producto small {
@@ -702,9 +725,11 @@ button.copiable {
 .grilla > .grilla.pareja { grid-column: 1 / -1; }
 
 .tarjeta-producto {
+  position: relative;
   flex-direction: row;
-  align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 12px;
 }
 
 .tarjeta-producto strong { flex: none; }
@@ -791,6 +816,7 @@ button.tacho { padding: 4px; line-height: 0; }
 .envio-dia {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
   margin: 0 0 8px;
@@ -932,7 +958,8 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .filtros-acciones .alta-derecha { margin-left: 0; }
   .pantalla:has(.lista-dashboard),
   .pantalla.lista-gastos,
-  .pantalla.lista-facturas { overflow: auto; }
+  .pantalla.lista-facturas,
+  .pantalla.lista-compra-dia { overflow: auto; }
   .lista-dashboard { flex: none; overflow: visible; }
   .nav-pc { display: none; }
   .filtros, .grilla, .grilla.dos { grid-template-columns: 1fr; }
