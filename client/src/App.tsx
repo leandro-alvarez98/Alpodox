@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cerrarSesion, EVENTO_SESION_VENCIDA, haySesion } from "./api";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { guardarPreferencia, leerPreferencia, resolverTema, type PreferenciaTema } from "./tema";
 import { Dashboard } from "./pages/Dashboard";
 import { DetalleProducto } from "./pages/DetalleProducto";
 import { Etiquetas } from "./pages/Etiquetas";
@@ -65,8 +66,12 @@ export function App() {
   const [, tick] = useState(0);
   const [sesion, setSesion] = useState<EstadoSesion>("verificando");
   const [menuSesion, setMenuSesion] = useState(false);
+  const [menuTema, setMenuTema] = useState(false);
   const [menuNav, setMenuNav] = useState(false);
+  const [preferenciaTema, setPreferenciaTema] = useState<PreferenciaTema>(() => leerPreferencia());
+  const [temaResuelto, setTemaResuelto] = useState(() => resolverTema(leerPreferencia()));
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuTemaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const alCambiar = () => tick((n) => n + 1);
@@ -91,6 +96,31 @@ export function App() {
     document.addEventListener("pointerdown", cerrar);
     return () => document.removeEventListener("pointerdown", cerrar);
   }, [menuSesion]);
+
+  useEffect(() => {
+    if (!menuTema) return;
+    function cerrar(evento: PointerEvent) {
+      if (!menuTemaRef.current?.contains(evento.target as Node)) setMenuTema(false);
+    }
+    document.addEventListener("pointerdown", cerrar);
+    return () => document.removeEventListener("pointerdown", cerrar);
+  }, [menuTema]);
+
+  useEffect(() => {
+    const medio = window.matchMedia("(prefers-color-scheme: dark)");
+    const alCambiarSistema = () => {
+      if (leerPreferencia() === "sistema") setTemaResuelto(resolverTema("sistema"));
+    };
+    medio.addEventListener("change", alCambiarSistema);
+    return () => medio.removeEventListener("change", alCambiarSistema);
+  }, []);
+
+  function elegirTema(preferencia: PreferenciaTema) {
+    guardarPreferencia(preferencia);
+    setPreferenciaTema(preferencia);
+    setTemaResuelto(resolverTema(preferencia));
+    setMenuTema(false);
+  }
 
   async function salir() {
     await cerrarSesion();
@@ -122,6 +152,8 @@ export function App() {
           onClick={(evento) => {
             if (!window.matchMedia("(max-width: 800px)").matches) return;
             evento.preventDefault();
+            setMenuTema(false);
+            setMenuSesion(false);
             setMenuNav((abierto) => !abierto);
           }}
         >
@@ -149,17 +181,57 @@ export function App() {
         <a className="nav-pc" href="/parametrias" aria-current={ruta === "/parametrias" ? "page" : undefined}>Parametrías</a>
         <a className="nav-pc" href="/etiquetas" aria-current={ruta === "/etiquetas" ? "page" : undefined}>Recortar etiquetas</a>
         <a className="nav-pc" href="/videos" aria-current={ruta === "/videos" ? "page" : undefined}>Corregir videos</a>
-        <div className="menu-sesion" ref={menuRef}>
-          <button className="texto icono" type="button" aria-label="Cuenta" aria-expanded={menuSesion} onClick={() => setMenuSesion((abierto) => !abierto)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5v-2H5V5h5V3zm3.3 4.3 1.4 1.4L12.4 11H21v2h-8.6l2.3 2.3-1.4 1.4L8.6 12l4.7-4.7z" />
-            </svg>
-          </button>
-          {menuSesion && (
-            <div className="panel">
-              <button className="texto" type="button" onClick={() => void salir()}>Cerrar sesión</button>
-            </div>
-          )}
+        <div className="acciones-barra">
+          <div className="menu-tema" ref={menuTemaRef}>
+            <button
+              className="texto icono"
+              type="button"
+              aria-label="Apariencia"
+              aria-expanded={menuTema}
+              onClick={() => {
+                setMenuSesion(false);
+                setMenuTema((abierto) => !abierto);
+              }}
+            >
+              {temaResuelto === "oscuro" ? (
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0-5h1.5v3H12V2zm0 17h1.5v3H12v-3zM2 11h3v1.5H2V11zm17 0h3v1.5h-3V11zM4.2 4.2l2.1 2.1-1.1 1.1-2.1-2.1 1.1-1.1zm14.5 14.5 2.1 2.1-1.1 1.1-2.1-2.1 1.1-1.1zM19.8 4.2l1.1 1.1-2.1 2.1-1.1-1.1 2.1-2.1zM6.3 17.6l1.1 1.1-2.1 2.1-1.1-1.1 2.1-2.1z" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12.1 3a9 9 0 1 0 8.9 10.4A7 7 0 0 1 12.1 3z" />
+                </svg>
+              )}
+            </button>
+            {menuTema && (
+              <div className="panel" role="menu" aria-label="Apariencia">
+                <button className="texto" type="button" role="menuitemradio" aria-checked={preferenciaTema === "sistema"} onClick={() => elegirTema("sistema")}>Seguir el sistema</button>
+                <button className="texto" type="button" role="menuitemradio" aria-checked={preferenciaTema === "claro"} onClick={() => elegirTema("claro")}>Claro</button>
+                <button className="texto" type="button" role="menuitemradio" aria-checked={preferenciaTema === "oscuro"} onClick={() => elegirTema("oscuro")}>Nocturno</button>
+              </div>
+            )}
+          </div>
+          <div className="menu-sesion" ref={menuRef}>
+            <button
+              className="texto icono"
+              type="button"
+              aria-label="Cuenta"
+              aria-expanded={menuSesion}
+              onClick={() => {
+                setMenuTema(false);
+                setMenuSesion((abierto) => !abierto);
+              }}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5v-2H5V5h5V3zm3.3 4.3 1.4 1.4L12.4 11H21v2h-8.6l2.3 2.3-1.4 1.4L8.6 12l4.7-4.7z" />
+              </svg>
+            </button>
+            {menuSesion && (
+              <div className="panel">
+                <button className="texto" type="button" onClick={() => void salir()}>Cerrar sesión</button>
+              </div>
+            )}
+          </div>
         </div>
       </nav>
       <main>

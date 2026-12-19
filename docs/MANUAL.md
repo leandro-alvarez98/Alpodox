@@ -6,6 +6,8 @@ Documento de producto: qué hace cada pantalla y para qué sirve. Actualizarlo c
 
 La página es la app. Sin contraseña se ve el ingreso, con la marca de Alpodox de fondo (productos y servicios podológicos). La vidriera de productos está en Tienda Nube. **Entrar** pide la contraseña compartida, la misma para todos los que usan el sistema, y la sesión queda abierta 30 días. Con la sesión abierta, el menú lleva a Productos, proveedores, gastos y el resto. `/` y `/catalogo` abren Productos si ya hay sesión. El ícono de puerta, al final del menú, abre **Cerrar sesión** y la cierra en ese dispositivo.
 
+El modo nocturno baja el brillo de fondos, tablas y formularios para leer mucho rato en el celular o en la PC. Si no elegiste nada, sigue el modo oscuro del sistema. El ícono de luna o sol, al lado de la cuenta, abre **Seguir el sistema**, **Claro** y **Nocturno**. La elección queda en ese dispositivo. En el ingreso no hay barra: igual se aplica lo que quedó guardado o el sistema.
+
 En el celular se instala como app: en el navegador, **Agregar a pantalla de inicio** (en iPhone, el botón Compartir). Queda con ícono propio y se abre sin la barra del navegador. En esa pantalla no aparecen **Recortar etiquetas** ni **Corregir videos**: esas dos se usan en la computadora.
 
 ## Dónde viven los datos
@@ -125,7 +127,7 @@ Para mantener las listas que el resto de las pantallas solo elige: categorías d
 
 ## Navegación en el celular
 
-En el celular la barra de arriba muestra la marca **Alpodox** y la cuenta. Tocás Alpodox y se abre un menú desde la izquierda con todas las pantallas, incluida **A devolver**. Tocás un destino, el fondo o de nuevo la marca y se cierra. En el escritorio los enlaces siguen en la barra.
+En el celular la barra de arriba muestra la marca **Alpodox**, el ícono de apariencia y la cuenta. Tocás Alpodox y se abre un menú desde la izquierda con todas las pantallas, incluida **A devolver**. Tocás un destino, el fondo o de nuevo la marca y se cierra. En el escritorio los enlaces siguen en la barra. El modo nocturno se cambia con el mismo ícono, en el celular y en la PC.
 
 ## Recortar etiquetas
 
