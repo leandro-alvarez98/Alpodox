@@ -4,7 +4,7 @@ Documento de producto: qué hace cada pantalla y para qué sirve. Actualizarlo c
 
 ## Acceso
 
-La página es la app. Sin contraseña se ve el ingreso, con la marca de Alpodox de fondo (productos y servicios podológicos). La vidriera de productos está en Tienda Nube. **Entrar** pide la contraseña compartida, la misma para todos los que usan el sistema, y la sesión queda abierta 30 días. Con la sesión abierta, el menú lleva a Productos, proveedores, gastos, Tienda Nube y el resto. `/` y `/catalogo` abren Productos si ya hay sesión. El ícono de puerta, al final del menú, abre **Cerrar sesión** y la cierra en ese dispositivo.
+La página es la app. Sin contraseña se ve el ingreso, con la marca de Alpodox de fondo (productos y servicios podológicos). La vidriera de productos está en Tienda Nube. **Entrar** pide la contraseña compartida, la misma para todos los que usan el sistema, y la sesión queda abierta 30 días. Con la sesión abierta, el menú lleva a Productos, proveedores, gastos, Tienda Nube, Mercado Libre, Stock y el resto. `/` y `/catalogo` abren Productos si ya hay sesión. El ícono de puerta, al final del menú, abre **Cerrar sesión** y la cierra en ese dispositivo.
 
 El modo nocturno baja el brillo de fondos, tablas y formularios para leer mucho rato en el celular o en la PC. Si no elegiste nada, sigue el modo oscuro del sistema. El ícono de luna o sol, al lado de la cuenta, abre **Seguir el sistema**, **Claro** y **Nocturno**. La elección queda en ese dispositivo. En el ingreso no hay barra: igual se aplica lo que quedó guardado o el sistema.
 
@@ -121,7 +121,15 @@ Los vástagos de Temu ya están en el catálogo. Un día de compra en Temu gener
 
 ## Tienda Nube (`/tiendanube`)
 
-Para confirmar que Alpodox ya tiene permiso para leer la tienda. No sirve para cargar stock ni pedidos: eso viene después. Si la conexión está hecha, muestra el nombre de la tienda y los productos que hay cargados ahí. Si todavía no se autorizó la app, lo dice. La autorización se hace desde el administrador de Tienda Nube; el permiso queda guardado en el servidor y no se ve en esta pantalla.
+Para confirmar que Alpodox ya tiene permiso para leer la tienda. El stock vendible no se carga acá: se cuenta y se vincula en Stock. Si la conexión está hecha, muestra el nombre de la tienda y los productos que hay cargados ahí. Si todavía no se autorizó la app, lo dice. La autorización se hace desde el administrador de Tienda Nube; el permiso queda guardado en el servidor y no se ve en esta pantalla.
+
+## Mercado Libre (`/mercadolibre`)
+
+Para confirmar que Alpodox ya puede leer las cuentas **Alpodox** y **ALP**. El stock vendible no se carga acá: está en Stock. Si la aplicación de Mercado Libre todavía no fue autorizada, o falta el secreto en el servidor, lo dice y no deja conectar. Cuando está operativa, cada cuenta tiene **Conectar** o **Reconectar**: hay que entrar con el usuario administrador de esa cuenta, no con un colaborador. El permiso queda guardado en el servidor y no se ve en esta pantalla. Si una cuenta ya está conectada, se leen sus publicaciones con el stock real, se indica si el aviso es Full o de stock propio, y se marca si ese número ya está cargado en Alpodox.
+
+## Stock (`/stock`)
+
+Para tener un solo número de unidades por producto. Ese pozo alimenta las publicaciones de stock propio de Alpodox y ALP, y Tienda Nube. El stock de Full lo maneja el depósito de Mercado Libre: se puede ver en Mercado Libre y no se pisa desde esta pantalla. Una venta Full no descuenta el stock local. Una venta de stock propio o de Tienda Nube sí descuenta unidades y actualiza los otros avisos de stock propio. El lápiz carga el conteo y, si hace falta, vincula la variante de Tienda Nube. El pack de cada publicación de Mercado Libre ya está en el producto: el aviso recibe packs enteros, no unidades sueltas. Los productos de fabricación también se cuentan a mano; no se infieren de los insumos. Para que una venta de la tienda descuente stock, Tienda Nube tiene que avisar a `https://alpodox.vercel.app/api/tiendanube/webhooks/pedidos`.
 
 ## Parametrías
 

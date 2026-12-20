@@ -9,6 +9,8 @@ import { actualizarCategoriaGasto, actualizarCompra, actualizarCostoFabricacion,
 import { soltarConexion } from "./conexion.js";
 import { abrirSesion, cerrarSesion, claveCorrecta, exigirSesion, haySesion } from "./sesion.js";
 import { borrarConexion, canjearCodigo, firmaWebhookValida, leerTiendaYProductos, paginaConexion } from "./tiendanube.js";
+import { canjearCodigo as canjearCodigoMl, esCuentaMl, leerEstado, leerPublicaciones as leerPublicacionesMl, paginaConexion as paginaConexionMl, registrarAviso, urlAutorizacion } from "./mercadolibre.js";
+import { ajustarInventario, listarInventario, listarVariantesParaVincular, procesarAvisoMl, procesarPedidoTienda, vincularTienda } from "./inventario.js";
 import type { CompraInput, ContactoProveedor, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, GastoInput, InsumoCompraInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
 
 export const app = express();
@@ -293,7 +295,133 @@ app.post("/api/tiendanube/webhooks/clientes-datos", (req, res) => {
   res.status(200).json({ ok: true });
 });
 
+app.get("/api/mercadolibre/callback", async (req, res) => {
+  const code = String(req.query.code ?? "").trim();
+  const state = String(req.query.state ?? "").trim();
+  if (!code || !state) {
+    res.status(400).type("html").send(paginaConexionMl(
+      "No se pudo conectar Mercado Libre",
+      "Mercado Libre no mandó el código de autorización. Volvé a conectar la cuenta desde Alpodox.",
+    ));
+    return;
+  }
+  try {
+    const cuenta = await canjearCodigoMl(code, state);
+    res.type("html").send(paginaConexionMl(
+      "Mercado Libre conectada",
+      `Alpodox ya tiene el permiso de la cuenta ${cuenta}. El stock vendible se carga en Stock.`,
+    ));
+  } catch (error) {
+    res.status(400).type("html").send(paginaConexionMl(
+      "No se pudo conectar Mercado Libre",
+      mensajeDeError(error, "No se pudo guardar el permiso de la cuenta."),
+    ));
+  }
+});
+
+app.get("/api/mercadolibre/notificaciones", (_req, res) => {
+  res.status(200).json({ ok: true });
+});
+
+app.post("/api/mercadolibre/notificaciones", async (req, res) => {
+  const aviso = (req.body ?? {}) as { topic?: unknown; resource?: unknown; user_id?: unknown };
+  try {
+    await registrarAviso(aviso);
+    await procesarAvisoMl(aviso);
+  } catch (error) {
+    console.error(error);
+  }
+  res.status(200).json({ ok: true });
+});
+
+app.post("/api/tiendanube/webhooks/pedidos", async (req, res) => {
+  if (!webhookAutorizado(req)) {
+    res.status(401).json({ error: "El aviso de Tienda Nube no es válido." });
+    return;
+  }
+  const cuerpo = req.body as { id?: unknown; order_id?: unknown };
+  const pedidoId = String(cuerpo.id ?? cuerpo.order_id ?? "").trim();
+  if (pedidoId) {
+    try {
+      await procesarPedidoTienda(pedidoId);
+    } catch (error) {
+      console.error(error);
+    }
+  }
+  res.status(200).json({ ok: true });
+});
+
 app.use(["/api", "/imagenes"], exigirSesion);
+
+app.get("/api/mercadolibre", async (_req, res) => {
+  try {
+    res.json(await leerEstado());
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo leer la conexión con Mercado Libre.") });
+  }
+});
+
+app.get("/api/mercadolibre/autorizar", async (req, res) => {
+  const cuenta = String(req.query.cuenta ?? "").trim();
+  if (!esCuentaMl(cuenta)) {
+    res.status(400).json({ error: "La cuenta tiene que ser Alpodox o ALP." });
+    return;
+  }
+  try {
+    res.redirect(await urlAutorizacion(cuenta));
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo empezar la conexión con Mercado Libre.") });
+  }
+});
+
+app.get("/api/inventario", async (_req, res) => {
+  try {
+    res.json({
+      productos: await listarInventario(),
+      variantes: await listarVariantesParaVincular(),
+    });
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo leer el stock.") });
+  }
+});
+
+app.patch("/api/inventario/:productoId", async (req, res) => {
+  try {
+    const unidades = Number((req.body as { unidades?: unknown }).unidades);
+    res.json({ productos: await ajustarInventario(req.params.productoId, unidades) });
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar el stock.") });
+  }
+});
+
+app.post("/api/inventario/:productoId/tiendanube", async (req, res) => {
+  try {
+    const cuerpo = req.body as { productId?: unknown; variantId?: unknown; unidadesPorPack?: unknown };
+    res.json({
+      productos: await vincularTienda(
+        req.params.productoId,
+        String(cuerpo.productId ?? ""),
+        String(cuerpo.variantId ?? ""),
+        Number(cuerpo.unidadesPorPack ?? 1),
+      ),
+    });
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo vincular el producto de Tienda Nube.") });
+  }
+});
+
+app.get("/api/mercadolibre/publicaciones", async (req, res) => {
+  const cuenta = String(req.query.cuenta ?? "").trim();
+  if (!esCuentaMl(cuenta)) {
+    res.status(400).json({ error: "La cuenta tiene que ser Alpodox o ALP." });
+    return;
+  }
+  try {
+    res.json(await leerPublicacionesMl(cuenta));
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudieron leer las publicaciones.") });
+  }
+});
 
 app.get("/api/tiendanube", async (_req, res) => {
   try {

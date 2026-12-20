@@ -130,6 +130,90 @@ export async function canjearCodigo(code: string): Promise<void> {
   await guardarConexion(String(cuerpo.user_id), cuerpo.access_token, String(cuerpo.scope ?? ""));
 }
 
+export type VarianteTiendanube = {
+  productId: string;
+  variantId: string;
+  nombre: string;
+  stock: number | null;
+};
+
+export async function listarVariantesTienda(): Promise<VarianteTiendanube[]> {
+  const conexion = await conexionActual();
+  if (!conexion) return [];
+  const productos = await pedirApi(conexion.storeId, conexion.accessToken, "/products") as {
+    id?: unknown;
+    name?: unknown;
+    variants?: { id?: unknown; stock?: unknown; values?: unknown }[];
+  }[];
+  const filas: VarianteTiendanube[] = [];
+  for (const producto of Array.isArray(productos) ? productos : []) {
+    const productId = String(producto.id ?? "");
+    const nombreProducto = textoNombre(producto.name) || `Producto ${productId}`;
+    const variantes = Array.isArray(producto.variants) ? producto.variants : [];
+    if (variantes.length === 0) {
+      filas.push({ productId, variantId: "", nombre: nombreProducto, stock: null });
+      continue;
+    }
+    for (const variante of variantes) {
+      const variantId = String(variante.id ?? "");
+      const extra = Array.isArray(variante.values)
+        ? variante.values.map((valor) => textoNombre(valor)).filter(Boolean).join(" / ")
+        : "";
+      filas.push({
+        productId,
+        variantId,
+        nombre: extra ? `${nombreProducto} · ${extra}` : nombreProducto,
+        stock: typeof variante.stock === "number" ? variante.stock : null,
+      });
+    }
+  }
+  return filas;
+}
+
+export async function actualizarStockVariante(productId: string, variantId: string, stock: number): Promise<void> {
+  const conexion = await conexionActual();
+  if (!conexion) throw new Error("Todavía no hay una tienda conectada.");
+  const respuesta = await fetch(
+    `https://api.tiendanube.com/${API_VERSION}/${conexion.storeId}/products/${productId}/variants/${variantId}`,
+    {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${conexion.accessToken}`,
+        "User-Agent": USER_AGENT,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ stock }),
+    },
+  );
+  if (!respuesta.ok) {
+    throw new Error(`Tienda Nube respondió ${respuesta.status} al actualizar el stock.`);
+  }
+}
+
+export async function leerPedidoTienda(pedidoId: string): Promise<{
+  id: string;
+  estado: string;
+  productos: { productId: string; variantId: string; cantidad: number }[];
+}> {
+  const conexion = await conexionActual();
+  if (!conexion) throw new Error("Todavía no hay una tienda conectada.");
+  const pedido = await pedirApi(conexion.storeId, conexion.accessToken, `/orders/${pedidoId}`) as {
+    id?: unknown;
+    status?: unknown;
+    payment_status?: unknown;
+    products?: { product_id?: unknown; variant_id?: unknown; quantity?: unknown }[];
+  };
+  return {
+    id: String(pedido.id ?? pedidoId),
+    estado: String(pedido.payment_status ?? pedido.status ?? ""),
+    productos: (pedido.products ?? []).map((linea) => ({
+      productId: String(linea.product_id ?? ""),
+      variantId: String(linea.variant_id ?? ""),
+      cantidad: Number(linea.quantity ?? 0),
+    })),
+  };
+}
+
 export async function leerTiendaYProductos(): Promise<LecturaTiendanube> {
   const conexion = await conexionActual();
   if (!conexion) {

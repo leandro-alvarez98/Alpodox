@@ -1156,6 +1156,112 @@ export async function obtenerTiendanube(): Promise<LecturaTiendanube> {
   return cuerpo;
 }
 
+export type EstadoCuentaMl = {
+  cuenta: CuentaMl;
+  conectada: boolean;
+  nickname: string | null;
+  userId: string | null;
+  conectadoEn: string | null;
+  reconectar: boolean;
+};
+
+export type LecturaMercadolibre = {
+  operativa: boolean;
+  motivo: string | null;
+  cuentas: EstadoCuentaMl[];
+};
+
+export type PublicacionLeidaMl = {
+  id: string;
+  titulo: string;
+  estado: string;
+  logistica: string;
+  full: boolean;
+  stock: number | null;
+  stockFull: number | null;
+  permalink: string | null;
+  enAlpodox: boolean;
+  productoId: string | null;
+  productoNombre: string | null;
+  packAlpodox: number | null;
+};
+
+export type LecturaPublicacionesMl = {
+  cuenta: CuentaMl;
+  nickname: string | null;
+  publicaciones: PublicacionLeidaMl[];
+};
+
+export async function obtenerMercadolibre(): Promise<LecturaMercadolibre> {
+  const respuesta = await pedir("/api/mercadolibre");
+  const cuerpo = await respuesta.json() as LecturaMercadolibre & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo leer Mercado Libre.");
+  return cuerpo;
+}
+
+export async function obtenerPublicacionesMl(cuenta: CuentaMl): Promise<LecturaPublicacionesMl> {
+  const respuesta = await pedir(`/api/mercadolibre/publicaciones?cuenta=${encodeURIComponent(cuenta)}`);
+  const cuerpo = await respuesta.json() as LecturaPublicacionesMl & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudieron leer las publicaciones.");
+  return cuerpo;
+}
+
+export type FilaInventario = {
+  productoId: string;
+  nombre: string;
+  origen: string;
+  unidades: number;
+  publicaciones: number;
+  vinculoTienda: string | null;
+};
+
+export type VarianteParaVincular = {
+  productId: string;
+  variantId: string;
+  nombre: string;
+  stock: number | null;
+  productoId: string | null;
+};
+
+export type LecturaInventario = {
+  productos: FilaInventario[];
+  variantes: VarianteParaVincular[];
+};
+
+export async function obtenerInventario(): Promise<LecturaInventario> {
+  const respuesta = await pedir("/api/inventario");
+  const cuerpo = await respuesta.json() as LecturaInventario & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo leer el stock.");
+  return cuerpo;
+}
+
+export async function guardarInventario(productoId: string, unidades: number): Promise<FilaInventario[]> {
+  const respuesta = await pedir(`/api/inventario/${productoId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ unidades }),
+  });
+  const cuerpo = await respuesta.json() as { productos?: FilaInventario[]; error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el stock.");
+  return cuerpo.productos ?? [];
+}
+
+export async function vincularInventarioTienda(
+  productoId: string,
+  productId: string,
+  variantId: string,
+  unidadesPorPack: number,
+): Promise<FilaInventario[]> {
+  const respuesta = await pedir(`/api/inventario/${productoId}/tiendanube`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ productId, variantId, unidadesPorPack }),
+  });
+  const cuerpo = await respuesta.json() as { productos?: FilaInventario[]; error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo vincular el producto de Tienda Nube.");
+  return cuerpo.productos ?? [];
+}
+
 export function hoy(): string {
   return new Date().toISOString().slice(0, 10);
 }

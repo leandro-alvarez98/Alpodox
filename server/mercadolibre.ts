@@ -1,0 +1,521 @@
+import crypto from "node:crypto";
+import { sql } from "./conexion.js";
+import type { CuentaMl } from "./types.js";
+
+const APP_ID_POR_DEFECTO = "8670331430831937";
+const REDIRECT_POR_DEFECTO = "https://alpodox.vercel.app/api/mercadolibre/callback";
+const AUTH_URL = "https://auth.mercadolibre.com.ar/authorization";
+const TOKEN_URL = "https://api.mercadolibre.com/oauth/token";
+const API = "https://api.mercadolibre.com";
+const CUENTAS: CuentaMl[] = ["Alpodox", "ALP"];
+
+export type EstadoCuentaMl = {
+  cuenta: CuentaMl;
+  conectada: boolean;
+  nickname: string | null;
+  userId: string | null;
+  conectadoEn: string | null;
+  reconectar: boolean;
+};
+
+export type LecturaMercadolibre = {
+  operativa: boolean;
+  motivo: string | null;
+  cuentas: EstadoCuentaMl[];
+};
+
+export type PublicacionLeidaMl = {
+  id: string;
+  titulo: string;
+  estado: string;
+  logistica: string;
+  full: boolean;
+  stock: number | null;
+  stockFull: number | null;
+  permalink: string | null;
+  enAlpodox: boolean;
+  productoId: string | null;
+  productoNombre: string | null;
+  packAlpodox: number | null;
+};
+
+export type LecturaPublicacionesMl = {
+  cuenta: CuentaMl;
+  nickname: string | null;
+  publicaciones: PublicacionLeidaMl[];
+};
+
+type ConexionMl = {
+  cuenta: CuentaMl;
+  userId: string;
+  nickname: string;
+  accessToken: string;
+  refreshToken: string;
+  tokenVenceEn: Date;
+  scope: string;
+  conectadoEn: Date;
+};
+
+function variable(nombre: string): string {
+  const valor = process.env[nombre]?.trim();
+  if (!valor) throw new Error(`Falta la variable de entorno ${nombre}.`);
+  return valor;
+}
+
+function appId(): string {
+  return process.env.MERCADOLIBRE_APP_ID?.trim() || APP_ID_POR_DEFECTO;
+}
+
+function secretoApp(): string | null {
+  return process.env.MERCADOLIBRE_CLIENT_SECRET?.trim() || null;
+}
+
+function redirectUri(): string {
+  return process.env.MERCADOLIBRE_REDIRECT_URI?.trim() || REDIRECT_POR_DEFECTO;
+}
+
+function usaPkce(): boolean {
+  return process.env.MERCADOLIBRE_PKCE?.trim() !== "0";
+}
+
+export function appOperativa(): { operativa: boolean; motivo: string | null } {
+  if (!secretoApp()) {
+    return {
+      operativa: false,
+      motivo: "La aplicación de Mercado Libre todavía no está operativa. Cuando la autoricen, hay que cargar el secreto en el servidor.",
+    };
+  }
+  return { operativa: true, motivo: null };
+}
+
+export function esCuentaMl(valor: string): valor is CuentaMl {
+  return valor === "Alpodox" || valor === "ALP";
+}
+
+function textoFecha(valor: Date | string): string {
+  return valor instanceof Date ? valor.toISOString() : String(valor);
+}
+
+function comoFecha(valor: Date | string): Date {
+  return valor instanceof Date ? valor : new Date(valor);
+}
+
+function base64Url(buffer: Buffer): string {
+  return buffer.toString("base64url");
+}
+
+function nuevoPkce(): { verifier: string; challenge: string } {
+  const verifier = base64Url(crypto.randomBytes(32));
+  const challenge = base64Url(crypto.createHash("sha256").update(verifier).digest());
+  return { verifier, challenge };
+}
+
+async function pedirMl(token: string, ruta: string): Promise<unknown> {
+  const respuesta = await fetch(`${API}${ruta}`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+  });
+  if (!respuesta.ok) {
+    throw new Error(`Mercado Libre respondió ${respuesta.status} al leer ${ruta}.`);
+  }
+  return respuesta.json();
+}
+
+async function filasConexion(): Promise<ConexionMl[]> {
+  const filas = await sql<ConexionMl[]>`
+    SELECT cuenta, user_id, nickname, access_token, refresh_token, token_vence_en, scope, conectado_en
+    FROM mercadolibre_conexion`;
+  return filas;
+}
+
+async function guardarConexion(cuenta: CuentaMl, datos: {
+  userId: string;
+  nickname: string;
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+  scope: string;
+}): Promise<void> {
+  const vence = new Date(Date.now() + Math.max(60, datos.expiresIn - 120) * 1000);
+  await sql`
+    INSERT INTO mercadolibre_conexion (
+      cuenta, user_id, nickname, access_token, refresh_token, token_vence_en, scope, conectado_en
+    ) VALUES (
+      ${cuenta}, ${datos.userId}, ${datos.nickname}, ${datos.accessToken}, ${datos.refreshToken},
+      ${vence.toISOString()}, ${datos.scope}, now()
+    )
+    ON CONFLICT (cuenta) DO UPDATE SET
+      user_id = EXCLUDED.user_id,
+      nickname = EXCLUDED.nickname,
+      access_token = EXCLUDED.access_token,
+      refresh_token = EXCLUDED.refresh_token,
+      token_vence_en = EXCLUDED.token_vence_en,
+      scope = EXCLUDED.scope,
+      conectado_en = now()`;
+}
+
+async function renovarSiHaceFalta(conexion: ConexionMl): Promise<ConexionMl> {
+  if (comoFecha(conexion.tokenVenceEn).getTime() > Date.now() + 60_000) return conexion;
+  const secreto = secretoApp();
+  if (!secreto) throw new Error("Falta el secreto de la aplicación de Mercado Libre.");
+  const cuerpo = new URLSearchParams({
+    grant_type: "refresh_token",
+    client_id: appId(),
+    client_secret: secreto,
+    refresh_token: conexion.refreshToken,
+  });
+  const respuesta = await fetch(TOKEN_URL, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+    body: cuerpo,
+  });
+  const json = await respuesta.json() as {
+    access_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
+    scope?: string;
+    error?: string;
+    error_description?: string;
+  };
+  if (!respuesta.ok || !json.access_token || !json.refresh_token) {
+    throw new Error(json.error_description || json.error || "Hay que volver a conectar esta cuenta de Mercado Libre.");
+  }
+  await guardarConexion(conexion.cuenta, {
+    userId: conexion.userId,
+    nickname: conexion.nickname,
+    accessToken: json.access_token,
+    refreshToken: json.refresh_token,
+    expiresIn: Number(json.expires_in ?? 21600),
+    scope: String(json.scope ?? conexion.scope),
+  });
+  return {
+    ...conexion,
+    accessToken: json.access_token,
+    refreshToken: json.refresh_token,
+    tokenVenceEn: new Date(Date.now() + Math.max(60, Number(json.expires_in ?? 21600) - 120) * 1000),
+    scope: String(json.scope ?? conexion.scope),
+  };
+}
+
+export async function conexionDeCuenta(cuenta: CuentaMl): Promise<ConexionMl | null> {
+  const [fila] = await sql<ConexionMl[]>`
+    SELECT cuenta, user_id, nickname, access_token, refresh_token, token_vence_en, scope, conectado_en
+    FROM mercadolibre_conexion
+    WHERE cuenta = ${cuenta}`;
+  if (!fila) return null;
+  try {
+    return await renovarSiHaceFalta(fila);
+  } catch {
+    return fila;
+  }
+}
+
+export async function conexionPorUserId(userId: string): Promise<ConexionMl | null> {
+  const [fila] = await sql<ConexionMl[]>`
+    SELECT cuenta, user_id, nickname, access_token, refresh_token, token_vence_en, scope, conectado_en
+    FROM mercadolibre_conexion
+    WHERE user_id = ${userId}`;
+  if (!fila) return null;
+  try {
+    return await renovarSiHaceFalta(fila);
+  } catch {
+    return fila;
+  }
+}
+
+export async function tokenDeCuenta(cuenta: CuentaMl): Promise<{ token: string; userId: string } | null> {
+  const conexion = await conexionDeCuenta(cuenta);
+  if (!conexion) return null;
+  const vigente = await renovarSiHaceFalta(conexion);
+  return { token: vigente.accessToken, userId: vigente.userId };
+}
+
+export async function leerEstado(): Promise<LecturaMercadolibre> {
+  const estadoApp = appOperativa();
+  let filas: ConexionMl[] = [];
+  try {
+    filas = await filasConexion();
+  } catch {
+    filas = [];
+  }
+  const porCuenta = new Map(filas.map((fila) => [fila.cuenta, fila]));
+  return {
+    operativa: estadoApp.operativa,
+    motivo: estadoApp.motivo,
+    cuentas: CUENTAS.map((cuenta) => {
+      const fila = porCuenta.get(cuenta);
+      const vencida = fila ? comoFecha(fila.tokenVenceEn).getTime() <= Date.now() : false;
+      return {
+        cuenta,
+        conectada: Boolean(fila),
+        nickname: fila?.nickname || null,
+        userId: fila?.userId || null,
+        conectadoEn: fila ? textoFecha(fila.conectadoEn) : null,
+        reconectar: Boolean(fila && vencida),
+      };
+    }),
+  };
+}
+
+export async function urlAutorizacion(cuenta: CuentaMl): Promise<string> {
+  const estado = appOperativa();
+  if (!estado.operativa) throw new Error(estado.motivo ?? "La aplicación de Mercado Libre todavía no está operativa.");
+  await sql`DELETE FROM mercadolibre_oauth WHERE creado_en < now() - interval '30 minutes'`;
+  const state = base64Url(crypto.randomBytes(24));
+  const pkce = nuevoPkce();
+  await sql`
+    INSERT INTO mercadolibre_oauth (state, cuenta, code_verifier)
+    VALUES (${state}, ${cuenta}, ${pkce.verifier})`;
+  const url = new URL(AUTH_URL);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("client_id", appId());
+  url.searchParams.set("redirect_uri", redirectUri());
+  url.searchParams.set("state", state);
+  if (usaPkce()) {
+    url.searchParams.set("code_challenge", pkce.challenge);
+    url.searchParams.set("code_challenge_method", "S256");
+  }
+  return url.toString();
+}
+
+export async function canjearCodigo(code: string, state: string): Promise<CuentaMl> {
+  const secreto = secretoApp();
+  if (!secreto) throw new Error("Falta el secreto de la aplicación de Mercado Libre.");
+  const [intento] = await sql<{ cuenta: CuentaMl; codeVerifier: string }[]>`
+    SELECT cuenta, code_verifier FROM mercadolibre_oauth WHERE state = ${state}`;
+  if (!intento) throw new Error("La autorización venció o no empezó en Alpodox. Volvé a conectar la cuenta.");
+  await sql`DELETE FROM mercadolibre_oauth WHERE state = ${state}`;
+
+  const cuerpo = new URLSearchParams({
+    grant_type: "authorization_code",
+    client_id: appId(),
+    client_secret: secreto,
+    code,
+    redirect_uri: redirectUri(),
+  });
+  if (usaPkce()) cuerpo.set("code_verifier", intento.codeVerifier);
+
+  const respuesta = await fetch(TOKEN_URL, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+    body: cuerpo,
+  });
+  const json = await respuesta.json() as {
+    access_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
+    scope?: string;
+    user_id?: number | string;
+    error?: string;
+    error_description?: string;
+  };
+  if (!respuesta.ok || !json.access_token || !json.refresh_token || json.user_id == null) {
+    throw new Error(json.error_description || json.error || "Mercado Libre no entregó el permiso de la cuenta.");
+  }
+
+  const yo = await pedirMl(json.access_token, "/users/me") as { id?: number | string; nickname?: string };
+  const userId = String(yo.id ?? json.user_id);
+  const [ocupada] = await sql<{ cuenta: CuentaMl }[]>`
+    SELECT cuenta FROM mercadolibre_conexion WHERE user_id = ${userId} AND cuenta <> ${intento.cuenta}`;
+  if (ocupada) {
+    throw new Error(`Esa cuenta de Mercado Libre ya está conectada como ${ocupada.cuenta}.`);
+  }
+  await guardarConexion(intento.cuenta, {
+    userId,
+    nickname: String(yo.nickname ?? ""),
+    accessToken: json.access_token,
+    refreshToken: json.refresh_token,
+    expiresIn: Number(json.expires_in ?? 21600),
+    scope: String(json.scope ?? ""),
+  });
+  return intento.cuenta;
+}
+
+export async function registrarAviso(aviso: { topic?: unknown; resource?: unknown; user_id?: unknown }): Promise<void> {
+  const id = crypto.randomUUID();
+  await sql`
+    INSERT INTO mercadolibre_aviso (id, topic, resource, user_id)
+    VALUES (
+      ${id},
+      ${String(aviso.topic ?? "")},
+      ${String(aviso.resource ?? "")},
+      ${String(aviso.user_id ?? "")}
+    )`;
+}
+
+function normalizarIdPublicacion(valor: string): string {
+  return valor.trim().replace(/^#/, "").replace(/^mla/i, "");
+}
+
+async function idsDeCuenta(userId: string, token: string): Promise<string[]> {
+  const ids: string[] = [];
+  const primera = await pedirMl(token, `/users/${userId}/items/search?limit=50&offset=0`) as {
+    results?: string[];
+    paging?: { total?: number };
+  };
+  const total = Number(primera.paging?.total ?? 0);
+  if (total > 1000) {
+    let scroll = "";
+    for (;;) {
+      const ruta = scroll
+        ? `/users/${userId}/items/search?search_type=scan&scroll_id=${encodeURIComponent(scroll)}`
+        : `/users/${userId}/items/search?search_type=scan`;
+      const pagina = await pedirMl(token, ruta) as { results?: string[]; scroll_id?: string };
+      const lote = pagina.results ?? [];
+      ids.push(...lote);
+      if (!pagina.scroll_id || lote.length === 0) break;
+      scroll = pagina.scroll_id;
+    }
+    return ids;
+  }
+  ids.push(...(primera.results ?? []));
+  let offset = 50;
+  while (offset < total) {
+    const pagina = await pedirMl(token, `/users/${userId}/items/search?limit=50&offset=${offset}`) as { results?: string[] };
+    ids.push(...(pagina.results ?? []));
+    offset += 50;
+  }
+  return ids;
+}
+
+type ItemMl = {
+  id?: string;
+  title?: string;
+  status?: string;
+  available_quantity?: number;
+  inventory_id?: string;
+  permalink?: string;
+  shipping?: { logistic_type?: string };
+  variations?: { available_quantity?: number; inventory_id?: string }[];
+};
+
+async function itemsPorIds(token: string, ids: string[]): Promise<ItemMl[]> {
+  const items: ItemMl[] = [];
+  for (let i = 0; i < ids.length; i += 20) {
+    const lote = ids.slice(i, i + 20);
+    const crudo = await pedirMl(token, `/items/bulk?ids=${lote.join(",")}`) as unknown;
+    const filas = Array.isArray(crudo) ? crudo : [];
+    for (const fila of filas) {
+      if (!fila || typeof fila !== "object") continue;
+      const registro = fila as { body?: ItemMl; id?: string; status_code?: number; code?: number };
+      const cuerpo = registro.body ?? (registro as ItemMl);
+      if (cuerpo?.id) items.push(cuerpo);
+    }
+  }
+  return items;
+}
+
+async function stockFull(token: string, inventoryId: string): Promise<number | null> {
+  try {
+    const datos = await pedirMl(token, `/inventories/${inventoryId}/stock/fulfillment`) as { available_quantity?: number };
+    return typeof datos.available_quantity === "number" ? datos.available_quantity : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function leerPublicaciones(cuenta: CuentaMl): Promise<LecturaPublicacionesMl> {
+  const conexion = await conexionDeCuenta(cuenta);
+  if (!conexion) throw new Error(`La cuenta ${cuenta} todavía no está conectada.`);
+  const vigente = await renovarSiHaceFalta(conexion);
+  const ids = await idsDeCuenta(vigente.userId, vigente.accessToken);
+  const items = await itemsPorIds(vigente.accessToken, ids);
+  const locales = await sql<{
+    productoId: string;
+    nombre: string;
+    numeroPublicacion: string | null;
+    unidadesPorPaqueteVenta: number;
+  }[]>`
+    SELECT p.producto_id, pr.nombre, p.numero_publicacion, p.unidades_por_paquete_venta
+    FROM publicaciones p
+    JOIN productos pr ON pr.id = p.producto_id
+    WHERE p.cuenta = ${cuenta} AND pr.eliminado = false`;
+  const porNumero = new Map(
+    locales
+      .filter((fila) => fila.numeroPublicacion)
+      .map((fila) => [normalizarIdPublicacion(fila.numeroPublicacion ?? ""), fila]),
+  );
+
+  const publicaciones: PublicacionLeidaMl[] = [];
+  for (const item of items) {
+    const id = String(item.id ?? "");
+    const logistica = String(item.shipping?.logistic_type ?? "");
+    const full = logistica === "fulfillment";
+    let stockFullValor: number | null = null;
+    if (full && item.inventory_id) stockFullValor = await stockFull(vigente.accessToken, item.inventory_id);
+    const local = porNumero.get(normalizarIdPublicacion(id));
+    publicaciones.push({
+      id,
+      titulo: String(item.title ?? id),
+      estado: String(item.status ?? ""),
+      logistica: logistica || "sin dato",
+      full,
+      stock: typeof item.available_quantity === "number" ? item.available_quantity : null,
+      stockFull: stockFullValor,
+      permalink: item.permalink ?? null,
+      enAlpodox: Boolean(local),
+      productoId: local?.productoId ?? null,
+      productoNombre: local?.nombre ?? null,
+      packAlpodox: local ? Number(local.unidadesPorPaqueteVenta) : null,
+    });
+  }
+  publicaciones.sort((a, b) => a.titulo.localeCompare(b.titulo, "es"));
+  return { cuenta, nickname: vigente.nickname || null, publicaciones };
+}
+
+export async function pedirConToken(cuenta: CuentaMl, ruta: string): Promise<unknown> {
+  const vigente = await tokenDeCuenta(cuenta);
+  if (!vigente) throw new Error(`La cuenta ${cuenta} todavía no está conectada.`);
+  return pedirMl(vigente.token, ruta);
+}
+
+export async function enviarConToken(cuenta: CuentaMl, ruta: string, cuerpo: unknown, metodo = "PUT"): Promise<unknown> {
+  const vigente = await tokenDeCuenta(cuenta);
+  if (!vigente) throw new Error(`La cuenta ${cuenta} todavía no está conectada.`);
+  const respuesta = await fetch(`${API}${ruta}`, {
+    method: metodo,
+    headers: {
+      Authorization: `Bearer ${vigente.token}`,
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(cuerpo),
+  });
+  if (!respuesta.ok) {
+    throw new Error(`Mercado Libre respondió ${respuesta.status} al actualizar ${ruta}.`);
+  }
+  if (respuesta.status === 204) return null;
+  return respuesta.json();
+}
+
+function escaparHtml(texto: string): string {
+  return texto
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+export function paginaConexion(titulo: string, detalle: string): string {
+  const tituloSeguro = escaparHtml(titulo);
+  const detalleSeguro = escaparHtml(detalle);
+  return `<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>${tituloSeguro}</title>
+    <style>
+      body { font-family: sans-serif; margin: 2rem; color: #1b1b1b; background: #f6f6f6; }
+      main { max-width: 36rem; }
+      a { color: #0b6b3a; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>${tituloSeguro}</h1>
+      <p>${detalleSeguro}</p>
+      <p><a href="/mercadolibre">Ver la conexión en Alpodox</a></p>
+    </main>
+  </body>
+</html>`;
+}

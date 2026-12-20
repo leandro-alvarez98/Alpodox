@@ -18,7 +18,7 @@ export function Tiendanube() {
       <header className="encabezado">
         <div>
           <h1>Tienda Nube</h1>
-          <p>Para confirmar que Alpodox ya puede leer la tienda. El stock y los pedidos se cargan después.</p>
+          <p>Para confirmar que Alpodox ya puede leer la tienda. El stock se vincula y se carga en Stock.</p>
         </div>
       </header>
       <div className="cuerpo">

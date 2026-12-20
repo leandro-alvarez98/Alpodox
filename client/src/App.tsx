@@ -16,6 +16,8 @@ import { CompraProveedor, Proveedor } from "./pages/Proveedor";
 import { Proveedores } from "./pages/Proveedores";
 import { FabricacionProducto } from "./pages/FabricacionProducto";
 import { Tiendanube } from "./pages/Tiendanube";
+import { Mercadolibre } from "./pages/Mercadolibre";
+import { Stock } from "./pages/Stock";
 
 type EstadoSesion = "verificando" | "activa" | "inactiva";
 
@@ -54,6 +56,8 @@ function Contenido({ ruta }: { ruta: string }) {
     if (id) return <DetalleProducto id={id} />;
   }
   if (ruta === "/tiendanube") return <Tiendanube />;
+  if (ruta === "/mercadolibre") return <Mercadolibre />;
+  if (ruta === "/stock") return <Stock />;
   if (ruta === "/productos") return <Dashboard />;
   return (
     <section>
@@ -172,6 +176,8 @@ export function App() {
             <a href="/estadisticas" aria-current={ruta === "/estadisticas" ? "page" : undefined}>Estadísticas</a>
             <a href="/parametrias" aria-current={ruta === "/parametrias" ? "page" : undefined}>Parametrías</a>
             <a href="/tiendanube" aria-current={ruta === "/tiendanube" ? "page" : undefined}>Tienda Nube</a>
+            <a href="/mercadolibre" aria-current={ruta === "/mercadolibre" ? "page" : undefined}>Mercado Libre</a>
+            <a href="/stock" aria-current={ruta === "/stock" ? "page" : undefined}>Stock</a>
             <a href="/etiquetas" aria-current={ruta === "/etiquetas" ? "page" : undefined}>Recortar etiquetas</a>
             <a href="/videos" aria-current={ruta === "/videos" ? "page" : undefined}>Corregir videos</a>
           </nav>
@@ -183,6 +189,8 @@ export function App() {
         <a className="nav-pc" href="/estadisticas" aria-current={ruta === "/estadisticas" ? "page" : undefined}>Estadísticas</a>
         <a className="nav-pc" href="/parametrias" aria-current={ruta === "/parametrias" ? "page" : undefined}>Parametrías</a>
         <a className="nav-pc" href="/tiendanube" aria-current={ruta === "/tiendanube" ? "page" : undefined}>Tienda Nube</a>
+        <a className="nav-pc" href="/mercadolibre" aria-current={ruta === "/mercadolibre" ? "page" : undefined}>Mercado Libre</a>
+        <a className="nav-pc" href="/stock" aria-current={ruta === "/stock" ? "page" : undefined}>Stock</a>
         <a className="nav-pc" href="/etiquetas" aria-current={ruta === "/etiquetas" ? "page" : undefined}>Recortar etiquetas</a>
         <a className="nav-pc" href="/videos" aria-current={ruta === "/videos" ? "page" : undefined}>Corregir videos</a>
         <div className="acciones-barra">

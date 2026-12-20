@@ -35,7 +35,7 @@ Qué hace cada pantalla y para qué sirve: [docs/MANUAL.md](docs/MANUAL.md). Act
 
 ## Cómo correrla en local
 
-Los datos viven en Supabase, también en local. Copiá `.env.example` a `.env` y completá los valores (la URL de la base, la clave secreta de Supabase, la contraseña de la app, el secreto de sesión y, para leer la tienda, el id y el secreto de la app de Tienda Nube).
+Los datos viven en Supabase, también en local. Copiá `.env.example` a `.env` y completá los valores (la URL de la base, la clave secreta de Supabase, la contraseña de la app, el secreto de sesión, el id y el secreto de la app de Tienda Nube, y el id y el secreto de la app de Mercado Libre).
 
 ```bash
 npm install

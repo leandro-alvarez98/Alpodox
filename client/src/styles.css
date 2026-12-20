@@ -218,6 +218,12 @@ main {
   gap: 8px;
 }
 
+.cuentas-ml {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
 .filtros-pareja {
   grid-column: 1 / -1;
   display: grid;
