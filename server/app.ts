@@ -8,6 +8,7 @@ import { recortarCarpeta } from "./recortarEtiqueta.js";
 import { actualizarCategoriaGasto, actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarPagador, actualizarPresentacion, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, crearCategoriaGasto, crearCostoFabricacion, crearGasto, crearPagador, crearPresentacion, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCategoriaGasto, eliminarCompra, estadisticas, eliminarCostoFabricacion, eliminarGasto, eliminarPagador, eliminarPresentacion, eliminarProducto, eliminarProveedor, eliminarPublicacion, cambiarFechaCompraDia, catalogoCompraProveedor, crearGastoFabricacion, actualizarGastoFabricacion, eliminarGastoFabricacion, listarConceptosFabricacion, crearConceptoFabricacion, actualizarConceptoFabricacion, eliminarConceptoFabricacion, eliminarDiaCompra, extensionFactura, guardarEnvioCompra, guardarFacturaDia, guardarCarritoDia, guardarFacturaGastoFabricacion, leerFacturaDia, leerCarritoDia, leerFacturaGastoFabricacion, listarFacturas, guardarNombreFacturaCompra, guardarNombreFacturaFabricacion, quitarFacturaGastoFabricacion, listarCategoriasGasto, listarGastos, listarDevoluciones, crearDevolucion, actualizarDevolucion, listarPagadores, listarPresentaciones, guardarContactoProveedor, listarProveedoresResumen, origenDeProducto, quitarFacturaDia, quitarCarritoDia, recuperadoEnVentas, renombrarProveedor, resumen, subirImagen, urlImagen, vistaProveedor } from "./db.js";
 import { soltarConexion } from "./conexion.js";
 import { abrirSesion, cerrarSesion, claveCorrecta, exigirSesion, haySesion } from "./sesion.js";
+import { borrarConexion, canjearCodigo, firmaWebhookValida, leerTiendaYProductos, paginaConexion } from "./tiendanube.js";
 import type { CompraInput, ContactoProveedor, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, GastoInput, InsumoCompraInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
 
 export const app = express();
@@ -17,7 +18,11 @@ app.use((_req, res, next) => {
   if (process.env.VERCEL_ENV) res.once("finish", () => { void soltarConexion(); });
   next();
 });
-app.use(express.json());
+app.use(express.json({
+  verify: (req, _res, buf) => {
+    (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
+  },
+}));
 
 // Vercel corta los requests de más de 4,5 MB; la foto se achica en el navegador antes de subirla.
 const LIMITE_ARCHIVO = 4 * 1024 * 1024;
@@ -224,7 +229,79 @@ app.post("/api/logout", (_req, res) => {
   res.json({ ok: true });
 });
 
+function cuerpoCrudo(req: express.Request): Buffer {
+  return (req as express.Request & { rawBody?: Buffer }).rawBody ?? Buffer.alloc(0);
+}
+
+function webhookAutorizado(req: express.Request): boolean {
+  const firma = req.header("x-linkedstore-hmac-sha256") ?? undefined;
+  try {
+    return firmaWebhookValida(cuerpoCrudo(req), firma);
+  } catch {
+    return false;
+  }
+}
+
+app.get("/api/tiendanube/callback", async (req, res) => {
+  const code = String(req.query.code ?? "").trim();
+  if (!code) {
+    res.status(400).type("html").send(paginaConexion(
+      "No se pudo conectar Tienda Nube",
+      "Tienda Nube no mandó el código de autorización. Volvé a autorizar la app desde la tienda.",
+    ));
+    return;
+  }
+  try {
+    await canjearCodigo(code);
+    res.type("html").send(paginaConexion(
+      "Tienda Nube conectada",
+      "Alpodox ya tiene el permiso de la tienda. El stock y los pedidos se cargan en un paso siguiente.",
+    ));
+  } catch (error) {
+    res.status(400).type("html").send(paginaConexion(
+      "No se pudo conectar Tienda Nube",
+      mensajeDeError(error, "No se pudo guardar el permiso de la tienda."),
+    ));
+  }
+});
+
+app.post("/api/tiendanube/webhooks/tienda", async (req, res) => {
+  if (!webhookAutorizado(req)) {
+    res.status(401).json({ error: "El aviso de Tienda Nube no es válido." });
+    return;
+  }
+  const storeId = String((req.body as { store_id?: unknown }).store_id ?? "").trim();
+  if (storeId) await borrarConexion(storeId);
+  res.status(200).json({ ok: true });
+});
+
+app.post("/api/tiendanube/webhooks/clientes-redactar", (req, res) => {
+  if (!webhookAutorizado(req)) {
+    res.status(401).json({ error: "El aviso de Tienda Nube no es válido." });
+    return;
+  }
+  // Todavía no se guardan clientes ni pedidos de la tienda.
+  res.status(200).json({ ok: true });
+});
+
+app.post("/api/tiendanube/webhooks/clientes-datos", (req, res) => {
+  if (!webhookAutorizado(req)) {
+    res.status(401).json({ error: "El aviso de Tienda Nube no es válido." });
+    return;
+  }
+  // Todavía no se guardan datos de compradores para informar.
+  res.status(200).json({ ok: true });
+});
+
 app.use(["/api", "/imagenes"], exigirSesion);
+
+app.get("/api/tiendanube", async (_req, res) => {
+  try {
+    res.json(await leerTiendaYProductos());
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo leer la tienda.") });
+  }
+});
 
 app.get("/imagenes/:archivo", (req, res) => {
   res.redirect(302, urlImagen(req.params.archivo));

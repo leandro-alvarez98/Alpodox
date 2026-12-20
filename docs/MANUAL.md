@@ -4,7 +4,7 @@ Documento de producto: qué hace cada pantalla y para qué sirve. Actualizarlo c
 
 ## Acceso
 
-La página es la app. Sin contraseña se ve el ingreso, con la marca de Alpodox de fondo (productos y servicios podológicos). La vidriera de productos está en Tienda Nube. **Entrar** pide la contraseña compartida, la misma para todos los que usan el sistema, y la sesión queda abierta 30 días. Con la sesión abierta, el menú lleva a Productos, proveedores, gastos y el resto. `/` y `/catalogo` abren Productos si ya hay sesión. El ícono de puerta, al final del menú, abre **Cerrar sesión** y la cierra en ese dispositivo.
+La página es la app. Sin contraseña se ve el ingreso, con la marca de Alpodox de fondo (productos y servicios podológicos). La vidriera de productos está en Tienda Nube. **Entrar** pide la contraseña compartida, la misma para todos los que usan el sistema, y la sesión queda abierta 30 días. Con la sesión abierta, el menú lleva a Productos, proveedores, gastos, Tienda Nube y el resto. `/` y `/catalogo` abren Productos si ya hay sesión. El ícono de puerta, al final del menú, abre **Cerrar sesión** y la cierra en ese dispositivo.
 
 El modo nocturno baja el brillo de fondos, tablas y formularios para leer mucho rato en el celular o en la PC. Si no elegiste nada, sigue el modo oscuro del sistema. El ícono de luna o sol, al lado de la cuenta, abre **Seguir el sistema**, **Claro** y **Nocturno**. La elección queda en ese dispositivo. En el ingreso no hay barra: igual se aplica lo que quedó guardado o el sistema.
 
@@ -118,6 +118,10 @@ En el celular, el menú abre **A devolver**. Cada tarjeta es una persona y el n�
 Arriba de la grilla, y no dentro de cada fila, se aclara que las compras actualizan el monto solas. Una compra a un proveedor (todos los productos de una misma fecha) suma **una sola fila** acá. El total es la mercadería, menos el descuento del día, más el envío. Al cambiar esas compras, el monto de la fila se actualiza solo. La descripción de esa fila es siempre «N compra en {proveedor}», con N según la fecha. Si entra, se mueve o se quita un día, las compras de ese proveedor se reescriben solas. Quién pagó se puede editar; la fila no se borra desde Gastos: se va cuando se quita la compra. El resto de los gastos (impuestos, insumos, publicidad) se carga uno a uno. Los de fabricación van en categoría **Insumos**. El afilado se describe solo como **Afilado**. Etiquetas y envases dicen además para qué presentación son, por ejemplo **Etiquetas 30 unidades**. Salen de la pantalla de fabricación: la misma fila se crea y se actualiza junto con ese gasto. No se borra desde Gastos: se va al quitar el insumo en el detalle de fabricación.
 
 Los vástagos de Temu ya están en el catálogo. Un día de compra en Temu genera una fila en Gastos, igual que el resto de los proveedores: el monto sigue a la mercadería, el envío y el descuento de ese día. Las de Halfsock quedan en categoría Medias e incluyen el envío del día. El detalle por modelo sigue en el producto y en Compras del proveedor.
+
+## Tienda Nube (`/tiendanube`)
+
+Para confirmar que Alpodox ya tiene permiso para leer la tienda. No sirve para cargar stock ni pedidos: eso viene después. Si la conexión está hecha, muestra el nombre de la tienda y los productos que hay cargados ahí. Si todavía no se autorizó la app, lo dice. La autorización se hace desde el administrador de Tienda Nube; el permiso queda guardado en el servidor y no se ve en esta pantalla.
 
 ## Parametrías
 

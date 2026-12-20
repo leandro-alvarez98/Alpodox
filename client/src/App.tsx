@@ -15,6 +15,7 @@ import { Parametrias } from "./pages/Parametrias";
 import { CompraProveedor, Proveedor } from "./pages/Proveedor";
 import { Proveedores } from "./pages/Proveedores";
 import { FabricacionProducto } from "./pages/FabricacionProducto";
+import { Tiendanube } from "./pages/Tiendanube";
 
 type EstadoSesion = "verificando" | "activa" | "inactiva";
 
@@ -52,6 +53,7 @@ function Contenido({ ruta }: { ruta: string }) {
     const id = decodeURIComponent(ruta.slice("/producto/".length));
     if (id) return <DetalleProducto id={id} />;
   }
+  if (ruta === "/tiendanube") return <Tiendanube />;
   if (ruta === "/productos") return <Dashboard />;
   return (
     <section>
@@ -169,6 +171,7 @@ export function App() {
             <a href="/facturas" aria-current={ruta === "/facturas" ? "page" : undefined}>Facturas</a>
             <a href="/estadisticas" aria-current={ruta === "/estadisticas" ? "page" : undefined}>Estadísticas</a>
             <a href="/parametrias" aria-current={ruta === "/parametrias" ? "page" : undefined}>Parametrías</a>
+            <a href="/tiendanube" aria-current={ruta === "/tiendanube" ? "page" : undefined}>Tienda Nube</a>
             <a href="/etiquetas" aria-current={ruta === "/etiquetas" ? "page" : undefined}>Recortar etiquetas</a>
             <a href="/videos" aria-current={ruta === "/videos" ? "page" : undefined}>Corregir videos</a>
           </nav>
@@ -179,6 +182,7 @@ export function App() {
         <a className="nav-pc" href="/facturas" aria-current={ruta === "/facturas" ? "page" : undefined}>Facturas</a>
         <a className="nav-pc" href="/estadisticas" aria-current={ruta === "/estadisticas" ? "page" : undefined}>Estadísticas</a>
         <a className="nav-pc" href="/parametrias" aria-current={ruta === "/parametrias" ? "page" : undefined}>Parametrías</a>
+        <a className="nav-pc" href="/tiendanube" aria-current={ruta === "/tiendanube" ? "page" : undefined}>Tienda Nube</a>
         <a className="nav-pc" href="/etiquetas" aria-current={ruta === "/etiquetas" ? "page" : undefined}>Recortar etiquetas</a>
         <a className="nav-pc" href="/videos" aria-current={ruta === "/videos" ? "page" : undefined}>Corregir videos</a>
         <div className="acciones-barra">

@@ -1137,6 +1137,25 @@ export async function recortarCarpetaEtiquetas(carpeta: string): Promise<Resulta
   return cuerpo.archivos ?? [];
 }
 
+export type ProductoTiendanube = {
+  id: number;
+  nombre: string;
+};
+
+export type LecturaTiendanube = {
+  conectada: boolean;
+  storeId: string | null;
+  tienda: string | null;
+  productos: ProductoTiendanube[];
+};
+
+export async function obtenerTiendanube(): Promise<LecturaTiendanube> {
+  const respuesta = await pedir("/api/tiendanube");
+  const cuerpo = await respuesta.json() as LecturaTiendanube & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo leer la tienda.");
+  return cuerpo;
+}
+
 export function hoy(): string {
   return new Date().toISOString().slice(0, 10);
 }
