@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { abrirCuadro } from "../abrirCuadro";
 import { achicarImagen } from "../achicarImagen";
 import { AccionesFila } from "../components/AccionesFila";
+import { PublicacionTienda } from "../components/PublicacionTienda";
+import { stockDeAviso, stockTotalUnificado, type PestanaPublicacion } from "../stockPublicaciones";
 import { CambiarFoto } from "../components/CambiarFoto";
 import {
   actualizarGastoFabricacion,
@@ -19,6 +21,7 @@ import {
   listarPresentaciones,
   moneda,
   obtenerFabricacion,
+  obtenerPublicacionTienda,
   quitarFacturaGastoFabricacion,
   subirFacturaGastoFabricacion,
   urlFacturaGastoFabricacion,
@@ -30,6 +33,7 @@ import {
   type GastoFabricacion,
   type Presentacion,
   type PublicacionForm,
+  type PublicacionTiendaDetalle,
 } from "../api";
 
 function dia(fecha: string): string {
@@ -70,6 +74,7 @@ function TablaPublicaciones({
           <col className="col-texto col-oculta-800" />
           <col className="col-pack" />
           <col className="col-monto" />
+          <col className="col-pack" />
           <col className="col-monto" />
           <col className="col-monto" />
           <col className="col-relacion" />
@@ -81,6 +86,7 @@ function TablaPublicaciones({
             <th className="col-oculta-800">Título</th>
             <th>Pack venta</th>
             <th>Precio publicado</th>
+            <th>Stock</th>
             <th>Total recibido</th>
             <th>Ganancia</th>
             <th>Ganancia / costo</th>
@@ -90,7 +96,7 @@ function TablaPublicaciones({
         <tbody>
           {filas.length === 0 && (
             <tr>
-              <td colSpan={8}>No hay publicaciones en esta cuenta.</td>
+              <td colSpan={9}>No hay publicaciones en esta cuenta.</td>
             </tr>
           )}
           {filas.map((fila) => (
@@ -98,7 +104,8 @@ function TablaPublicaciones({
               <td>{fila.numeroPublicacion ?? "—"}</td>
               <td className="celda-titulo col-oculta-800">{fila.titulo}</td>
               <td>{cantidad(fila.unidadesPorPaqueteVenta)}</td>
-              <td>{moneda(fila.precioPublicado)}</td>
+              <td>{moneda(fila.precioLeido ?? fila.precioPublicado)}</td>
+              <td>{stockDeAviso(fila)}</td>
               <td>{moneda(fila.totalRecibido)}</td>
               <td>{moneda(fila.ganancia)}</td>
               <td className={claseRelacion(fila.relacion)}>{cantidad(fila.relacion)}</td>
@@ -190,7 +197,8 @@ function TarjetasPublicaciones({
               filas={[
                 { etiqueta: "Número", valor: <NumeroCopiable numero={fila.numeroPublicacion} /> },
                 { etiqueta: "Pack venta", valor: cantidad(fila.unidadesPorPaqueteVenta), clase: "fecha-celeste" },
-                { etiqueta: "Precio publicado", valor: moneda(fila.precioPublicado) },
+                { etiqueta: "Precio publicado", valor: moneda(fila.precioLeido ?? fila.precioPublicado) },
+                { etiqueta: "Stock", valor: stockDeAviso(fila) },
               ]}
             />
             <Campos
@@ -254,7 +262,10 @@ export function FabricacionProducto({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [editandoPublicacionId, setEditandoPublicacionId] = useState<string | null>(null);
   const [cuentaNueva, setCuentaNueva] = useState<CuentaMl>("Alpodox");
-  const [cuentaVista, setCuentaVista] = useState<CuentaMl>("Alpodox");
+  const [cuentaVista, setCuentaVista] = useState<PestanaPublicacion>("Alpodox");
+  const [tienda, setTienda] = useState<PublicacionTiendaDetalle | null>(null);
+  const [tiendaLista, setTiendaLista] = useState(false);
+  const [errorTienda, setErrorTienda] = useState("");
   const [publicacion, setPublicacion] = useState<PublicacionForm>(publicacionVacia());
   const [guardandoPublicacion, setGuardandoPublicacion] = useState(false);
   const [guardandoCosto, setGuardandoCosto] = useState(false);
@@ -283,6 +294,18 @@ export function FabricacionProducto({ id }: { id: string }) {
   useEffect(() => {
     recargar();
   }, [recargar]);
+
+  useEffect(() => {
+    setTiendaLista(false);
+    setErrorTienda("");
+    obtenerPublicacionTienda(id)
+      .then(setTienda)
+      .catch((causa: unknown) => {
+        setTienda(null);
+        setErrorTienda(causa instanceof Error ? causa.message : "No se pudo leer Tienda Nube.");
+      })
+      .finally(() => setTiendaLista(true));
+  }, [id]);
 
   const publicaciones = datos?.publicaciones ?? [];
   const publicacionesAlpodox = useMemo(
@@ -511,6 +534,10 @@ export function FabricacionProducto({ id }: { id: string }) {
             <span>Costo de su fabricación</span>
             <strong>{moneda(datos.costoFabricacion)}</strong>
           </article>
+          <article>
+            <span>Stock total unificado</span>
+            <strong>{errorTienda ? "No se pudo leer Tienda Nube" : stockTotalUnificado(publicaciones, tienda, tiendaLista)}</strong>
+          </article>
         </div>
       </header>
 
@@ -614,19 +641,26 @@ export function FabricacionProducto({ id }: { id: string }) {
         <section className="publicaciones-cuentas solo-escritorio">
           <div className="barra-grilla">
             <h2>Publicaciones</h2>
-            <button type="button" className="boton" onClick={() => abrirNuevaPublicacion(cuentaVista)}>
-              + Publicación
-            </button>
+            {cuentaVista !== "Tienda Nube" && (
+              <button type="button" className="boton" onClick={() => abrirNuevaPublicacion(cuentaVista)}>
+                + Publicación
+              </button>
+            )}
           </div>
           <div className="pestanas-cuenta" role="tablist">
             <button type="button" role="tab" aria-selected={cuentaVista === "Alpodox"} className={cuentaVista === "Alpodox" ? "boton" : "texto"} onClick={() => setCuentaVista("Alpodox")}>Alpodox</button>
             <button type="button" role="tab" aria-selected={cuentaVista === "ALP"} className={cuentaVista === "ALP" ? "boton" : "texto"} onClick={() => setCuentaVista("ALP")}>ALP</button>
+            <button type="button" role="tab" aria-selected={cuentaVista === "Tienda Nube"} className={cuentaVista === "Tienda Nube" ? "boton" : "texto"} onClick={() => setCuentaVista("Tienda Nube")}>Tienda Nube</button>
           </div>
-          <TablaPublicaciones
-            filas={cuentaVista === "Alpodox" ? publicacionesAlpodox : publicacionesAlp}
-            onEditar={abrirEditarPublicacion}
-            onEliminar={(fila) => void pedirEliminarPublicacion(fila)}
-          />
+          {cuentaVista === "Tienda Nube" ? (
+            <PublicacionTienda publicacion={tienda} cargando={!tiendaLista} error={errorTienda} />
+          ) : (
+            <TablaPublicaciones
+              filas={cuentaVista === "Alpodox" ? publicacionesAlpodox : publicacionesAlp}
+              onEditar={abrirEditarPublicacion}
+              onEliminar={(fila) => void pedirEliminarPublicacion(fila)}
+            />
+          )}
         </section>
       </div>
 
@@ -647,18 +681,25 @@ export function FabricacionProducto({ id }: { id: string }) {
           <div className="pestanas-cuenta" role="tablist">
             <button type="button" role="tab" aria-selected={cuentaVista === "Alpodox"} className={cuentaVista === "Alpodox" ? "boton" : "texto"} onClick={() => setCuentaVista("Alpodox")}>Alpodox</button>
             <button type="button" role="tab" aria-selected={cuentaVista === "ALP"} className={cuentaVista === "ALP" ? "boton" : "texto"} onClick={() => setCuentaVista("ALP")}>ALP</button>
+            <button type="button" role="tab" aria-selected={cuentaVista === "Tienda Nube"} className={cuentaVista === "Tienda Nube" ? "boton" : "texto"} onClick={() => setCuentaVista("Tienda Nube")}>Tienda Nube</button>
           </div>
           <div className="barra-grilla">
             <h2>{cuentaVista}</h2>
-            <button type="button" className="boton" onClick={() => abrirNuevaPublicacion(cuentaVista)}>
-              + Publicación
-            </button>
+            {cuentaVista !== "Tienda Nube" && (
+              <button type="button" className="boton" onClick={() => abrirNuevaPublicacion(cuentaVista)}>
+                + Publicación
+              </button>
+            )}
           </div>
-          <TarjetasPublicaciones
-            filas={cuentaVista === "Alpodox" ? publicacionesAlpodox : publicacionesAlp}
-            onEditar={abrirEditarPublicacion}
-            onEliminar={(fila) => void pedirEliminarPublicacion(fila)}
-          />
+          {cuentaVista === "Tienda Nube" ? (
+            <PublicacionTienda publicacion={tienda} cargando={!tiendaLista} error={errorTienda} />
+          ) : (
+            <TarjetasPublicaciones
+              filas={cuentaVista === "Alpodox" ? publicacionesAlpodox : publicacionesAlp}
+              onEditar={abrirEditarPublicacion}
+              onEliminar={(fila) => void pedirEliminarPublicacion(fila)}
+            />
+          )}
         </div>
       </dialog>
 

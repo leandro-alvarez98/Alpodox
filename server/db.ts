@@ -168,6 +168,23 @@ async function costoPorUnidadFabricacion(): Promise<Map<string, number>> {
   }));
 }
 
+export async function costosUnitariosPorProducto(): Promise<Map<string, { nombre: string; origen: OrigenProducto; costoPorUnidad: number }>> {
+  const [listaProductos, listaCompras, costoFabricacion] = await Promise.all([
+    sql<FilaProducto[]>`SELECT id, nombre, detalle, imagen, origen FROM productos WHERE NOT eliminado`,
+    listarCompras(),
+    costoPorUnidadFabricacion(),
+  ]);
+  const mapa = new Map<string, { nombre: string; origen: OrigenProducto; costoPorUnidad: number }>();
+  for (const producto of listaProductos) {
+    const origen = normalizarOrigen(producto.origen);
+    const comprasProducto = listaCompras.filter((compra) => compra.productoId === producto.id);
+    const costoPorUnidad =
+      origen === "fabricacion" ? (costoFabricacion.get(producto.id) ?? 0) : costoUnitarioPromedio(comprasProducto);
+    mapa.set(producto.id, { nombre: producto.nombre, origen, costoPorUnidad });
+  }
+  return mapa;
+}
+
 export async function origenDeProducto(productoId: string): Promise<OrigenProducto> {
   const [fila] = await sql<{ origen: string }[]>`SELECT origen FROM productos WHERE id = ${productoId}`;
   if (!fila) return "compra";
@@ -332,7 +349,7 @@ async function listarPublicaciones(): Promise<Publicacion[]> {
     FROM publicaciones ORDER BY orden`)];
 }
 
-function publicacionPrincipal(lista: Publicacion[]): Publicacion | undefined {
+export function publicacionPrincipal(lista: Publicacion[]): Publicacion | undefined {
   if (lista.length === 0) return undefined;
   const alpodox = lista.filter((item) => normalizarCuenta(item.cuenta) === "Alpodox");
   const pool = alpodox.length > 0 ? alpodox : lista;
@@ -495,7 +512,7 @@ function filasNuevasPublicacion(productoId: string, publicaciones: PublicacionIn
   }));
 }
 
-export async function crearProducto(input: NuevoProducto, imagen: string | null): Promise<void> {
+export async function crearProducto(input: NuevoProducto, imagen: string | null): Promise<string> {
   await validarNumerosPublicacion(input.publicaciones);
   const productoId = crypto.randomUUID();
   const compras = await Promise.all(
@@ -523,9 +540,10 @@ export async function crearProducto(input: NuevoProducto, imagen: string | null)
     const corte = dia.indexOf("|");
     await reflejarGastoDelDia(dia.slice(0, corte), dia.slice(corte + 1));
   }
+  return productoId;
 }
 
-export async function crearProductoFabricacion(input: NuevoProductoFabricacion, imagen: string | null): Promise<void> {
+export async function crearProductoFabricacion(input: NuevoProductoFabricacion, imagen: string | null): Promise<string> {
   await validarNumerosPublicacion(input.publicaciones);
   const presentacion = await presentacionPorId(input.presentacionId);
   if (!presentacion) throw new Error("Elegí un envase válido.");
@@ -541,6 +559,7 @@ export async function crearProductoFabricacion(input: NuevoProductoFabricacion, 
       VALUES (${productoId}, ${input.grano}, ${input.diametroMm}, ${presentacion.id})`;
     if (publicaciones.length > 0) await tx`INSERT INTO publicaciones ${tx(publicaciones)}`;
   });
+  return productoId;
 }
 
 function filaCompra(compra: Compra) {
@@ -576,6 +595,8 @@ function filasPublicacion(lista: Publicacion[], costoPorUnidad: number): FilaPub
       totalRecibido: publicacion.totalRecibido,
       ganancia: gananciaPublicacion,
       relacion: relacionGanancia(gananciaPublicacion, base),
+      precioLeido: null,
+      stockAviso: null,
     };
   });
 }

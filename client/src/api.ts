@@ -63,49 +63,49 @@ export type VistaProveedor = {
   totalInvertido: number;
 };
 
-export type FilaEstadistica = {
-  publicacionId: string;
-  productoId: string;
-  nombre: string;
-  origen: OrigenProducto;
-  cuenta: CuentaMl;
-  titulo: string;
-  unidadesPorPaqueteVenta: number;
-  costoPack: number;
-  totalRecibido: number;
-  ganancia: number;
-  relacion: number;
+export type CuentaResultado = CuentaMl | "Tienda Nube";
+
+export type VentaResultado = {
+  id: string;
+  fecha: string;
+  cuenta: CuentaResultado;
+  producto: string;
+  productoId: string | null;
+  origen: OrigenProducto | null;
+  vendido: number;
+  comision: number | null;
+  envio: number | null;
+  neto: number | null;
+  sinCargar: boolean;
 };
 
-export type PacksDeProducto = {
-  productoId: string;
-  nombre: string;
-  origen: OrigenProducto;
-  mejorTitulo: string;
-  mejorRelacion: number;
-  peorTitulo: string;
-  peorRelacion: number;
-};
-
-export type AvisoProducto = {
-  productoId: string;
-  nombre: string;
-  origen: OrigenProducto;
-};
-
-export type AvisoPublicacion = AvisoProducto & {
-  publicacionId: string;
-  titulo: string;
+export type FilaCuentaResultado = {
+  cuenta: CuentaResultado;
+  leida: boolean;
+  motivo: string | null;
+  vendido: number | null;
+  comision: number | null;
+  envio: number | null;
+  publicidadYOtros: number | null;
+  costoMercaderia: number | null;
+  queda: number | null;
 };
 
 export type Estadisticas = {
-  publicaciones: FilaEstadistica[];
-  mercaderiaInvertida: number;
-  gastosSinCompra: number;
-  gastosDeCompras: number;
-  sinPublicacion: AvisoProducto[];
-  costoCero: AvisoPublicacion[];
-  variosPacks: PacksDeProducto[];
+  desde: string;
+  hasta: string;
+  cuenta: "todas" | CuentaResultado;
+  completo: boolean;
+  avisos: string[];
+  vendido: number | null;
+  comision: number | null;
+  envio: number | null;
+  publicidadYOtros: number | null;
+  costoMercaderia: number | null;
+  gastosNegocio: number;
+  queda: number | null;
+  cuentas: FilaCuentaResultado[];
+  ventas: VentaResultado[];
 };
 
 export type ResumenDashboard = {
@@ -140,6 +140,8 @@ export type FilaPublicacionDetalle = {
   totalRecibido: number;
   ganancia: number;
   relacion: number;
+  precioLeido?: number | null;
+  stockAviso?: number | null;
 };
 
 export type DetalleProducto = {
@@ -402,16 +404,16 @@ function normalizarDetalleFabricacion(cuerpo: DetalleFabricacion): DetalleFabric
   };
 }
 
-export async function obtenerEstadisticas(): Promise<Estadisticas> {
-  const respuesta = await pedir("/api/estadisticas");
-  if (!respuesta.ok) throw new Error("No se pudieron leer las estadísticas.");
-  const cuerpo = (await respuesta.json()) as Estadisticas;
+export async function obtenerEstadisticas(filtro: { desde: string; hasta: string; cuenta: Estadisticas["cuenta"] }): Promise<Estadisticas> {
+  const query = new URLSearchParams({ desde: filtro.desde, hasta: filtro.hasta, cuenta: filtro.cuenta });
+  const respuesta = await pedir(`/api/estadisticas?${query}`);
+  const cuerpo = (await respuesta.json()) as Estadisticas & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo leer el resultado de las ventas.");
   return {
     ...cuerpo,
-    publicaciones: Array.isArray(cuerpo.publicaciones) ? cuerpo.publicaciones : [],
-    sinPublicacion: Array.isArray(cuerpo.sinPublicacion) ? cuerpo.sinPublicacion : [],
-    costoCero: Array.isArray(cuerpo.costoCero) ? cuerpo.costoCero : [],
-    variosPacks: Array.isArray(cuerpo.variosPacks) ? cuerpo.variosPacks : [],
+    avisos: Array.isArray(cuerpo.avisos) ? cuerpo.avisos : [],
+    cuentas: Array.isArray(cuerpo.cuentas) ? cuerpo.cuentas : [],
+    ventas: Array.isArray(cuerpo.ventas) ? cuerpo.ventas : [],
   };
 }
 
@@ -1083,10 +1085,12 @@ export async function eliminarGasto(id: string): Promise<ResumenGastos> {
   return { gastos: cuerpo.gastos ?? [], recuperadoVentas: cuerpo.recuperadoVentas ?? 0 };
 }
 
-export async function crearProducto(form: FormData): Promise<void> {
+export async function crearProducto(form: FormData): Promise<string> {
   const respuesta = await pedir("/api/productos", { method: "POST", body: form });
-  const cuerpo = (await respuesta.json()) as { error?: string };
+  const cuerpo = (await respuesta.json()) as { id?: string; error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar.");
+  if (!cuerpo.id) throw new Error("El producto se guardó, pero no se pudo seguir con la publicación.");
+  return cuerpo.id;
 }
 
 export type ResultadoVideoCarpeta = {
@@ -1156,6 +1160,68 @@ export async function obtenerTiendanube(): Promise<LecturaTiendanube> {
   return cuerpo;
 }
 
+export type PublicadoTienda = {
+  productoId: string;
+  nombre: string;
+  productId: string;
+  variantId: string;
+  pack: number;
+  titulo: string;
+  precio: number | null;
+  stock: number | null;
+};
+
+export type PendienteTienda = {
+  productoId: string;
+  nombre: string;
+  motivo: string;
+  puedeCargar: boolean;
+};
+
+export type TableroTienda = {
+  conectada: boolean;
+  storeId: string | null;
+  tienda: string | null;
+  permisosFaltantes: string[];
+  publicados: PublicadoTienda[];
+  pendientes: PendienteTienda[];
+};
+
+export type PublicacionTiendaDetalle = {
+  productId: string;
+  variantId: string;
+  pack: number;
+  titulo: string;
+  precio: number | null;
+  stock: number | null;
+};
+
+export async function obtenerTableroTienda(): Promise<TableroTienda> {
+  const respuesta = await pedir("/api/tiendanube/tablero");
+  const cuerpo = await respuesta.json() as TableroTienda & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo leer el tablero de Tienda Nube.");
+  return {
+    ...cuerpo,
+    permisosFaltantes: Array.isArray(cuerpo.permisosFaltantes) ? cuerpo.permisosFaltantes : [],
+    publicados: Array.isArray(cuerpo.publicados) ? cuerpo.publicados : [],
+    pendientes: Array.isArray(cuerpo.pendientes) ? cuerpo.pendientes : [],
+  };
+}
+
+export async function publicarEnTienda(productoId: string): Promise<PublicacionTiendaDetalle> {
+  const respuesta = await pedir(`/api/tiendanube/publicar/${productoId}`, { method: "POST" });
+  const cuerpo = await respuesta.json() as PublicacionTiendaDetalle & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo publicar en Tienda Nube.");
+  return cuerpo;
+}
+
+export async function obtenerPublicacionTienda(productoId: string): Promise<PublicacionTiendaDetalle | null> {
+  const respuesta = await pedir(`/api/productos/${productoId}/tiendanube`);
+  const cuerpo = await respuesta.json() as { publicacion?: PublicacionTiendaDetalle | null; error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo leer la publicación de Tienda Nube.");
+  return cuerpo.publicacion ?? null;
+}
+
 export type EstadoCuentaMl = {
   cuenta: CuentaMl;
   conectada: boolean;
@@ -1163,6 +1229,7 @@ export type EstadoCuentaMl = {
   userId: string | null;
   conectadoEn: string | null;
   reconectar: boolean;
+  permisosFaltantes: string[];
 };
 
 export type LecturaMercadolibre = {
@@ -1196,7 +1263,13 @@ export async function obtenerMercadolibre(): Promise<LecturaMercadolibre> {
   const respuesta = await pedir("/api/mercadolibre");
   const cuerpo = await respuesta.json() as LecturaMercadolibre & { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo leer Mercado Libre.");
-  return cuerpo;
+  return {
+    ...cuerpo,
+    cuentas: (Array.isArray(cuerpo.cuentas) ? cuerpo.cuentas : []).map((fila) => ({
+      ...fila,
+      permisosFaltantes: Array.isArray(fila.permisosFaltantes) ? fila.permisosFaltantes : [],
+    })),
+  };
 }
 
 export async function obtenerPublicacionesMl(cuenta: CuentaMl): Promise<LecturaPublicacionesMl> {
@@ -1210,22 +1283,21 @@ export type FilaInventario = {
   productoId: string;
   nombre: string;
   origen: string;
-  unidades: number;
-  publicaciones: number;
-  vinculoTienda: string | null;
-};
-
-export type VarianteParaVincular = {
-  productId: string;
-  variantId: string;
-  nombre: string;
-  stock: number | null;
-  productoId: string | null;
+  publicacionesAlpodox: number;
+  publicacionesAlp: number;
+  stockAlpodox: number | null;
+  stockAlp: number | null;
+  vinculadoTienda: boolean;
+  stockTienda: number | null;
+  faltaLeerAlpodox: boolean;
+  faltaLeerAlp: boolean;
+  faltaLeerTienda: boolean;
+  faltaLeerMercadoLibre: boolean;
+  stockTotal: number | null;
 };
 
 export type LecturaInventario = {
   productos: FilaInventario[];
-  variantes: VarianteParaVincular[];
 };
 
 export async function obtenerInventario(): Promise<LecturaInventario> {
@@ -1233,33 +1305,6 @@ export async function obtenerInventario(): Promise<LecturaInventario> {
   const cuerpo = await respuesta.json() as LecturaInventario & { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo leer el stock.");
   return cuerpo;
-}
-
-export async function guardarInventario(productoId: string, unidades: number): Promise<FilaInventario[]> {
-  const respuesta = await pedir(`/api/inventario/${productoId}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ unidades }),
-  });
-  const cuerpo = await respuesta.json() as { productos?: FilaInventario[]; error?: string };
-  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el stock.");
-  return cuerpo.productos ?? [];
-}
-
-export async function vincularInventarioTienda(
-  productoId: string,
-  productId: string,
-  variantId: string,
-  unidadesPorPack: number,
-): Promise<FilaInventario[]> {
-  const respuesta = await pedir(`/api/inventario/${productoId}/tiendanube`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ productId, variantId, unidadesPorPack }),
-  });
-  const cuerpo = await respuesta.json() as { productos?: FilaInventario[]; error?: string };
-  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo vincular el producto de Tienda Nube.");
-  return cuerpo.productos ?? [];
 }
 
 export function hoy(): string {

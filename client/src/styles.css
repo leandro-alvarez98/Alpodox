@@ -178,6 +178,12 @@ main {
 
 .filtros { flex: none; margin-bottom: 10px; }
 
+.filtros-resultado {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
+.resumen-resultado article { min-width: 140px; }
+
 .lista-dashboard {
   flex: 1;
   min-height: 0;
@@ -246,6 +252,11 @@ main {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
+}
+
+.filtros.filtros-stock {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
 }
 
 .grilla.dos { grid-template-columns: repeat(2, 1fr); }
@@ -625,6 +636,8 @@ button.copiable {
   min-height: 36px;
   padding-right: 58px;
 }
+
+.tarjeta-registro.fila-click .tarjeta-titulo { padding-right: 0; }
 
 .tarjeta-titulo span {
   color: var(--texto);
@@ -1032,7 +1045,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .resumen article { padding: 8px 10px; min-width: 0; }
   .resumen article.ancho { grid-column: 1 / -1; }
   .resumen span { font-size: 0.78rem; overflow-wrap: normal; }
-  .resumen strong { font-size: 1rem; white-space: nowrap; }
+  .resumen strong { font-size: 1rem; white-space: normal; overflow-wrap: anywhere; }
   nav { flex-wrap: nowrap; gap: 8px; font-size: 0.82rem; }
   .menu-nav.abierto { display: block; }
   .menu-nav .velo {
@@ -1074,7 +1087,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .pantalla.lista-compra-dia { overflow: auto; }
   .lista-dashboard { flex: none; overflow: visible; }
   .nav-pc { display: none; }
-  .filtros, .grilla, .grilla.dos { grid-template-columns: 1fr; }
+  .filtros, .grilla, .grilla.dos, .filtros.filtros-stock { grid-template-columns: 1fr; }
   .filtros-pareja { grid-template-columns: 1fr 1fr; }
   .grilla.tres { grid-template-columns: repeat(3, 1fr); }
   .tabla-dashboard { display: none; }

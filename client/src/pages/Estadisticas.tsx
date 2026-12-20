@@ -1,197 +1,259 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  cantidad,
-  claseRelacion,
   moneda,
   obtenerEstadisticas,
+  type CuentaResultado,
   type Estadisticas as Datos,
-  type FilaEstadistica,
   type OrigenProducto,
 } from "../api";
 
-type Orden = "relacion" | "ganancia";
+type Periodo = "este-mes" | "mes-anterior" | "rango";
+type CuentaFiltro = "todas" | CuentaResultado;
 
-function hrefProducto(origen: OrigenProducto, productoId: string): string {
+function hoyLocal(): Date {
+  return new Date();
+}
+
+function isoDia(fecha: Date): string {
+  const anio = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+  const dia = String(fecha.getDate()).padStart(2, "0");
+  return `${anio}-${mes}-${dia}`;
+}
+
+function rangoDe(periodo: Periodo, desde: string, hasta: string): { desde: string; hasta: string } {
+  const ahora = hoyLocal();
+  if (periodo === "este-mes") {
+    return {
+      desde: isoDia(new Date(ahora.getFullYear(), ahora.getMonth(), 1)),
+      hasta: isoDia(ahora),
+    };
+  }
+  if (periodo === "mes-anterior") {
+    const inicio = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1);
+    const fin = new Date(ahora.getFullYear(), ahora.getMonth(), 0);
+    return { desde: isoDia(inicio), hasta: isoDia(fin) };
+  }
+  return { desde, hasta };
+}
+
+function plata(valor: number | null): string {
+  return valor == null ? "—" : moneda(valor);
+}
+
+function hrefProducto(origen: OrigenProducto | null, productoId: string | null): string | null {
+  if (!productoId || !origen) return null;
   const base = `/producto/${encodeURIComponent(productoId)}`;
   return origen === "fabricacion" ? `${base}/fabricacion` : base;
 }
 
-function ordenar(filas: FilaEstadistica[], orden: Orden): FilaEstadistica[] {
-  return [...filas].sort((a, b) => {
-    const delta = orden === "relacion" ? b.relacion - a.relacion : b.ganancia - a.ganancia;
-    return delta || a.nombre.localeCompare(b.nombre, "es");
-  });
-}
-
-function extremos(filas: FilaEstadistica[], orden: Orden): { altas: FilaEstadistica[]; bajas: FilaEstadistica[] } {
-  const lista = ordenar(filas, orden);
-  return { altas: lista.slice(0, 5), bajas: [...lista].reverse().slice(0, 5) };
-}
-
-function ListaCorta({ titulo, filas }: { titulo: string; filas: FilaEstadistica[] }) {
-  if (filas.length === 0) return null;
-  return (
-    <article>
-      <h3>{titulo}</h3>
-      <ol>
-        {filas.map((fila) => (
-          <li key={`${titulo}-${fila.publicacionId}`}>
-            <a href={hrefProducto(fila.origen, fila.productoId)}>{fila.nombre}</a>
-            {" · "}
-            {fila.titulo}
-            {" · "}
-            {moneda(fila.ganancia)}
-            {" · "}
-            <span className={claseRelacion(fila.relacion)}>{cantidad(fila.relacion)}</span>
-          </li>
-        ))}
-      </ol>
-    </article>
-  );
-}
-
 export function Estadisticas() {
+  const inicial = rangoDe("este-mes", "", "");
+  const [periodo, setPeriodo] = useState<Periodo>("este-mes");
+  const [desde, setDesde] = useState(inicial.desde);
+  const [hasta, setHasta] = useState(inicial.hasta);
+  const [cuenta, setCuenta] = useState<CuentaFiltro>("todas");
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState("");
-  const [orden, setOrden] = useState<Orden>("relacion");
+  const [cargando, setCargando] = useState(true);
+
+  const rango = useMemo(() => rangoDe(periodo, desde, hasta), [periodo, desde, hasta]);
+
+  async function cargar() {
+    if (!rango.desde || !rango.hasta || rango.desde > rango.hasta) {
+      setError("El período tiene que ser un rango de fechas.");
+      return;
+    }
+    setCargando(true);
+    setError("");
+    try {
+      setDatos(await obtenerEstadisticas({ desde: rango.desde, hasta: rango.hasta, cuenta }));
+    } catch (causa: unknown) {
+      setDatos(null);
+      setError(causa instanceof Error ? causa.message : "No se pudo leer el resultado de las ventas.");
+    } finally {
+      setCargando(false);
+    }
+  }
 
   useEffect(() => {
-    obtenerEstadisticas()
-      .then(setDatos)
-      .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudieron leer las estadísticas."));
-  }, []);
-
-  const filas = useMemo(() => (datos ? ordenar(datos.publicaciones, orden) : []), [datos, orden]);
-  const porRelacion = useMemo(() => (datos ? extremos(datos.publicaciones, "relacion") : null), [datos]);
-  const porGanancia = useMemo(() => (datos ? extremos(datos.publicaciones, "ganancia") : null), [datos]);
+    void cargar();
+  }, [rango.desde, rango.hasta, cuenta]);
 
   return (
     <section className="pantalla">
-      {error && <p className="error">{error}</p>}
       <header className="encabezado">
         <div>
           <h1>Estadísticas</h1>
-          <p className="nota">
-            Cada número es de una venta del pack: ganancia es el total recibido menos el costo de mercadería de esas unidades.
-            Ganancia / costo dice cuántos pesos de ganancia hay por cada peso de ese costo. No es un porcentaje ni lo cobrado en el mes.
-            El envío y el descuento del proveedor no entran.
+          <p>
+            Resultado de las ventas del período en Alpodox, ALP y Tienda Nube.
+            Al abrir o recargar, se leen los pedidos pagados, la comisión, el envío a cargo nuestro y los cargos de la plataforma.
+            Los gastos del negocio salen de Gastos, sin volver a contar la mercadería.
           </p>
         </div>
-        {datos && (
-          <div className="resumen">
-            <article>
-              <span>Mercadería invertida</span>
-              <strong>{moneda(datos.mercaderiaInvertida)}</strong>
-            </article>
-            <article>
-              <span>Gastos sin compra</span>
-              <strong>{moneda(datos.gastosSinCompra)}</strong>
-            </article>
-            <article>
-              <span>Compras en gastos</span>
-              <strong>{moneda(datos.gastosDeCompras)}</strong>
-            </article>
-          </div>
-        )}
+        <button type="button" className="boton" disabled={cargando} onClick={() => void cargar()}>
+          {cargando ? "Leyendo…" : "Recargar"}
+        </button>
       </header>
 
-      {datos && (
-        <div className="cuerpo">
-          {porRelacion && porGanancia && datos.publicaciones.length > 0 && (
-            <div className="extremos">
-              <ListaCorta titulo="Mayor ganancia / costo" filas={porRelacion.altas} />
-              <ListaCorta titulo="Menor ganancia / costo" filas={porRelacion.bajas} />
-              <ListaCorta titulo="Mayor ganancia en pesos" filas={porGanancia.altas} />
-              <ListaCorta titulo="Menor ganancia en pesos" filas={porGanancia.bajas} />
-            </div>
-          )}
+      <div className="filtros filtros-resultado">
+        <label>
+          Período
+          <select value={periodo} onChange={(evento) => setPeriodo(evento.target.value as Periodo)}>
+            <option value="este-mes">Este mes</option>
+            <option value="mes-anterior">El mes anterior</option>
+            <option value="rango">Rango de fechas</option>
+          </select>
+        </label>
+        {periodo === "rango" && (
+          <>
+            <label>
+              Desde
+              <input type="date" value={desde} onChange={(evento) => setDesde(evento.target.value)} />
+            </label>
+            <label>
+              Hasta
+              <input type="date" value={hasta} onChange={(evento) => setHasta(evento.target.value)} />
+            </label>
+          </>
+        )}
+        <label>
+          Cuenta
+          <select value={cuenta} onChange={(evento) => setCuenta(evento.target.value as CuentaFiltro)}>
+            <option value="todas">Las tres</option>
+            <option value="Alpodox">Alpodox</option>
+            <option value="ALP">ALP</option>
+            <option value="Tienda Nube">Tienda Nube</option>
+          </select>
+        </label>
+      </div>
 
-          <div className="barra-grilla">
-            <h2>Publicaciones</h2>
-            <div className="orden">
-              <button type="button" className={orden === "relacion" ? "boton" : "secundario"} onClick={() => setOrden("relacion")}>
-                Por ganancia / costo
-              </button>
-              <button type="button" className={orden === "ganancia" ? "boton" : "secundario"} onClick={() => setOrden("ganancia")}>
-                Por ganancia
-              </button>
+      <div className="cuerpo">
+        {cargando && <p>Leyendo las ventas del período…</p>}
+        {error && <p className="error">{error}</p>}
+        {datos && (
+          <>
+            <div className="resumen resumen-resultado">
+              <article>
+                <span>Vendido</span>
+                <strong>{plata(datos.vendido)}</strong>
+              </article>
+              <article>
+                <span>Comisión</span>
+                <strong>{plata(datos.comision)}</strong>
+              </article>
+              <article>
+                <span>Envío a cargo nuestro</span>
+                <strong>{plata(datos.envio)}</strong>
+              </article>
+              <article>
+                <span>Publicidad y otros cargos</span>
+                <strong>{plata(datos.publicidadYOtros)}</strong>
+              </article>
+              <article>
+                <span>Costo de la mercadería</span>
+                <strong>{plata(datos.costoMercaderia)}</strong>
+              </article>
+              <article>
+                <span>Gastos del negocio</span>
+                <strong>{moneda(datos.gastosNegocio)}</strong>
+              </article>
+              <article>
+                <span>Queda</span>
+                <strong>{plata(datos.queda)}</strong>
+              </article>
             </div>
-          </div>
-          <div className="tabla-wrap tabla-ajusta acotada">
-            <table>
-              <thead>
-                <tr>
-                  <th>Producto</th>
-                  <th>Cuenta</th>
-                  <th>Título</th>
-                  <th>Pack</th>
-                  <th>Costo del pack</th>
-                  <th>Total recibido</th>
-                  <th>Ganancia</th>
-                  <th>Ganancia / costo</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filas.map((fila) => (
-                  <tr key={fila.publicacionId} className="fila-click" onClick={() => { window.location.href = hrefProducto(fila.origen, fila.productoId); }}>
-                    <td>{fila.nombre}</td>
-                    <td>{fila.cuenta}</td>
-                    <td>{fila.titulo}</td>
-                    <td>{cantidad(fila.unidadesPorPaqueteVenta)}</td>
-                    <td>{moneda(fila.costoPack)}</td>
-                    <td>{moneda(fila.totalRecibido)}</td>
-                    <td>{moneda(fila.ganancia)}</td>
-                    <td className={claseRelacion(fila.relacion)}>{cantidad(fila.relacion)}</td>
+
+            {datos.avisos.length > 0 && (
+              <div className="avisos">
+                <article>
+                  <h2>Cuentas incompletas</h2>
+                  <ul>
+                    {datos.avisos.map((aviso) => <li key={aviso}>{aviso}</li>)}
+                  </ul>
+                </article>
+              </div>
+            )}
+
+            <div className="barra-grilla">
+              <h2>Por cuenta</h2>
+            </div>
+            <div className="tabla-wrap tabla-ajusta">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Cuenta</th>
+                    <th>Vendido</th>
+                    <th>Comisión</th>
+                    <th>Envío</th>
+                    <th>Publicidad y otros</th>
+                    <th>Mercadería</th>
+                    <th>Queda</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {(datos.sinPublicacion.length > 0 || datos.costoCero.length > 0 || datos.variosPacks.length > 0) && (
-            <div className="avisos">
-              {datos.sinPublicacion.length > 0 && (
-                <article>
-                  <h2>Sin publicación</h2>
-                  <ul>
-                    {datos.sinPublicacion.map((item) => (
-                      <li key={item.productoId}><a href={hrefProducto(item.origen, item.productoId)}>{item.nombre}</a></li>
-                    ))}
-                  </ul>
-                </article>
-              )}
-              {datos.costoCero.length > 0 && (
-                <article>
-                  <h2>Costo del pack en cero</h2>
-                  <ul>
-                    {datos.costoCero.map((item) => (
-                      <li key={item.publicacionId}>
-                        <a href={hrefProducto(item.origen, item.productoId)}>{item.nombre}</a>
-                        {" · "}
-                        {item.titulo}
-                      </li>
-                    ))}
-                  </ul>
-                </article>
-              )}
-              {datos.variosPacks.length > 0 && (
-                <article>
-                  <h2>Varios packs del mismo producto</h2>
-                  <ul>
-                    {datos.variosPacks.map((item) => (
-                      <li key={item.productoId}>
-                        <a href={hrefProducto(item.origen, item.productoId)}>{item.nombre}</a>
-                        {": "}
-                        {item.mejorTitulo} ({cantidad(item.mejorRelacion)}) rinde más por peso de mercadería que {item.peorTitulo} ({cantidad(item.peorRelacion)}).
-                      </li>
-                    ))}
-                  </ul>
-                </article>
-              )}
+                </thead>
+                <tbody>
+                  {datos.cuentas.map((fila) => (
+                    <tr key={fila.cuenta}>
+                      <td>
+                        {fila.cuenta}
+                        {fila.motivo ? ` · ${fila.motivo}` : ""}
+                      </td>
+                      <td>{plata(fila.vendido)}</td>
+                      <td>{fila.cuenta === "Tienda Nube" && fila.vendido != null ? "No se lee" : plata(fila.comision)}</td>
+                      <td>{plata(fila.envio)}</td>
+                      <td>{plata(fila.publicidadYOtros)}</td>
+                      <td>{plata(fila.costoMercaderia)}</td>
+                      <td>{plata(fila.queda)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          )}
-        </div>
-      )}
+
+            <div className="barra-grilla">
+              <h2>Ventas</h2>
+            </div>
+            {datos.ventas.length === 0 ? (
+              <p>{datos.completo ? "No hay ventas pagadas en este período." : "Todavía no se pudieron leer todas las ventas de este período."}</p>
+            ) : (
+              <div className="tabla-wrap tabla-ajusta acotada">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Cuenta</th>
+                      <th>Producto</th>
+                      <th>Vendido</th>
+                      <th>Comisión</th>
+                      <th>Envío</th>
+                      <th>Neto</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {datos.ventas.map((venta) => {
+                      const href = hrefProducto(venta.origen, venta.productoId);
+                      return (
+                        <tr key={venta.id}>
+                          <td>{venta.fecha}</td>
+                          <td>{venta.cuenta}</td>
+                          <td>
+                            {href ? <a href={href}>{venta.producto}</a> : venta.producto}
+                            {venta.sinCargar ? " · No está cargada" : ""}
+                          </td>
+                          <td>{moneda(venta.vendido)}</td>
+                          <td>{venta.comision == null ? "No se lee" : moneda(venta.comision)}</td>
+                          <td>{plata(venta.envio)}</td>
+                          <td>{plata(venta.neto)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </section>
   );
 }

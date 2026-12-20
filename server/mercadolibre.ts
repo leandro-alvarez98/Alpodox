@@ -9,6 +9,8 @@ const TOKEN_URL = "https://api.mercadolibre.com/oauth/token";
 const API = "https://api.mercadolibre.com";
 const CUENTAS: CuentaMl[] = ["Alpodox", "ALP"];
 
+export const PERMISOS_LECTURA_ML = ["Ventas y envíos", "Facturación", "Publicidad"] as const;
+
 export type EstadoCuentaMl = {
   cuenta: CuentaMl;
   conectada: boolean;
@@ -16,6 +18,7 @@ export type EstadoCuentaMl = {
   userId: string | null;
   conectadoEn: string | null;
   reconectar: boolean;
+  permisosFaltantes: string[];
 };
 
 export type LecturaMercadolibre = {
@@ -110,14 +113,59 @@ function nuevoPkce(): { verifier: string; challenge: string } {
   return { verifier, challenge };
 }
 
-async function pedirMl(token: string, ruta: string): Promise<unknown> {
-  const respuesta = await fetch(`${API}${ruta}`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-  });
-  if (!respuesta.ok) {
-    throw new Error(`Mercado Libre respondió ${respuesta.status} al leer ${ruta}.`);
+async function pedirMl(token: string, ruta: string, encabezados: Record<string, string> = {}): Promise<unknown> {
+  const lectura = await pedirMlEstado(token, ruta, encabezados);
+  if (!lectura.ok) {
+    throw new Error(`Mercado Libre respondió ${lectura.status} al leer ${ruta}.`);
   }
-  return respuesta.json();
+  return lectura.cuerpo;
+}
+
+export async function pedirMlEstado(
+  token: string,
+  ruta: string,
+  encabezados: Record<string, string> = {},
+): Promise<{ ok: boolean; status: number; cuerpo: unknown }> {
+  const respuesta = await fetch(`${API}${ruta}`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json", ...encabezados },
+  });
+  const cuerpo = await respuesta.json().catch(() => null);
+  return { ok: respuesta.ok, status: respuesta.status, cuerpo };
+}
+
+export async function pedirMlDeCuenta(
+  cuenta: CuentaMl,
+  ruta: string,
+  encabezados: Record<string, string> = {},
+): Promise<{ ok: boolean; status: number; cuerpo: unknown }> {
+  const sesion = await tokenDeCuenta(cuenta);
+  if (!sesion) return { ok: false, status: 0, cuerpo: null };
+  return pedirMlEstado(sesion.token, ruta, encabezados);
+}
+
+async function faltaPermiso(token: string, ruta: string): Promise<boolean> {
+  const lectura = await pedirMlEstado(token, ruta);
+  return lectura.status === 401 || lectura.status === 403;
+}
+
+async function permisosFaltantesDeCuenta(cuenta: CuentaMl, userId: string): Promise<string[]> {
+  try {
+    const sesion = await tokenDeCuenta(cuenta);
+    if (!sesion) return [...PERMISOS_LECTURA_ML];
+    const faltan: string[] = [];
+    if (await faltaPermiso(sesion.token, `/orders/search?seller=${encodeURIComponent(userId)}&order.status=paid&limit=1`)) {
+      faltan.push("Ventas y envíos");
+    }
+    if (await faltaPermiso(sesion.token, "/billing/integration/monthly/periods?group=ML&document_type=BILL&limit=1")) {
+      faltan.push("Facturación");
+    }
+    if (await faltaPermiso(sesion.token, "/advertising/advertisers?product_id=PADS")) {
+      faltan.push("Publicidad");
+    }
+    return faltan;
+  } catch {
+    return [...PERMISOS_LECTURA_ML];
+  }
 }
 
 async function filasConexion(): Promise<ConexionMl[]> {
@@ -238,21 +286,27 @@ export async function leerEstado(): Promise<LecturaMercadolibre> {
     filas = [];
   }
   const porCuenta = new Map(filas.map((fila) => [fila.cuenta, fila]));
+  const cuentas: EstadoCuentaMl[] = [];
+  for (const cuenta of CUENTAS) {
+    const fila = porCuenta.get(cuenta);
+    const vencida = fila ? comoFecha(fila.tokenVenceEn).getTime() <= Date.now() : false;
+    const permisosFaltantes = fila
+      ? await permisosFaltantesDeCuenta(cuenta, fila.userId)
+      : [...PERMISOS_LECTURA_ML];
+    cuentas.push({
+      cuenta,
+      conectada: Boolean(fila),
+      nickname: fila?.nickname || null,
+      userId: fila?.userId || null,
+      conectadoEn: fila ? textoFecha(fila.conectadoEn) : null,
+      reconectar: Boolean(fila && (vencida || permisosFaltantes.length > 0)),
+      permisosFaltantes,
+    });
+  }
   return {
     operativa: estadoApp.operativa,
     motivo: estadoApp.motivo,
-    cuentas: CUENTAS.map((cuenta) => {
-      const fila = porCuenta.get(cuenta);
-      const vencida = fila ? comoFecha(fila.tokenVenceEn).getTime() <= Date.now() : false;
-      return {
-        cuenta,
-        conectada: Boolean(fila),
-        nickname: fila?.nickname || null,
-        userId: fila?.userId || null,
-        conectadoEn: fila ? textoFecha(fila.conectadoEn) : null,
-        reconectar: Boolean(fila && vencida),
-      };
-    }),
+    cuentas,
   };
 }
 
@@ -381,12 +435,56 @@ type ItemMl = {
   id?: string;
   title?: string;
   status?: string;
+  price?: number;
   available_quantity?: number;
   inventory_id?: string;
   permalink?: string;
   shipping?: { logistic_type?: string };
-  variations?: { available_quantity?: number; inventory_id?: string }[];
+  variations?: { available_quantity?: number; inventory_id?: string; price?: number }[];
 };
+
+function stockDeItem(item: ItemMl): number | null {
+  const variaciones = Array.isArray(item.variations) ? item.variations : [];
+  const stockVariaciones = variaciones
+    .map((variacion) => variacion.available_quantity)
+    .filter((valor): valor is number => typeof valor === "number");
+  if (typeof item.available_quantity === "number") return item.available_quantity;
+  if (stockVariaciones.length > 0) return stockVariaciones.reduce((suma, valor) => suma + valor, 0);
+  return null;
+}
+
+export async function leerStocksCuenta(cuenta: CuentaMl): Promise<Map<string, number | null> | null> {
+  const conexion = await conexionDeCuenta(cuenta);
+  if (!conexion) return null;
+  try {
+    const vigente = await renovarSiHaceFalta(conexion);
+    const ids = await idsDeCuenta(vigente.userId, vigente.accessToken);
+    const items = await itemsPorIds(vigente.accessToken, ids);
+    const stocks = new Map<string, number | null>();
+    for (const item of items) {
+      const id = normalizarIdPublicacion(String(item.id ?? ""));
+      if (!id) continue;
+      stocks.set(id, stockDeItem(item));
+    }
+    return stocks;
+  } catch {
+    return null;
+  }
+}
+
+export async function leerAvisoMl(cuenta: CuentaMl, numero: string): Promise<{ precio: number | null; stock: number | null } | null> {
+  const conexion = await conexionDeCuenta(cuenta);
+  if (!conexion) return null;
+  const id = numero.toUpperCase().startsWith("MLA") ? numero.toUpperCase() : `MLA${numero.replace(/^#/, "")}`;
+  try {
+    const item = await pedirConToken(cuenta, `/items/${id}`) as ItemMl;
+    const stock = stockDeItem(item);
+    const precio = typeof item.price === "number" ? item.price : null;
+    return { precio, stock };
+  } catch {
+    return null;
+  }
+}
 
 async function itemsPorIds(token: string, ids: string[]): Promise<ItemMl[]> {
   const items: ItemMl[] = [];

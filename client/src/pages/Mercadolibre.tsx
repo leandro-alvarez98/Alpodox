@@ -46,7 +46,11 @@ export function Mercadolibre() {
       <header className="encabezado">
         <div>
           <h1>Mercado Libre</h1>
-          <p>Para confirmar que Alpodox ya puede leer las cuentas Alpodox y ALP. El stock vendible se carga en Stock.</p>
+          <p>
+            Para confirmar que Alpodox ya puede leer las cuentas Alpodox y ALP. El stock de cada aviso se lee en Stock.
+            Para el resultado de las ventas hacen falta, en solo lectura, Ventas y envíos, Facturación y Publicidad.
+            El permiso nuevo no entra en una conexión vieja: después de sumarlo en la aplicación, hay que reconectar cada cuenta.
+          </p>
         </div>
       </header>
       <div className="cuerpo">
@@ -69,10 +73,18 @@ export function Mercadolibre() {
                   <p>
                     Conectada{fila.nickname ? ` como ${fila.nickname}` : ""}
                     {fila.userId ? ` (${fila.userId})` : ""}.
-                    {fila.reconectar ? " El permiso venció: hay que reconectar." : ""}
+                    {fila.reconectar && fila.permisosFaltantes.length === 0 ? " El permiso venció: hay que reconectar." : ""}
                   </p>
                 ) : (
                   <p>Todavía no está conectada. Entrá con el usuario administrador de esa cuenta.</p>
+                )}
+                {fila.permisosFaltantes.length > 0 && (
+                  <p>
+                    Falta lectura de {fila.permisosFaltantes.join(", ")}.
+                    {fila.conectada
+                      ? " Reconectá esta cuenta después de sumar esos permisos en la aplicación."
+                      : " Sumalos en la aplicación y después conectá esta cuenta."}
+                  </p>
                 )}
               </article>
             ))}

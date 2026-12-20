@@ -531,7 +531,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
               <th>Costo total paquetes</th>
               <th>Unidades totales</th>
               <th>Costo x unidad</th>
-              <th>Paquetes a vender</th>
+              <th>Total de paquetes comprados</th>
               <th>Unidades x pack venta</th>
               <th>Costo base x pack</th>
               <th></th>

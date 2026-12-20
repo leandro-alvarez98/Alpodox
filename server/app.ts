@@ -5,12 +5,14 @@ import multer from "multer";
 import { corregirCarpeta, corregirResolucion } from "./corregirVideo.js";
 import { elegirCarpeta } from "./elegirCarpeta.js";
 import { recortarCarpeta } from "./recortarEtiqueta.js";
-import { actualizarCategoriaGasto, actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarPagador, actualizarPresentacion, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, crearCategoriaGasto, crearCostoFabricacion, crearGasto, crearPagador, crearPresentacion, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCategoriaGasto, eliminarCompra, estadisticas, eliminarCostoFabricacion, eliminarGasto, eliminarPagador, eliminarPresentacion, eliminarProducto, eliminarProveedor, eliminarPublicacion, cambiarFechaCompraDia, catalogoCompraProveedor, crearGastoFabricacion, actualizarGastoFabricacion, eliminarGastoFabricacion, listarConceptosFabricacion, crearConceptoFabricacion, actualizarConceptoFabricacion, eliminarConceptoFabricacion, eliminarDiaCompra, extensionFactura, guardarEnvioCompra, guardarFacturaDia, guardarCarritoDia, guardarFacturaGastoFabricacion, leerFacturaDia, leerCarritoDia, leerFacturaGastoFabricacion, listarFacturas, guardarNombreFacturaCompra, guardarNombreFacturaFabricacion, quitarFacturaGastoFabricacion, listarCategoriasGasto, listarGastos, listarDevoluciones, crearDevolucion, actualizarDevolucion, listarPagadores, listarPresentaciones, guardarContactoProveedor, listarProveedoresResumen, origenDeProducto, quitarFacturaDia, quitarCarritoDia, recuperadoEnVentas, renombrarProveedor, resumen, subirImagen, urlImagen, vistaProveedor } from "./db.js";
+import { actualizarCategoriaGasto, actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarPagador, actualizarPresentacion, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, crearCategoriaGasto, crearCostoFabricacion, crearGasto, crearPagador, crearPresentacion, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCategoriaGasto, eliminarCompra, eliminarCostoFabricacion, eliminarGasto, eliminarPagador, eliminarPresentacion, eliminarProducto, eliminarProveedor, eliminarPublicacion, cambiarFechaCompraDia, catalogoCompraProveedor, crearGastoFabricacion, actualizarGastoFabricacion, eliminarGastoFabricacion, listarConceptosFabricacion, crearConceptoFabricacion, actualizarConceptoFabricacion, eliminarConceptoFabricacion, eliminarDiaCompra, extensionFactura, guardarEnvioCompra, guardarFacturaDia, guardarCarritoDia, guardarFacturaGastoFabricacion, leerFacturaDia, leerCarritoDia, leerFacturaGastoFabricacion, listarFacturas, guardarNombreFacturaCompra, guardarNombreFacturaFabricacion, quitarFacturaGastoFabricacion, listarCategoriasGasto, listarGastos, listarDevoluciones, crearDevolucion, actualizarDevolucion, listarPagadores, listarPresentaciones, guardarContactoProveedor, listarProveedoresResumen, origenDeProducto, quitarFacturaDia, quitarCarritoDia, recuperadoEnVentas, renombrarProveedor, resumen, subirImagen, urlImagen, vistaProveedor } from "./db.js";
 import { soltarConexion } from "./conexion.js";
 import { abrirSesion, cerrarSesion, claveCorrecta, exigirSesion, haySesion } from "./sesion.js";
 import { borrarConexion, canjearCodigo, firmaWebhookValida, leerTiendaYProductos, paginaConexion } from "./tiendanube.js";
-import { canjearCodigo as canjearCodigoMl, esCuentaMl, leerEstado, leerPublicaciones as leerPublicacionesMl, paginaConexion as paginaConexionMl, registrarAviso, urlAutorizacion } from "./mercadolibre.js";
-import { ajustarInventario, listarInventario, listarVariantesParaVincular, procesarAvisoMl, procesarPedidoTienda, vincularTienda } from "./inventario.js";
+import { leerTableroTienda, publicacionTiendaDeProducto, publicarProductoTienda } from "./publicacionesTienda.js";
+import { canjearCodigo as canjearCodigoMl, esCuentaMl, leerAvisoMl, leerEstado, leerPublicaciones as leerPublicacionesMl, paginaConexion as paginaConexionMl, registrarAviso, urlAutorizacion } from "./mercadolibre.js";
+import { listarInventario, procesarAvisoMl, procesarPedidoTienda } from "./inventario.js";
+import { leerResultadoVentas, type CuentaResultado } from "./resultadoVentas.js";
 import type { CompraInput, ContactoProveedor, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, GastoInput, InsumoCompraInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
 
 export const app = express();
@@ -107,13 +109,22 @@ function mensajeDeError(error: unknown, porDefecto: string): string {
   return error instanceof Error ? error.message : porDefecto;
 }
 
+async function enriquecerPublicaciones(publicaciones: DetalleProducto["publicaciones"]): Promise<DetalleProducto["publicaciones"]> {
+  return Promise.all(publicaciones.map(async (fila) => {
+    if (!fila.numeroPublicacion) return fila;
+    const aviso = await leerAvisoMl(fila.cuenta, fila.numeroPublicacion);
+    if (!aviso) return fila;
+    return { ...fila, precioLeido: aviso.precio, stockAviso: aviso.stock };
+  }));
+}
+
 async function enviarDetalleProducto(res: express.Response, productoId: string, status = 200): Promise<void> {
   const detalle: DetalleProducto | null = await detalleProducto(productoId);
   if (!detalle) {
     await enviarDetalleFabricacion(res, productoId, status);
     return;
   }
-  res.status(status).json(detalle);
+  res.status(status).json({ ...detalle, publicaciones: await enriquecerPublicaciones(detalle.publicaciones) });
 }
 
 async function enviarDetalleFabricacion(res: express.Response, productoId: string, status = 200): Promise<void> {
@@ -122,7 +133,7 @@ async function enviarDetalleFabricacion(res: express.Response, productoId: strin
     res.status(404).json({ error: "No se encontró el producto." });
     return;
   }
-  res.status(status).json(detalle);
+  res.status(status).json({ ...detalle, publicaciones: await enriquecerPublicaciones(detalle.publicaciones) });
 }
 
 function cuentaMl(valor: unknown, indice: number): CuentaMl {
@@ -309,7 +320,7 @@ app.get("/api/mercadolibre/callback", async (req, res) => {
     const cuenta = await canjearCodigoMl(code, state);
     res.type("html").send(paginaConexionMl(
       "Mercado Libre conectada",
-      `Alpodox ya tiene el permiso de la cuenta ${cuenta}. El stock vendible se carga en Stock.`,
+      `Alpodox ya tiene el permiso de la cuenta ${cuenta}. El stock de cada aviso se lee en Stock.`,
     ));
   } catch (error) {
     res.status(400).type("html").send(paginaConexionMl(
@@ -376,37 +387,9 @@ app.get("/api/mercadolibre/autorizar", async (req, res) => {
 
 app.get("/api/inventario", async (_req, res) => {
   try {
-    res.json({
-      productos: await listarInventario(),
-      variantes: await listarVariantesParaVincular(),
-    });
+    res.json({ productos: await listarInventario() });
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo leer el stock.") });
-  }
-});
-
-app.patch("/api/inventario/:productoId", async (req, res) => {
-  try {
-    const unidades = Number((req.body as { unidades?: unknown }).unidades);
-    res.json({ productos: await ajustarInventario(req.params.productoId, unidades) });
-  } catch (error) {
-    res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar el stock.") });
-  }
-});
-
-app.post("/api/inventario/:productoId/tiendanube", async (req, res) => {
-  try {
-    const cuerpo = req.body as { productId?: unknown; variantId?: unknown; unidadesPorPack?: unknown };
-    res.json({
-      productos: await vincularTienda(
-        req.params.productoId,
-        String(cuerpo.productId ?? ""),
-        String(cuerpo.variantId ?? ""),
-        Number(cuerpo.unidadesPorPack ?? 1),
-      ),
-    });
-  } catch (error) {
-    res.status(400).json({ error: mensajeDeError(error, "No se pudo vincular el producto de Tienda Nube.") });
   }
 });
 
@@ -431,6 +414,30 @@ app.get("/api/tiendanube", async (_req, res) => {
   }
 });
 
+app.get("/api/tiendanube/tablero", async (_req, res) => {
+  try {
+    res.json(await leerTableroTienda());
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo leer el tablero de Tienda Nube.") });
+  }
+});
+
+app.post("/api/tiendanube/publicar/:productoId", async (req, res) => {
+  try {
+    res.status(201).json(await publicarProductoTienda(req.params.productoId));
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo publicar en Tienda Nube.") });
+  }
+});
+
+app.get("/api/productos/:id/tiendanube", async (req, res) => {
+  try {
+    res.json({ publicacion: await publicacionTiendaDeProducto(req.params.id) });
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo leer la publicación de Tienda Nube.") });
+  }
+});
+
 app.get("/imagenes/:archivo", (req, res) => {
   res.redirect(302, urlImagen(req.params.archivo));
 });
@@ -439,8 +446,24 @@ app.get("/api/dashboard", async (_req, res) => {
   res.json(await resumen());
 });
 
-app.get("/api/estadisticas", async (_req, res) => {
-  res.json(await estadisticas());
+app.get("/api/estadisticas", async (req, res) => {
+  const desde = String(req.query.desde ?? "").trim();
+  const hasta = String(req.query.hasta ?? "").trim();
+  const cuenta = String(req.query.cuenta ?? "todas").trim();
+  const cuentas: Array<"todas" | CuentaResultado> = ["todas", "Alpodox", "ALP", "Tienda Nube"];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}-\d{2}$/.test(hasta) || desde > hasta) {
+    res.status(400).json({ error: "El período tiene que ser un rango de fechas." });
+    return;
+  }
+  if (!cuentas.includes(cuenta as "todas" | CuentaResultado)) {
+    res.status(400).json({ error: "La cuenta tiene que ser Alpodox, ALP, Tienda Nube o las tres." });
+    return;
+  }
+  try {
+    res.json(await leerResultadoVentas({ desde, hasta, cuenta: cuenta as "todas" | CuentaResultado }));
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo leer el resultado de las ventas.") });
+  }
 });
 
 app.post("/api/productos", imagenes.single("imagen"), async (req, res) => {
@@ -450,12 +473,10 @@ app.post("/api/productos", imagenes.single("imagen"), async (req, res) => {
     const origen = String(cuerpo.origen ?? "compra").trim();
     const producto = origen === "fabricacion" ? leerProductoFabricacion(cuerpo) : leerProductoCompra(cuerpo);
     imagen = req.file ? await subirImagen(req.file) : null;
-    if (origen === "fabricacion") {
-      await crearProductoFabricacion(producto as NuevoProductoFabricacion, imagen);
-    } else {
-      await crearProducto(producto as NuevoProducto, imagen);
-    }
-    res.status(201).json({ ok: true });
+    const id = origen === "fabricacion"
+      ? await crearProductoFabricacion(producto as NuevoProductoFabricacion, imagen)
+      : await crearProducto(producto as NuevoProducto, imagen);
+    res.status(201).json({ ok: true, id });
   } catch (error) {
     if (imagen) await borrarImagen(imagen).catch(() => undefined);
     res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar el producto.") });
@@ -531,7 +552,7 @@ app.get("/api/productos/:id/fabricacion", async (req, res) => {
 app.get("/api/productos/:id", async (req, res) => {
   const detalle = await detalleProducto(req.params.id);
   if (detalle) {
-    res.json(detalle);
+    res.json({ ...detalle, publicaciones: await enriquecerPublicaciones(detalle.publicaciones) });
     return;
   }
   if ((await origenDeProducto(req.params.id)) === "fabricacion") {

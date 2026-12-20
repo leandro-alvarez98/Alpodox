@@ -211,6 +211,8 @@ export type FilaPublicacionDetalle = {
   totalRecibido: number;
   ganancia: number;
   relacion: number;
+  precioLeido: number | null;
+  stockAviso: number | null;
 };
 
 export type DetalleProducto = {

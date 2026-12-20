@@ -60,17 +60,70 @@ function textoNombre(valor: unknown): string {
   return "";
 }
 
-async function pedirApi(storeId: string, token: string, ruta: string): Promise<unknown> {
+function esperar(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function pedirApi(storeId: string, token: string, ruta: string, intento = 0): Promise<unknown> {
+  const lectura = await pedirApiEstado(storeId, token, ruta, intento);
+  if (!lectura.ok) {
+    throw new Error(`Tienda Nube respondió ${lectura.status} al leer ${ruta}.`);
+  }
+  return lectura.cuerpo;
+}
+
+export async function pedirApiEstado(
+  storeId: string,
+  token: string,
+  ruta: string,
+  intento = 0,
+): Promise<{ ok: boolean; status: number; cuerpo: unknown }> {
   const respuesta = await fetch(`https://api.tiendanube.com/${API_VERSION}/${storeId}${ruta}`, {
     headers: {
       Authorization: `Bearer ${token}`,
       "User-Agent": USER_AGENT,
     },
   });
-  if (!respuesta.ok) {
-    throw new Error(`Tienda Nube respondió ${respuesta.status} al leer ${ruta}.`);
+  if (respuesta.status === 429 && intento < 4) {
+    const reset = Number(respuesta.headers.get("x-rate-limit-reset") ?? 1000);
+    await esperar(Number.isFinite(reset) && reset > 0 ? reset : 1000);
+    return pedirApiEstado(storeId, token, ruta, intento + 1);
   }
-  return respuesta.json();
+  const cuerpo = await respuesta.json().catch(() => null);
+  return { ok: respuesta.ok, status: respuesta.status, cuerpo };
+}
+
+export function tieneScopeTienda(scope: string, permiso: string): boolean {
+  return scope.split(/[,\s]+/).map((item) => item.trim()).filter(Boolean).includes(permiso);
+}
+
+export function permisosFaltantesTienda(scope: string): string[] {
+  const faltan: string[] = [];
+  if (!tieneScopeTienda(scope, "read_orders")) faltan.push("lectura de pedidos");
+  if (!tieneScopeTienda(scope, "read_fulfillment_orders")) faltan.push("lectura de despachos");
+  return faltan;
+}
+
+async function enviarApi(storeId: string, token: string, ruta: string, cuerpo: unknown, intento = 0): Promise<unknown> {
+  const respuesta = await fetch(`https://api.tiendanube.com/${API_VERSION}/${storeId}${ruta}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "User-Agent": USER_AGENT,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(cuerpo),
+  });
+  if (respuesta.status === 429 && intento < 4) {
+    const reset = Number(respuesta.headers.get("x-rate-limit-reset") ?? 1000);
+    await esperar(Number.isFinite(reset) && reset > 0 ? reset : 1000);
+    return enviarApi(storeId, token, ruta, cuerpo, intento + 1);
+  }
+  const json = await respuesta.json().catch(() => null) as { description?: string; message?: string } | null;
+  if (!respuesta.ok) {
+    throw new Error(json?.description || json?.message || `Tienda Nube respondió ${respuesta.status} al crear la publicación.`);
+  }
+  return json;
 }
 
 export async function conexionActual(): Promise<(ConexionTiendanube & { accessToken: string }) | null> {
@@ -137,14 +190,31 @@ export type VarianteTiendanube = {
   stock: number | null;
 };
 
-export async function listarVariantesTienda(): Promise<VarianteTiendanube[]> {
+type ProductoApi = {
+  id?: unknown;
+  name?: unknown;
+  variants?: { id?: unknown; price?: unknown; stock?: unknown; values?: unknown }[];
+};
+
+async function listarProductosApi(): Promise<ProductoApi[]> {
   const conexion = await conexionActual();
   if (!conexion) return [];
-  const productos = await pedirApi(conexion.storeId, conexion.accessToken, "/products") as {
-    id?: unknown;
-    name?: unknown;
-    variants?: { id?: unknown; stock?: unknown; values?: unknown }[];
-  }[];
+  const productos: ProductoApi[] = [];
+  for (let pagina = 1; pagina <= 50; pagina += 1) {
+    const lote = await pedirApi(
+      conexion.storeId,
+      conexion.accessToken,
+      `/products?page=${pagina}&per_page=50`,
+    ) as ProductoApi[];
+    if (!Array.isArray(lote) || lote.length === 0) break;
+    productos.push(...lote);
+    if (lote.length < 50) break;
+  }
+  return productos;
+}
+
+export async function listarVariantesTienda(): Promise<VarianteTiendanube[]> {
+  const productos = await listarProductosApi();
   const filas: VarianteTiendanube[] = [];
   for (const producto of Array.isArray(productos) ? productos : []) {
     const productId = String(producto.id ?? "");
@@ -214,18 +284,87 @@ export async function leerPedidoTienda(pedidoId: string): Promise<{
   };
 }
 
+export type FichaTiendanube = {
+  productId: string;
+  variantId: string;
+  titulo: string;
+  precio: number | null;
+  stock: number | null;
+};
+
+export async function listarFichasTienda(): Promise<FichaTiendanube[]> {
+  const productos = await listarProductosApi();
+  const fichas: FichaTiendanube[] = [];
+  for (const producto of productos) {
+    const productId = String(producto.id ?? "");
+    const titulo = textoNombre(producto.name) || `Producto ${productId}`;
+    const variantes = Array.isArray(producto.variants) ? producto.variants : [];
+    const variante = variantes[0];
+    const precio = variante?.price == null || variante.price === "" ? null : Number(variante.price);
+    fichas.push({
+      productId,
+      variantId: variante ? String(variante.id ?? "") : "",
+      titulo,
+      precio: precio != null && Number.isFinite(precio) ? precio : null,
+      stock: typeof variante?.stock === "number" ? variante.stock : null,
+    });
+  }
+  return fichas;
+}
+
+export async function leerFichaTienda(productId: string, variantId: string): Promise<FichaTiendanube> {
+  const conexion = await conexionActual();
+  if (!conexion) throw new Error("Todavía no hay una tienda conectada.");
+  const producto = await pedirApi(conexion.storeId, conexion.accessToken, `/products/${productId}`) as ProductoApi;
+  const variantes = Array.isArray(producto.variants) ? producto.variants : [];
+  const variante = variantes.find((item) => String(item.id ?? "") === variantId) ?? variantes[0];
+  const precio = variante?.price == null || variante.price === "" ? null : Number(variante.price);
+  return {
+    productId,
+    variantId: variante ? String(variante.id ?? variantId) : variantId,
+    titulo: textoNombre(producto.name) || `Producto ${productId}`,
+    precio: precio != null && Number.isFinite(precio) ? precio : null,
+    stock: typeof variante?.stock === "number" ? variante.stock : null,
+  };
+}
+
+export async function crearProductoTienda(input: {
+  titulo: string;
+  descripcion: string;
+  precio: number;
+  imagenUrl: string;
+}): Promise<{ productId: string; variantId: string }> {
+  const conexion = await conexionActual();
+  if (!conexion) throw new Error("Todavía no hay una tienda conectada.");
+  const creado = await enviarApi(conexion.storeId, conexion.accessToken, "/products", {
+    name: { es: input.titulo },
+    description: { es: input.descripcion },
+    published: true,
+    images: [{ src: input.imagenUrl }],
+    variants: [{
+      price: input.precio.toFixed(2),
+      stock_management: true,
+      stock: 0,
+    }],
+  }) as ProductoApi;
+  const productId = String(creado.id ?? "");
+  const variantId = String(creado.variants?.[0]?.id ?? "");
+  if (!productId || !variantId) throw new Error("Tienda Nube no devolvió la publicación creada.");
+  return { productId, variantId };
+}
+
 export async function leerTiendaYProductos(): Promise<LecturaTiendanube> {
   const conexion = await conexionActual();
   if (!conexion) {
     return { conectada: false, storeId: null, tienda: null, productos: [] };
   }
   const tienda = await pedirApi(conexion.storeId, conexion.accessToken, "/store") as { name?: unknown };
-  const productos = await pedirApi(conexion.storeId, conexion.accessToken, "/products") as { id?: unknown; name?: unknown }[];
+  const productos = await listarProductosApi();
   return {
     conectada: true,
     storeId: conexion.storeId,
     tienda: textoNombre(tienda.name) || null,
-    productos: (Array.isArray(productos) ? productos : []).map((producto) => ({
+    productos: productos.map((producto) => ({
       id: Number(producto.id),
       nombre: textoNombre(producto.name) || `Producto ${producto.id}`,
     })),
