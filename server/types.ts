@@ -213,6 +213,7 @@ export type FilaPublicacionDetalle = {
   relacion: number;
   precioLeido: number | null;
   stockAviso: number | null;
+  recibidoLeido: number | null;
 };
 
 export type DetalleProducto = {
@@ -278,6 +279,10 @@ export type FilaDashboard = {
   costoPaqueteVenta: number;
   ganancia: number;
   relacion: number;
+  cuentaPrincipal: CuentaMl | null;
+  numeroPrincipal: string | null;
+  faltaLeerAviso?: boolean;
+  faltaPack?: boolean;
 };
 
 export type FilaCompraProveedor = {

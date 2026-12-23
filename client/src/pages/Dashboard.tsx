@@ -13,6 +13,7 @@ import {
 } from "../api";
 import { achicarImagen } from "../achicarImagen";
 import { filtrarFilasDashboard, hayFiltrosDashboardActivos } from "../filtrarDashboard";
+import { MENSAJE_FALTAN_UNIDADES } from "../stockPublicaciones";
 
 export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
   const [datos, setDatos] = useState<ResumenDashboard | null>(null);
@@ -270,6 +271,8 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
             const esFabricacion = fila.origen === "fabricacion" || fila.proveedor === "Fabricación propia";
             const href = esFabricacion ? `/producto/${fila.productoId}/fabricacion` : `/producto/${fila.productoId}`;
             const sinPublicacion = fila.titulo === "—";
+            const faltaLeer = Boolean(fila.faltaLeerAviso);
+            const faltaPack = Boolean(fila.faltaPack);
             const claseGanancia = fila.ganancia > 0 ? "pastilla-positiva" : fila.ganancia < 0 ? "pastilla-negativa" : "pastilla-neutra";
             return (
               <a key={fila.productoId} className="tarjeta-producto" href={href}>
@@ -289,7 +292,7 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
                   </span>
                   <span>
                     <small>Ganancia</small>
-                    <b className={sinPublicacion ? undefined : claseGanancia}>{sinPublicacion ? "—" : moneda(fila.ganancia)}</b>
+                    <b className={sinPublicacion || faltaLeer || faltaPack ? undefined : claseGanancia}>{sinPublicacion ? "—" : faltaPack ? MENSAJE_FALTAN_UNIDADES : faltaLeer ? "Falta leer" : moneda(fila.ganancia)}</b>
                   </span>
                 </span>
                 <span className="acciones-tarjeta" onClick={(evento) => evento.preventDefault()}>
@@ -387,8 +390,8 @@ function Fila({
       <td>{fila.titulo}</td>
       <td>{moneda(fila.costoPorUnidad)}</td>
       <td className="col-oculta-angosta">{moneda(fila.costoPaqueteVenta)}</td>
-      <td>{moneda(fila.ganancia)}</td>
-      <td className={`col-oculta-angosta ${claseRelacion(fila.relacion)}`}>{cantidad(fila.relacion)}</td>
+      <td>{fila.titulo === "—" ? "—" : fila.faltaPack ? MENSAJE_FALTAN_UNIDADES : fila.faltaLeerAviso ? "Falta leer" : moneda(fila.ganancia)}</td>
+      <td className={`col-oculta-angosta ${fila.faltaLeerAviso || fila.faltaPack || fila.titulo === "—" ? "" : claseRelacion(fila.relacion)}`}>{fila.faltaLeerAviso || fila.faltaPack || fila.titulo === "—" ? "—" : cantidad(fila.relacion)}</td>
       <td className="celda-acciones" onClick={(evento) => evento.stopPropagation()}>
         <AccionesFila onEditar={onEditar} onEliminar={onEliminar} />
       </td>

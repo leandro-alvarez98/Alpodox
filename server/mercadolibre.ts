@@ -439,8 +439,24 @@ type ItemMl = {
   available_quantity?: number;
   inventory_id?: string;
   permalink?: string;
-  shipping?: { logistic_type?: string };
+  category_id?: string;
+  listing_type_id?: string;
+  currency_id?: string;
+  condition?: string;
+  tags?: string[];
+  shipping?: {
+    logistic_type?: string;
+    mode?: string;
+    free_shipping?: boolean;
+  };
   variations?: { available_quantity?: number; inventory_id?: string; price?: number }[];
+};
+
+export type AvisoMl = {
+  titulo: string | null;
+  precio: number | null;
+  stock: number | null;
+  recibido: number | null;
 };
 
 function stockDeItem(item: ItemMl): number | null {
@@ -472,31 +488,142 @@ export async function leerStocksCuenta(cuenta: CuentaMl): Promise<Map<string, nu
   }
 }
 
-export async function leerAvisoMl(cuenta: CuentaMl, numero: string): Promise<{ precio: number | null; stock: number | null } | null> {
+function idAviso(numero: string): string {
+  const limpio = numero.trim().replace(/^#/, "");
+  return limpio.toUpperCase().startsWith("MLA") ? limpio.toUpperCase() : `MLA${limpio}`;
+}
+
+function idAvisoValido(id: string): boolean {
+  return /^MLA\d{6,12}$/.test(id);
+}
+
+function numeroFinito(valor: unknown): number | null {
+  const n = typeof valor === "number" ? valor : Number(valor);
+  return Number.isFinite(n) ? n : null;
+}
+
+function comisionDeListado(cuerpo: unknown): number | null {
+  const filas = Array.isArray(cuerpo) ? cuerpo : cuerpo && typeof cuerpo === "object" ? [cuerpo] : [];
+  for (const fila of filas) {
+    if (!fila || typeof fila !== "object") continue;
+    const monto = numeroFinito((fila as { sale_fee_amount?: unknown }).sale_fee_amount);
+    if (monto != null) return monto;
+  }
+  return null;
+}
+
+function envioVendedor(cuerpo: unknown): { costo: number | null; peso: number | null } {
+  if (!cuerpo || typeof cuerpo !== "object") return { costo: null, peso: null };
+  const cobertura = (cuerpo as { coverage?: { all_country?: { list_cost?: unknown; billable_weight?: unknown } } }).coverage;
+  return {
+    costo: numeroFinito(cobertura?.all_country?.list_cost),
+    peso: numeroFinito(cobertura?.all_country?.billable_weight),
+  };
+}
+
+async function recibidoDeAviso(cuenta: CuentaMl, item: ItemMl, precio: number): Promise<number | null> {
   const conexion = await conexionDeCuenta(cuenta);
   if (!conexion) return null;
-  const id = numero.toUpperCase().startsWith("MLA") ? numero.toUpperCase() : `MLA${numero.replace(/^#/, "")}`;
+  const id = String(item.id ?? "");
+  if (!id) return null;
+  const shipping = item.shipping ?? {};
   try {
-    const item = await pedirConToken(cuenta, `/items/${id}`) as ItemMl;
-    const stock = stockDeItem(item);
-    const precio = typeof item.price === "number" ? item.price : null;
-    return { precio, stock };
+    const envio = envioVendedor(await pedirConToken(
+      cuenta,
+      `/users/${conexion.userId}/shipping_options/free?item_id=${encodeURIComponent(id)}&verbose=true&item_price=${precio}&listing_type_id=${encodeURIComponent(String(item.listing_type_id ?? ""))}&mode=${encodeURIComponent(String(shipping.mode ?? "me2"))}&condition=${encodeURIComponent(String(item.condition ?? "new"))}&logistic_type=${encodeURIComponent(String(shipping.logistic_type ?? ""))}&free_shipping=${shipping.free_shipping ? "true" : "false"}`,
+    ));
+    if (envio.costo == null) return null;
+    const params = new URLSearchParams({
+      price: String(precio),
+      currency_id: String(item.currency_id ?? "ARS"),
+      category_id: String(item.category_id ?? ""),
+      listing_type_id: String(item.listing_type_id ?? ""),
+      logistic_type: String(shipping.logistic_type ?? ""),
+      shipping_mode: String(shipping.mode ?? ""),
+    });
+    if (envio.peso != null) params.set("billable_weight", String(envio.peso));
+    const tags = Array.isArray(item.tags) ? item.tags.filter((tag) => tag.startsWith("ahora-")) : [];
+    if (tags[0]) params.set("tags", tags[0]);
+    const comision = comisionDeListado(await pedirConToken(cuenta, `/sites/MLA/listing_prices?${params}`));
+    if (comision == null) return null;
+    return precio - comision - envio.costo;
   } catch {
     return null;
   }
 }
 
+async function avisoDesdeItem(cuenta: CuentaMl, item: ItemMl): Promise<AvisoMl> {
+  const precio = typeof item.price === "number" ? item.price : null;
+  const titulo = typeof item.title === "string" && item.title.trim() ? item.title.trim() : null;
+  const recibido = precio != null ? await recibidoDeAviso(cuenta, item, precio) : null;
+  return { titulo, precio, stock: stockDeItem(item), recibido };
+}
+
+export async function leerAvisoMl(cuenta: CuentaMl, numero: string): Promise<AvisoMl | null> {
+  const conexion = await conexionDeCuenta(cuenta);
+  if (!conexion) return null;
+  try {
+    const item = await pedirConToken(cuenta, `/items/${idAviso(numero)}`) as ItemMl;
+    return avisoDesdeItem(cuenta, item);
+  } catch {
+    return null;
+  }
+}
+
+export async function leerAvisosMl(cuenta: CuentaMl, numeros: string[]): Promise<Map<string, AvisoMl>> {
+  const avisos = new Map<string, AvisoMl>();
+  const unicos = [...new Set(numeros.map((numero) => normalizarIdPublicacion(numero)).filter((numero) => idAvisoValido(idAviso(numero))))];
+  if (unicos.length === 0) return avisos;
+  const conexion = await conexionDeCuenta(cuenta);
+  if (!conexion) return avisos;
+  try {
+    const vigente = await renovarSiHaceFalta(conexion);
+    const items = await itemsPorIds(vigente.accessToken, unicos.map((numero) => idAviso(numero)));
+    for (let i = 0; i < items.length; i += 4) {
+      const lote = items.slice(i, i + 4);
+      const leidos = await Promise.all(lote.map(async (item) => {
+        const id = normalizarIdPublicacion(String(item.id ?? ""));
+        if (!id) return null;
+        return { id, aviso: await avisoDesdeItem(cuenta, item) };
+      }));
+      for (const fila of leidos) {
+        if (fila) avisos.set(fila.id, fila.aviso);
+      }
+    }
+  } catch {
+    return avisos;
+  }
+  return avisos;
+}
+
+function itemDeBulk(fila: unknown): ItemMl | null {
+  if (!fila || typeof fila !== "object") return null;
+  const registro = fila as { body?: ItemMl; id?: string; status_code?: number; code?: number };
+  const cuerpo = registro.body ?? (registro as ItemMl);
+  return cuerpo?.id ? cuerpo : null;
+}
+
 async function itemsPorIds(token: string, ids: string[]): Promise<ItemMl[]> {
   const items: ItemMl[] = [];
-  for (let i = 0; i < ids.length; i += 20) {
-    const lote = ids.slice(i, i + 20);
-    const crudo = await pedirMl(token, `/items/bulk?ids=${lote.join(",")}`) as unknown;
-    const filas = Array.isArray(crudo) ? crudo : [];
-    for (const fila of filas) {
-      if (!fila || typeof fila !== "object") continue;
-      const registro = fila as { body?: ItemMl; id?: string; status_code?: number; code?: number };
-      const cuerpo = registro.body ?? (registro as ItemMl);
-      if (cuerpo?.id) items.push(cuerpo);
+  const validos = ids.filter(idAvisoValido);
+  for (let i = 0; i < validos.length; i += 20) {
+    const lote = validos.slice(i, i + 20);
+    try {
+      const crudo = await pedirMl(token, `/items/bulk?ids=${lote.join(",")}`) as unknown;
+      const filas = Array.isArray(crudo) ? crudo : [];
+      for (const fila of filas) {
+        const item = itemDeBulk(fila);
+        if (item) items.push(item);
+      }
+    } catch {
+      for (const id of lote) {
+        try {
+          const item = await pedirMl(token, `/items/${id}`) as ItemMl;
+          if (item?.id) items.push(item);
+        } catch {
+          // Un número inválido no puede tumbar el resto de la lectura.
+        }
+      }
     }
   }
   return items;

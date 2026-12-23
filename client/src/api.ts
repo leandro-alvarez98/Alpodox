@@ -17,6 +17,8 @@ export type FilaDashboard = {
   costoPaqueteVenta: number;
   ganancia: number;
   relacion: number;
+  faltaLeerAviso?: boolean;
+  faltaPack?: boolean;
 };
 
 export type FilaCompraProveedor = {
@@ -142,6 +144,7 @@ export type FilaPublicacionDetalle = {
   relacion: number;
   precioLeido?: number | null;
   stockAviso?: number | null;
+  recibidoLeido?: number | null;
 };
 
 export type DetalleProducto = {
@@ -312,10 +315,7 @@ export type CompraForm = {
 export type PublicacionForm = {
   cuenta: CuentaMl;
   numeroPublicacion: string;
-  titulo: string;
   unidadesPorPaqueteVenta: string;
-  precioPublicado: string;
-  totalRecibido: string;
 };
 
 const pesos = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 2 });
@@ -1328,9 +1328,6 @@ export function publicacionVacia(cuenta: CuentaMl = "Alpodox"): PublicacionForm 
   return {
     cuenta,
     numeroPublicacion: "",
-    titulo: "",
     unidadesPorPaqueteVenta: "",
-    precioPublicado: "",
-    totalRecibido: "",
   };
 }

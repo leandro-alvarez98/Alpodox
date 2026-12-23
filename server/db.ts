@@ -353,7 +353,9 @@ export function publicacionPrincipal(lista: Publicacion[]): Publicacion | undefi
   if (lista.length === 0) return undefined;
   const alpodox = lista.filter((item) => normalizarCuenta(item.cuenta) === "Alpodox");
   const pool = alpodox.length > 0 ? alpodox : lista;
-  return [...pool].sort((a, b) => a.unidadesPorPaqueteVenta - b.unidadesPorPaqueteVenta)[0];
+  const conPack = pool.filter((item) => Number(item.unidadesPorPaqueteVenta) > 0);
+  const base = conPack.length > 0 ? conPack : pool;
+  return [...base].sort((a, b) => a.unidadesPorPaqueteVenta - b.unidadesPorPaqueteVenta)[0];
 }
 
 export async function resumen(): Promise<ResumenDashboard> {
@@ -385,11 +387,14 @@ export async function resumen(): Promise<ResumenDashboard> {
       origen,
       imagen: producto.imagen,
       numerosPublicacion: numeros.join(", ") || "—",
-      titulo: principal?.titulo.trim() || "—",
+      titulo: principal ? (principal.titulo.trim() || "—") : "—",
       costoPorUnidad,
       costoPaqueteVenta: base,
       ganancia: gananciaPublicacion,
       relacion: principal ? relacionGanancia(gananciaPublicacion, base) : 0,
+      cuentaPrincipal: principal ? normalizarCuenta(principal.cuenta) : null,
+      numeroPrincipal: principal?.numeroPublicacion ?? null,
+      faltaPack: Boolean(principal) && !(Number(principal?.unidadesPorPaqueteVenta) > 0),
     });
   }
 
@@ -597,6 +602,7 @@ function filasPublicacion(lista: Publicacion[], costoPorUnidad: number): FilaPub
       relacion: relacionGanancia(gananciaPublicacion, base),
       precioLeido: null,
       stockAviso: null,
+      recibidoLeido: null,
     };
   });
 }

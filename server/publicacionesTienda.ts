@@ -1,5 +1,6 @@
 import { sql } from "./conexion.js";
-import { publicacionPrincipal, urlImagen } from "./db.js";
+import { normalizarCuenta, publicacionPrincipal, urlImagen } from "./db.js";
+import { leerAvisoMl, leerAvisosMl, type AvisoMl } from "./mercadolibre.js";
 import {
   conexionActual,
   crearProductoTienda,
@@ -9,7 +10,7 @@ import {
   permisosFaltantesTienda,
   type FichaTiendanube,
 } from "./tiendanube.js";
-import type { Publicacion } from "./types.js";
+import type { CuentaMl, Publicacion } from "./types.js";
 
 export type PublicadoTienda = {
   productoId: string;
@@ -72,11 +73,32 @@ async function publicacionesPorProducto(): Promise<Map<string, Publicacion[]>> {
   return mapa;
 }
 
-function motivoDe(producto: ProductoFila, principal: Publicacion | undefined): string | null {
-  if (!principal) return "Sin publicación de Mercado Libre.";
-  if (!Number.isFinite(Number(principal.precioPublicado)) || Number(principal.precioPublicado) <= 0) {
-    return "La publicación de Mercado Libre no tiene precio.";
+function claveAviso(cuenta: CuentaMl, numero: string | null): string {
+  return `${cuenta}:${String(numero ?? "").trim().replace(/^#/, "").replace(/^mla/i, "")}`;
+}
+
+async function avisosDePrincipales(mapa: Map<string, Publicacion[]>): Promise<Map<string, AvisoMl>> {
+  const porCuenta: Record<CuentaMl, string[]> = { Alpodox: [], ALP: [] };
+  for (const lista of mapa.values()) {
+    const principal = publicacionPrincipal(lista);
+    if (!principal?.numeroPublicacion) continue;
+    porCuenta[normalizarCuenta(principal.cuenta)].push(principal.numeroPublicacion);
   }
+  const [alpodox, alp] = await Promise.all([
+    leerAvisosMl("Alpodox", porCuenta.Alpodox),
+    leerAvisosMl("ALP", porCuenta.ALP),
+  ]);
+  const avisos = new Map<string, AvisoMl>();
+  for (const [id, aviso] of alpodox) avisos.set(`Alpodox:${id}`, aviso);
+  for (const [id, aviso] of alp) avisos.set(`ALP:${id}`, aviso);
+  return avisos;
+}
+
+function motivoDe(producto: ProductoFila, principal: Publicacion | undefined, aviso: AvisoMl | undefined): string | null {
+  if (!principal) return "Sin publicación de Mercado Libre.";
+  if (!principal.numeroPublicacion) return "La publicación de Mercado Libre no tiene número.";
+  if (!aviso || aviso.precio == null || aviso.precio <= 0) return "No se pudo leer el precio de Mercado Libre.";
+  if (!(Number(principal.unidadesPorPaqueteVenta) > 0)) return "Falta el pack de la publicación de Mercado Libre.";
   if (!producto.imagen) return "Sin foto.";
   return null;
 }
@@ -125,6 +147,7 @@ export async function leerTableroTienda(): Promise<TableroTienda> {
   const productos = await sql<ProductoFila[]>`
     SELECT id, nombre, detalle, imagen FROM productos WHERE NOT eliminado ORDER BY nombre`;
   const publicaciones = await publicacionesPorProducto();
+  const avisos = await avisosDePrincipales(publicaciones);
   const vinculos = await sql<{ productoId: string; productId: string; variantId: string; pack: number }[]>`
     SELECT producto_id, product_id, variant_id, unidades_por_pack AS pack
     FROM tiendanube_vinculo`;
@@ -148,7 +171,11 @@ export async function leerTableroTienda(): Promise<TableroTienda> {
       });
       continue;
     }
-    const motivo = motivoDe(producto, publicacionPrincipal(publicaciones.get(producto.id) ?? []));
+    const principal = publicacionPrincipal(publicaciones.get(producto.id) ?? []);
+    const aviso = principal?.numeroPublicacion
+      ? avisos.get(claveAviso(normalizarCuenta(principal.cuenta), principal.numeroPublicacion))
+      : undefined;
+    const motivo = motivoDe(producto, principal, aviso);
     pendientes.push({
       productoId: producto.id,
       nombre: producto.nombre,
@@ -181,13 +208,16 @@ export async function publicarProductoTienda(productoId: string): Promise<Public
     WHERE producto_id = ${productoId}
     ORDER BY orden`;
   const principal = publicacionPrincipal(publicaciones);
-  const motivo = motivoDe(producto, principal);
-  if (motivo || !principal || !producto.imagen) throw new Error(motivo ?? "Faltan datos para publicar.");
+  const aviso = principal?.numeroPublicacion
+    ? await leerAvisoMl(normalizarCuenta(principal.cuenta), principal.numeroPublicacion)
+    : null;
+  const motivo = motivoDe(producto, principal, aviso ?? undefined);
+  if (motivo || !principal || !producto.imagen || aviso?.precio == null) throw new Error(motivo ?? "Faltan datos para publicar.");
   const pack = Number(principal.unidadesPorPaqueteVenta) > 0 ? Number(principal.unidadesPorPaqueteVenta) : 1;
   const creado = await crearProductoTienda({
-    titulo: principal.titulo.trim() || producto.nombre,
+    titulo: aviso.titulo?.trim() || producto.nombre,
     descripcion: producto.detalle,
-    precio: Number(principal.precioPublicado),
+    precio: aviso.precio,
     imagenUrl: urlImagen(producto.imagen),
   });
   await guardarVinculo(productoId, creado.productId, creado.variantId, pack);

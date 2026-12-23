@@ -1,12 +1,48 @@
 import type { FilaPublicacionDetalle, PublicacionTiendaDetalle } from "./api";
-import { cantidad } from "./api";
+import { cantidad, moneda } from "./api";
 
 export type PestanaPublicacion = "Alpodox" | "ALP" | "Tienda Nube";
 
 export function stockDeAviso(fila: FilaPublicacionDetalle): string {
   if (!fila.numeroPublicacion) return "—";
-  if (fila.stockAviso == null) return "Falta conectar";
+  if (fila.stockAviso == null) return "Falta leer";
   return cantidad(fila.stockAviso);
+}
+
+export function packDeAviso(fila: FilaPublicacionDetalle): string {
+  if (!(fila.unidadesPorPaqueteVenta > 0)) return "—";
+  return cantidad(fila.unidadesPorPaqueteVenta);
+}
+
+export function tituloDeAviso(fila: FilaPublicacionDetalle): string {
+  if (!fila.numeroPublicacion) return "—";
+  return fila.titulo.trim() || "Falta leer";
+}
+
+export function precioDeAviso(fila: FilaPublicacionDetalle): string {
+  if (!fila.numeroPublicacion) return "—";
+  if (fila.precioLeido == null) return "Falta leer";
+  return moneda(fila.precioLeido);
+}
+
+export function recibidoDeAviso(fila: FilaPublicacionDetalle): string {
+  if (!fila.numeroPublicacion) return "—";
+  if (fila.recibidoLeido == null) return "Falta leer";
+  return moneda(fila.recibidoLeido);
+}
+
+export const MENSAJE_FALTAN_UNIDADES = "faltan las unidades de venta para calcular";
+
+export function gananciaDeAviso(fila: FilaPublicacionDetalle): string {
+  if (!fila.numeroPublicacion) return "—";
+  if (!(fila.unidadesPorPaqueteVenta > 0)) return MENSAJE_FALTAN_UNIDADES;
+  if (fila.recibidoLeido == null) return "Falta leer";
+  return moneda(fila.ganancia);
+}
+
+export function relacionDeAviso(fila: FilaPublicacionDetalle): string {
+  if (!fila.numeroPublicacion || !(fila.unidadesPorPaqueteVenta > 0) || fila.recibidoLeido == null) return "—";
+  return cantidad(fila.relacion);
 }
 
 export function stockTotalUnificado(

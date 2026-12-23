@@ -101,13 +101,7 @@ export function CrearProducto({
       );
     }
     const publicacionesCargadas = publicaciones.filter((publicacion) =>
-      [
-        publicacion.numeroPublicacion,
-        publicacion.titulo,
-        publicacion.unidadesPorPaqueteVenta,
-        publicacion.precioPublicado,
-        publicacion.totalRecibido,
-      ].some((valor) => valor.trim() !== ""),
+      [publicacion.numeroPublicacion, publicacion.unidadesPorPaqueteVenta].some((valor) => valor.trim() !== ""),
     );
     form.set("publicaciones", JSON.stringify(publicacionesCargadas));
     setGuardando(true);
@@ -300,38 +294,11 @@ export function CrearProducto({
                   />
                 </label>
                 <label>
-                  Título
-                  <input
-                    value={publicacion.titulo}
-                    onChange={(evento) => actualizar(indice, "titulo", evento.target.value)}
-                    placeholder="Disco grano 120"
-                  />
-                </label>
-                <label>
                   Unidades por paquete de venta
                   <input
                     inputMode="decimal"
                     value={publicacion.unidadesPorPaqueteVenta}
                     onChange={(evento) => actualizar(indice, "unidadesPorPaqueteVenta", evento.target.value)}
-                    required
-                  />
-                </label>
-                <label>
-                  Precio publicado
-                  <input
-                    inputMode="decimal"
-                    value={publicacion.precioPublicado}
-                    onChange={(evento) => actualizar(indice, "precioPublicado", evento.target.value)}
-                    required
-                  />
-                </label>
-                <label>
-                  Total recibido
-                  <input
-                    inputMode="decimal"
-                    value={publicacion.totalRecibido}
-                    onChange={(evento) => actualizar(indice, "totalRecibido", evento.target.value)}
-                    required
                   />
                 </label>
               </div>

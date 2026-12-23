@@ -3,7 +3,7 @@ import { abrirCuadro } from "../abrirCuadro";
 import { achicarImagen } from "../achicarImagen";
 import { AccionesFila } from "../components/AccionesFila";
 import { PublicacionTienda } from "../components/PublicacionTienda";
-import { stockDeAviso, stockTotalUnificado, type PestanaPublicacion } from "../stockPublicaciones";
+import { gananciaDeAviso, packDeAviso, precioDeAviso, recibidoDeAviso, relacionDeAviso, stockDeAviso, stockTotalUnificado, tituloDeAviso, type PestanaPublicacion } from "../stockPublicaciones";
 import { CambiarFoto } from "../components/CambiarFoto";
 import {
   actualizarGastoFabricacion,
@@ -50,10 +50,7 @@ function publicacionAForm(fila: FilaPublicacionDetalle): PublicacionForm {
   return {
     cuenta: cuentaDe(fila),
     numeroPublicacion: fila.numeroPublicacion ?? "",
-    titulo: fila.titulo,
-    unidadesPorPaqueteVenta: String(fila.unidadesPorPaqueteVenta),
-    precioPublicado: String(fila.precioPublicado),
-    totalRecibido: String(fila.totalRecibido),
+    unidadesPorPaqueteVenta: fila.unidadesPorPaqueteVenta > 0 ? String(fila.unidadesPorPaqueteVenta) : "",
   };
 }
 
@@ -102,13 +99,13 @@ function TablaPublicaciones({
           {filas.map((fila) => (
             <tr key={fila.id}>
               <td>{fila.numeroPublicacion ?? "—"}</td>
-              <td className="celda-titulo col-oculta-800">{fila.titulo}</td>
-              <td>{cantidad(fila.unidadesPorPaqueteVenta)}</td>
-              <td>{moneda(fila.precioLeido ?? fila.precioPublicado)}</td>
+              <td className="celda-titulo col-oculta-800">{tituloDeAviso(fila)}</td>
+              <td>{packDeAviso(fila)}</td>
+              <td>{precioDeAviso(fila)}</td>
               <td>{stockDeAviso(fila)}</td>
-              <td>{moneda(fila.totalRecibido)}</td>
-              <td>{moneda(fila.ganancia)}</td>
-              <td className={claseRelacion(fila.relacion)}>{cantidad(fila.relacion)}</td>
+              <td>{recibidoDeAviso(fila)}</td>
+              <td>{gananciaDeAviso(fila)}</td>
+              <td className={fila.recibidoLeido == null || !(fila.unidadesPorPaqueteVenta > 0) ? undefined : claseRelacion(fila.relacion)}>{relacionDeAviso(fila)}</td>
               <td className="celda-acciones">
                 <AccionesFila onEditar={() => onEditar(fila)} onEliminar={() => onEliminar(fila)} />
               </td>
@@ -190,22 +187,22 @@ function TarjetasPublicaciones({
         <article key={fila.id} className="tarjeta-registro con-titulo">
           <div className="tarjeta-titulo">
             <span>Título</span>
-            <strong>{fila.titulo || "—"}</strong>
+            <strong>{tituloDeAviso(fila)}</strong>
           </div>
           <div className="tarjeta-columnas">
             <Campos
               filas={[
                 { etiqueta: "Número", valor: <NumeroCopiable numero={fila.numeroPublicacion} /> },
-                { etiqueta: "Pack venta", valor: cantidad(fila.unidadesPorPaqueteVenta), clase: "fecha-celeste" },
-                { etiqueta: "Precio publicado", valor: moneda(fila.precioLeido ?? fila.precioPublicado) },
+                { etiqueta: "Pack venta", valor: packDeAviso(fila), clase: "fecha-celeste" },
+                { etiqueta: "Precio publicado", valor: precioDeAviso(fila) },
                 { etiqueta: "Stock", valor: stockDeAviso(fila) },
               ]}
             />
             <Campos
               filas={[
-                { etiqueta: "Total recibido", valor: moneda(fila.totalRecibido) },
-                { etiqueta: "Ganancia", valor: moneda(fila.ganancia) },
-                { etiqueta: "Ganancia / costo", valor: cantidad(fila.relacion), clase: clasePastilla(fila.relacion) },
+                { etiqueta: "Total recibido", valor: recibidoDeAviso(fila) },
+                { etiqueta: "Ganancia", valor: gananciaDeAviso(fila) },
+                { etiqueta: "Ganancia / costo", valor: relacionDeAviso(fila), clase: fila.recibidoLeido == null || !(fila.unidadesPorPaqueteVenta > 0) ? undefined : clasePastilla(fila.relacion) },
               ]}
             />
           </div>
@@ -367,7 +364,7 @@ export function FabricacionProducto({ id }: { id: string }) {
   }
 
   async function pedirEliminarPublicacion(fila: FilaPublicacionDetalle) {
-    if (!window.confirm(`¿Eliminar la publicación "${fila.titulo}"?`)) return;
+    if (!window.confirm(`¿Eliminar la publicación "${tituloDeAviso(fila)}"?`)) return;
     setError("");
     try {
       setDatos(await eliminarPublicacionFabricacion(fila.id, id));
@@ -733,38 +730,11 @@ export function FabricacionProducto({ id }: { id: string }) {
               />
             </label>
             <label>
-              Título
-              <input
-                value={publicacion.titulo}
-                onChange={(evento) => setPublicacion({ ...publicacion, titulo: evento.target.value })}
-                required
-              />
-            </label>
-            <label>
               Unidades por paquete de venta
               <input
                 inputMode="decimal"
                 value={publicacion.unidadesPorPaqueteVenta}
                 onChange={(evento) => setPublicacion({ ...publicacion, unidadesPorPaqueteVenta: evento.target.value })}
-                required
-              />
-            </label>
-            <label>
-              Precio publicado
-              <input
-                inputMode="decimal"
-                value={publicacion.precioPublicado}
-                onChange={(evento) => setPublicacion({ ...publicacion, precioPublicado: evento.target.value })}
-                required
-              />
-            </label>
-            <label>
-              Total recibido
-              <input
-                inputMode="decimal"
-                value={publicacion.totalRecibido}
-                onChange={(evento) => setPublicacion({ ...publicacion, totalRecibido: evento.target.value })}
-                required
               />
             </label>
           </div>

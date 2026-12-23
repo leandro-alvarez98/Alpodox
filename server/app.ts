@@ -10,7 +10,8 @@ import { soltarConexion } from "./conexion.js";
 import { abrirSesion, cerrarSesion, claveCorrecta, exigirSesion, haySesion } from "./sesion.js";
 import { borrarConexion, canjearCodigo, firmaWebhookValida, leerTiendaYProductos, paginaConexion } from "./tiendanube.js";
 import { leerTableroTienda, publicacionTiendaDeProducto, publicarProductoTienda } from "./publicacionesTienda.js";
-import { canjearCodigo as canjearCodigoMl, esCuentaMl, leerAvisoMl, leerEstado, leerPublicaciones as leerPublicacionesMl, paginaConexion as paginaConexionMl, registrarAviso, urlAutorizacion } from "./mercadolibre.js";
+import { canjearCodigo as canjearCodigoMl, esCuentaMl, leerAvisoMl, leerAvisosMl, leerEstado, leerPublicaciones as leerPublicacionesMl, paginaConexion as paginaConexionMl, registrarAviso, urlAutorizacion } from "./mercadolibre.js";
+import { ganancia, relacionGanancia } from "./calculos.js";
 import { listarInventario, procesarAvisoMl, procesarPedidoTienda } from "./inventario.js";
 import { leerResultadoVentas, type CuentaResultado } from "./resultadoVentas.js";
 import type { CompraInput, ContactoProveedor, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, GastoInput, InsumoCompraInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
@@ -90,6 +91,11 @@ function numeroNoNegativo(valor: unknown, nombre: string): number {
   return n;
 }
 
+function packOpcional(valor: unknown, nombre: string): number {
+  if (!String(valor ?? "").trim()) return 0;
+  return numero(valor, nombre);
+}
+
 function numero(valor: unknown, nombre: string): number {
   let texto = String(valor ?? "").trim();
   if (!texto) throw new Error(`${nombre} tiene que ser un número mayor a 0.`);
@@ -109,13 +115,78 @@ function mensajeDeError(error: unknown, porDefecto: string): string {
   return error instanceof Error ? error.message : porDefecto;
 }
 
+function normalizarNumeroAviso(valor: string): string {
+  return valor.trim().replace(/^#/, "").replace(/^mla/i, "");
+}
+
+async function completarPublicacion(publicacion: PublicacionInput): Promise<PublicacionInput> {
+  const aviso = publicacion.numeroPublicacion ? await leerAvisoMl(publicacion.cuenta, publicacion.numeroPublicacion) : null;
+  return {
+    ...publicacion,
+    titulo: aviso?.titulo ?? "",
+    precioPublicado: aviso?.precio ?? 0,
+    totalRecibido: aviso?.recibido ?? 0,
+  };
+}
+
 async function enriquecerPublicaciones(publicaciones: DetalleProducto["publicaciones"]): Promise<DetalleProducto["publicaciones"]> {
   return Promise.all(publicaciones.map(async (fila) => {
-    if (!fila.numeroPublicacion) return fila;
+    if (!fila.numeroPublicacion) {
+      return { ...fila, titulo: "", precioLeido: null, stockAviso: null, recibidoLeido: null, ganancia: 0, relacion: 0 };
+    }
     const aviso = await leerAvisoMl(fila.cuenta, fila.numeroPublicacion);
-    if (!aviso) return fila;
-    return { ...fila, precioLeido: aviso.precio, stockAviso: aviso.stock };
+    if (!aviso) {
+      return { ...fila, titulo: "", precioLeido: null, stockAviso: null, recibidoLeido: null, ganancia: 0, relacion: 0 };
+    }
+    const base = fila.totalRecibido - fila.ganancia;
+    const recibido = aviso.recibido;
+    const gananciaLeida = recibido == null ? 0 : ganancia(recibido, base);
+    return {
+      ...fila,
+      titulo: aviso.titulo ?? "",
+      precioLeido: aviso.precio,
+      stockAviso: aviso.stock,
+      recibidoLeido: recibido,
+      totalRecibido: recibido ?? 0,
+      ganancia: gananciaLeida,
+      relacion: recibido == null ? 0 : relacionGanancia(gananciaLeida, base),
+    };
   }));
+}
+
+async function resumenConAvisos() {
+  const datos = await resumen();
+  const porCuenta: Record<"Alpodox" | "ALP", string[]> = { Alpodox: [], ALP: [] };
+  for (const fila of datos.filas) {
+    if (fila.cuentaPrincipal && fila.numeroPrincipal) porCuenta[fila.cuentaPrincipal].push(fila.numeroPrincipal);
+  }
+  const [alpodox, alp] = await Promise.all([
+    leerAvisosMl("Alpodox", porCuenta.Alpodox),
+    leerAvisosMl("ALP", porCuenta.ALP),
+  ]);
+  return {
+    ...datos,
+    filas: datos.filas.map((fila) => {
+      if (!fila.numeroPrincipal || !fila.cuentaPrincipal) {
+        return { ...fila, titulo: "—", ganancia: 0, relacion: 0, faltaLeerAviso: false };
+      }
+      const aviso = (fila.cuentaPrincipal === "ALP" ? alp : alpodox).get(normalizarNumeroAviso(fila.numeroPrincipal));
+      if (!aviso) {
+        return { ...fila, titulo: "Falta leer", ganancia: 0, relacion: 0, faltaLeerAviso: true };
+      }
+      if (aviso.recibido == null) {
+        return { ...fila, titulo: aviso.titulo || "Falta leer", ganancia: 0, relacion: 0, faltaLeerAviso: true };
+      }
+      const gananciaLeida = ganancia(aviso.recibido, fila.costoPaqueteVenta);
+      return {
+        ...fila,
+        titulo: aviso.titulo || "Falta leer",
+        ganancia: gananciaLeida,
+        relacion: relacionGanancia(gananciaLeida, fila.costoPaqueteVenta),
+        faltaLeerAviso: false,
+      };
+    }),
+  };
 }
 
 async function enviarDetalleProducto(res: express.Response, productoId: string, status = 200): Promise<void> {
@@ -149,14 +220,18 @@ function leerPublicaciones(body: Record<string, unknown>): PublicacionInput[] {
     throw new Error("Las publicaciones no tienen un formato válido.");
   }
   if (crudo.length === 0) return [];
-  const publicaciones = crudo.map((item, indice) => ({
-    cuenta: cuentaMl(item.cuenta, indice + 1),
-    numeroPublicacion: String(item.numeroPublicacion ?? "").trim(),
-    titulo: String(item.titulo ?? "").trim(),
-    unidadesPorPaqueteVenta: numero(item.unidadesPorPaqueteVenta, `Unidades por paquete de venta (${indice + 1})`),
-    precioPublicado: numero(item.precioPublicado, `Precio publicado (${indice + 1})`),
-    totalRecibido: numero(item.totalRecibido, `Total recibido (${indice + 1})`),
-  }));
+  const publicaciones = crudo.map((item, indice) => {
+    const numeroPublicacion = String(item.numeroPublicacion ?? "").trim();
+    if (!numeroPublicacion) throw new Error(`Escribí el número de publicación (${indice + 1}).`);
+    return {
+      cuenta: cuentaMl(item.cuenta, indice + 1),
+      numeroPublicacion,
+      titulo: "",
+      unidadesPorPaqueteVenta: packOpcional(item.unidadesPorPaqueteVenta, `Unidades por paquete de venta (${indice + 1})`),
+      precioPublicado: 0,
+      totalRecibido: 0,
+    };
+  });
   return publicaciones;
 }
 
@@ -443,7 +518,7 @@ app.get("/imagenes/:archivo", (req, res) => {
 });
 
 app.get("/api/dashboard", async (_req, res) => {
-  res.json(await resumen());
+  res.json(await resumenConAvisos());
 });
 
 app.get("/api/estadisticas", async (req, res) => {
@@ -472,6 +547,7 @@ app.post("/api/productos", imagenes.single("imagen"), async (req, res) => {
     const cuerpo = req.body as Record<string, unknown>;
     const origen = String(cuerpo.origen ?? "compra").trim();
     const producto = origen === "fabricacion" ? leerProductoFabricacion(cuerpo) : leerProductoCompra(cuerpo);
+    producto.publicaciones = await Promise.all(producto.publicaciones.map((fila) => completarPublicacion(fila)));
     imagen = req.file ? await subirImagen(req.file) : null;
     const id = origen === "fabricacion"
       ? await crearProductoFabricacion(producto as NuevoProductoFabricacion, imagen)
@@ -1029,15 +1105,15 @@ function gastoDesdeCuerpo(cuerpo: GastoInput): GastoInput {
 }
 
 function publicacionDesdeCuerpo(cuerpo: PublicacionInput): PublicacionInput {
-  const titulo = String(cuerpo.titulo ?? "").trim();
-  if (!titulo) throw new Error("El título es obligatorio.");
+  const numeroPublicacion = String(cuerpo.numeroPublicacion ?? "").trim();
+  if (!numeroPublicacion) throw new Error("Escribí el número de publicación.");
   return {
     cuenta: cuentaMl(cuerpo.cuenta, 0),
-    numeroPublicacion: String(cuerpo.numeroPublicacion ?? ""),
-    titulo,
-    unidadesPorPaqueteVenta: numero(cuerpo.unidadesPorPaqueteVenta, "Unidades por paquete de venta"),
-    precioPublicado: numero(cuerpo.precioPublicado, "Precio publicado"),
-    totalRecibido: numero(cuerpo.totalRecibido, "Total recibido"),
+    numeroPublicacion,
+    titulo: "",
+    unidadesPorPaqueteVenta: packOpcional(cuerpo.unidadesPorPaqueteVenta, "Unidades por paquete de venta"),
+    precioPublicado: 0,
+    totalRecibido: 0,
   };
 }
 
@@ -1110,7 +1186,7 @@ app.delete("/api/gastos/:id", async (req, res) => {
 
 app.post("/api/productos/:id/publicaciones", async (req, res) => {
   try {
-    await agregarPublicacion(req.params.id, publicacionDesdeCuerpo(req.body as PublicacionInput));
+    await agregarPublicacion(req.params.id, await completarPublicacion(publicacionDesdeCuerpo(req.body as PublicacionInput)));
     await enviarDetalleProducto(res, req.params.id, 201);
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar la publicación.") });
@@ -1119,7 +1195,7 @@ app.post("/api/productos/:id/publicaciones", async (req, res) => {
 
 app.patch("/api/publicaciones/:id", async (req, res) => {
   try {
-    const productoId = await actualizarPublicacion(req.params.id, publicacionDesdeCuerpo(req.body as PublicacionInput));
+    const productoId = await actualizarPublicacion(req.params.id, await completarPublicacion(publicacionDesdeCuerpo(req.body as PublicacionInput)));
     await enviarDetalleProducto(res, productoId);
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar la publicación.") });
