@@ -437,6 +437,7 @@ type ItemMl = {
   status?: string;
   price?: number;
   available_quantity?: number;
+  sold_quantity?: number;
   inventory_id?: string;
   permalink?: string;
   category_id?: string;
@@ -449,13 +450,14 @@ type ItemMl = {
     mode?: string;
     free_shipping?: boolean;
   };
-  variations?: { available_quantity?: number; inventory_id?: string; price?: number }[];
+  variations?: { available_quantity?: number; sold_quantity?: number; inventory_id?: string; price?: number }[];
 };
 
 export type AvisoMl = {
   titulo: string | null;
   precio: number | null;
   stock: number | null;
+  vendidos: number | null;
   recibido: number | null;
   permalink: string | null;
   estado: string | null;
@@ -471,20 +473,41 @@ function stockDeItem(item: ItemMl): number | null {
   return null;
 }
 
+function vendidosDeItem(item: ItemMl): number | null {
+  if (typeof item.sold_quantity === "number") return item.sold_quantity;
+  const variaciones = Array.isArray(item.variations) ? item.variations : [];
+  const vendidos = variaciones
+    .map((variacion) => variacion.sold_quantity)
+    .filter((valor): valor is number => typeof valor === "number");
+  if (vendidos.length > 0) return vendidos.reduce((suma, valor) => suma + valor, 0);
+  return null;
+}
+
 export async function leerStocksCuenta(cuenta: CuentaMl): Promise<Map<string, number | null> | null> {
+  const lectura = await leerStockYVendidosCuenta(cuenta);
+  if (!lectura) return null;
+  const stocks = new Map<string, number | null>();
+  for (const [id, fila] of lectura) stocks.set(id, fila.stock);
+  return stocks;
+}
+
+export async function leerStockYVendidosCuenta(
+  cuenta: CuentaMl,
+): Promise<Map<string, { stock: number | null; vendidos: number | null; estado: string | null }> | null> {
   const conexion = await conexionDeCuenta(cuenta);
   if (!conexion) return null;
   try {
     const vigente = await renovarSiHaceFalta(conexion);
     const ids = await idsDeCuenta(vigente.userId, vigente.accessToken);
     const items = await itemsPorIds(vigente.accessToken, ids);
-    const stocks = new Map<string, number | null>();
+    const leidos = new Map<string, { stock: number | null; vendidos: number | null; estado: string | null }>();
     for (const item of items) {
       const id = normalizarIdPublicacion(String(item.id ?? ""));
       if (!id) continue;
-      stocks.set(id, stockDeItem(item));
+      const estado = typeof item.status === "string" && item.status.trim() ? item.status.trim() : null;
+      leidos.set(id, { stock: stockDeItem(item), vendidos: vendidosDeItem(item), estado });
     }
-    return stocks;
+    return leidos;
   } catch {
     return null;
   }
@@ -560,7 +583,7 @@ async function avisoDesdeItem(cuenta: CuentaMl, item: ItemMl): Promise<AvisoMl> 
   const recibido = precio != null ? await recibidoDeAviso(cuenta, item, precio) : null;
   const permalink = typeof item.permalink === "string" && item.permalink.trim() ? item.permalink.trim() : null;
   const estado = typeof item.status === "string" && item.status.trim() ? item.status.trim() : null;
-  return { titulo, precio, stock: stockDeItem(item), recibido, permalink, estado };
+  return { titulo, precio, stock: stockDeItem(item), vendidos: vendidosDeItem(item), recibido, permalink, estado };
 }
 
 export async function leerAvisoMl(cuenta: CuentaMl, numero: string): Promise<AvisoMl | null> {

@@ -1,0 +1,205 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { cantidad, obtenerVerificacion, type FilaVerificacion } from "../api";
+
+function hrefProducto(fila: FilaVerificacion): string {
+  return `/producto/${fila.productoId}`;
+}
+
+function textoNumero(fila: FilaVerificacion, valor: number | null): string {
+  if (fila.motivo || valor == null) return "—";
+  return cantidad(valor);
+}
+
+function textoDiferencia(fila: FilaVerificacion): string {
+  if (fila.motivo) return fila.motivo;
+  if (fila.diferencia == null) return "—";
+  if (fila.diferencia > 0) return `+${cantidad(fila.diferencia)}`;
+  return cantidad(fila.diferencia);
+}
+
+function claseDiferencia(fila: FilaVerificacion): string | undefined {
+  if (fila.diferencia == null) return undefined;
+  if (fila.diferencia > 0) return "numero-positivo";
+  if (fila.diferencia < 0) return "numero-negativo";
+  return undefined;
+}
+
+export function Verificar() {
+  const [productos, setProductos] = useState<FilaVerificacion[]>([]);
+  const [error, setError] = useState("");
+  const [cargando, setCargando] = useState(true);
+  const [nombreBorrador, setNombreBorrador] = useState("");
+  const [nombreAplicado, setNombreAplicado] = useState("");
+
+  function cargar() {
+    setCargando(true);
+    setError("");
+    return obtenerVerificacion()
+      .then((datos) => setProductos(datos.productos))
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : "No se pudo verificar el stock."))
+      .finally(() => setCargando(false));
+  }
+
+  useEffect(() => {
+    void cargar();
+  }, []);
+
+  const pendientes = useMemo(
+    () => productos.filter((fila) => fila.estado !== "coincide"),
+    [productos],
+  );
+  const filas = useMemo(() => {
+    const filtro = nombreAplicado.trim().toLowerCase();
+    if (!filtro) return pendientes;
+    return pendientes.filter((fila) => fila.nombre.toLowerCase().includes(filtro));
+  }, [pendientes, nombreAplicado]);
+
+  const noCoinciden = pendientes.filter((fila) => fila.estado === "de-mas" || fila.estado === "de-menos").length;
+  const deMas = pendientes.filter((fila) => fila.estado === "de-mas").length;
+  const deMenos = pendientes.filter((fila) => fila.estado === "de-menos").length;
+  const hayFiltroActivo = Boolean(nombreAplicado.trim());
+  const hayAlgoParaLimpiar = hayFiltroActivo || Boolean(nombreBorrador.trim());
+  const sinCoincidencias = !cargando && pendientes.length > 0 && filas.length === 0 && hayFiltroActivo;
+
+  function aplicarFiltros(evento: FormEvent) {
+    evento.preventDefault();
+    setNombreAplicado(nombreBorrador);
+  }
+
+  function limpiarFiltros() {
+    setNombreBorrador("");
+    setNombreAplicado("");
+  }
+
+  return (
+    <section className="pantalla">
+      <header className="encabezado">
+        <div>
+          <h1>Verificar</h1>
+          <p>Compara los paquetes comprados con el stock y lo vendido de las publicaciones, en packs. El stock suma solo las activas y las fichas publicadas. Si la suma es mayor que lo comprado, hay más cantidad de la que entró.</p>
+        </div>
+        <button type="button" className="boton" disabled={cargando} onClick={() => void cargar()}>
+          {cargando ? "Leyendo…" : "Recargar"}
+        </button>
+      </header>
+      {!cargando && !error && (
+        <div className="resumen">
+          <article>
+            <span>No coinciden</span>
+            <strong>{cantidad(noCoinciden)}</strong>
+          </article>
+          <article>
+            <span>Hay de más</span>
+            <strong>{cantidad(deMas)}</strong>
+          </article>
+          <article>
+            <span>Hay de menos</span>
+            <strong>{cantidad(deMenos)}</strong>
+          </article>
+        </div>
+      )}
+      <form className="filtros filtros-stock" onSubmit={aplicarFiltros}>
+        <label>
+          Nombre
+          <input
+            value={nombreBorrador}
+            onChange={(evento) => setNombreBorrador(evento.target.value)}
+            placeholder="Dedales, Disco Grano…"
+          />
+        </label>
+        <div className="filtros-acciones">
+          <button type="submit" className="secundario">Buscar</button>
+          <button type="button" className="secundario" onClick={limpiarFiltros} disabled={!hayAlgoParaLimpiar}>
+            Limpiar filtros
+          </button>
+        </div>
+      </form>
+      <div className="cuerpo">
+        {cargando && <p>Leyendo compras, stock y ventas…</p>}
+        {error && <p className="error">{error}</p>}
+        {!cargando && !error && productos.length === 0 && <p>Todavía no hay productos comprados.</p>}
+        {!cargando && !error && productos.length > 0 && pendientes.length === 0 && (
+          <p>Todos los productos comprados coinciden.</p>
+        )}
+        {sinCoincidencias && (
+          <p>
+            Ningún producto coincide con los filtros.{" "}
+            <button type="button" className="texto" onClick={limpiarFiltros}>
+              Limpiar filtros
+            </button>
+          </p>
+        )}
+        {filas.length > 0 && (
+          <>
+            <div className="tabla-wrap tabla-ajusta solo-escritorio">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Producto</th>
+                    <th>Comprado</th>
+                    <th>Stock</th>
+                    <th>Vendido</th>
+                    <th>Stock + vendido</th>
+                    <th>Diferencia</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filas.map((fila) => (
+                    <tr
+                      key={fila.productoId}
+                      className="fila-click"
+                      onClick={() => { window.location.href = hrefProducto(fila); }}
+                    >
+                      <td>{fila.nombre}</td>
+                      <td>{cantidad(fila.comprado)}</td>
+                      <td>{textoNumero(fila, fila.stockUnidades)}</td>
+                      <td>{textoNumero(fila, fila.vendido)}</td>
+                      <td>{textoNumero(fila, fila.stockMasVendido)}</td>
+                      <td className={claseDiferencia(fila)}>{textoDiferencia(fila)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="tarjetas-registros">
+              {filas.map((fila) => (
+                <article
+                  key={fila.productoId}
+                  className="tarjeta-registro fila-click"
+                  onClick={() => { window.location.href = hrefProducto(fila); }}
+                >
+                  <div className="tarjeta-titulo">
+                    <span>Producto</span>
+                    <strong>{fila.nombre}</strong>
+                  </div>
+                  <dl>
+                    <div>
+                      <dt>Comprado</dt>
+                      <dd>{cantidad(fila.comprado)}</dd>
+                    </div>
+                    <div>
+                      <dt>Stock</dt>
+                      <dd>{textoNumero(fila, fila.stockUnidades)}</dd>
+                    </div>
+                    <div>
+                      <dt>Vendido</dt>
+                      <dd>{textoNumero(fila, fila.vendido)}</dd>
+                    </div>
+                    <div>
+                      <dt>Stock + vendido</dt>
+                      <dd>{textoNumero(fila, fila.stockMasVendido)}</dd>
+                    </div>
+                    <div>
+                      <dt>Diferencia</dt>
+                      <dd className={claseDiferencia(fila)}>{textoDiferencia(fila)}</dd>
+                    </div>
+                  </dl>
+                </article>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -188,11 +188,13 @@ export type VarianteTiendanube = {
   variantId: string;
   nombre: string;
   stock: number | null;
+  publicada: boolean;
 };
 
 type ProductoApi = {
   id?: unknown;
   name?: unknown;
+  published?: unknown;
   variants?: { id?: unknown; price?: unknown; stock?: unknown; values?: unknown }[];
 };
 
@@ -219,9 +221,10 @@ export async function listarVariantesTienda(): Promise<VarianteTiendanube[]> {
   for (const producto of Array.isArray(productos) ? productos : []) {
     const productId = String(producto.id ?? "");
     const nombreProducto = textoNombre(producto.name) || `Producto ${productId}`;
+    const publicada = producto.published === true;
     const variantes = Array.isArray(producto.variants) ? producto.variants : [];
     if (variantes.length === 0) {
-      filas.push({ productId, variantId: "", nombre: nombreProducto, stock: null });
+      filas.push({ productId, variantId: "", nombre: nombreProducto, stock: null, publicada });
       continue;
     }
     for (const variante of variantes) {
@@ -234,6 +237,7 @@ export async function listarVariantesTienda(): Promise<VarianteTiendanube[]> {
         variantId,
         nombre: extra ? `${nombreProducto} · ${extra}` : nombreProducto,
         stock: typeof variante.stock === "number" ? variante.stock : null,
+        publicada,
       });
     }
   }
@@ -290,6 +294,7 @@ export type FichaTiendanube = {
   titulo: string;
   precio: number | null;
   stock: number | null;
+  publicada: boolean;
 };
 
 export async function listarFichasTienda(): Promise<FichaTiendanube[]> {
@@ -307,6 +312,7 @@ export async function listarFichasTienda(): Promise<FichaTiendanube[]> {
       titulo,
       precio: precio != null && Number.isFinite(precio) ? precio : null,
       stock: typeof variante?.stock === "number" ? variante.stock : null,
+      publicada: producto.published === true,
     });
   }
   return fichas;
@@ -325,6 +331,7 @@ export async function leerFichaTienda(productId: string, variantId: string): Pro
     titulo: textoNombre(producto.name) || `Producto ${productId}`,
     precio: precio != null && Number.isFinite(precio) ? precio : null,
     stock: typeof variante?.stock === "number" ? variante.stock : null,
+    publicada: producto.published === true,
   };
 }
 
@@ -351,6 +358,67 @@ export async function crearProductoTienda(input: {
   const variantId = String(creado.variants?.[0]?.id ?? "");
   if (!productId || !variantId) throw new Error("Tienda Nube no devolvió la publicación creada.");
   return { productId, variantId };
+}
+
+type PedidoVentaTienda = {
+  origin?: unknown;
+  channel?: unknown;
+  products?: { product_id?: unknown; variant_id?: unknown; quantity?: unknown }[];
+};
+
+let cachePedidosPagos: { hasta: number; pedidos: PedidoVentaTienda[] } | null = null;
+
+function pedidoDeMercadoLibre(pedido: PedidoVentaTienda): boolean {
+  const origen = String(pedido.origin ?? "").toLowerCase();
+  const canal = String(pedido.channel ?? "").toLowerCase();
+  return origen === "meli" || canal === "meli";
+}
+
+function pedidosVacios(status: number, cuerpo: unknown): boolean {
+  if (status !== 404 || !cuerpo || typeof cuerpo !== "object") return false;
+  const descripcion = String((cuerpo as { description?: unknown }).description ?? "");
+  return descripcion.toLowerCase().includes("last page is 0");
+}
+
+async function pedidosPagosTienda(): Promise<PedidoVentaTienda[] | null> {
+  if (cachePedidosPagos && cachePedidosPagos.hasta > Date.now()) return cachePedidosPagos.pedidos;
+  const conexion = await conexionActual();
+  if (!conexion) return null;
+  if (permisosFaltantesTienda(conexion.scope).includes("lectura de pedidos")) return null;
+  const pedidos: PedidoVentaTienda[] = [];
+  let pagina = 1;
+  for (;;) {
+    const lectura = await pedirApiEstado(
+      conexion.storeId,
+      conexion.accessToken,
+      `/orders?payment_status=paid&per_page=50&page=${pagina}`,
+    );
+    if (!lectura.ok && pedidosVacios(lectura.status, lectura.cuerpo)) break;
+    if (!lectura.ok) return null;
+    const cuerpo = Array.isArray(lectura.cuerpo) ? lectura.cuerpo as PedidoVentaTienda[] : [];
+    pedidos.push(...cuerpo);
+    if (cuerpo.length < 50) break;
+    pagina += 1;
+    if (pagina > 200) return null;
+  }
+  cachePedidosPagos = { hasta: Date.now() + 60_000, pedidos };
+  return pedidos;
+}
+
+export async function packsVendidosDeVariante(productId: string, variantId: string): Promise<number | null> {
+  const pedidos = await pedidosPagosTienda();
+  if (!pedidos) return null;
+  let packs = 0;
+  for (const pedido of pedidos) {
+    if (pedidoDeMercadoLibre(pedido)) continue;
+    for (const linea of pedido.products ?? []) {
+      if (String(linea.product_id ?? "") !== productId) continue;
+      if (variantId && String(linea.variant_id ?? "") !== variantId) continue;
+      const cantidad = Number(linea.quantity ?? 0);
+      if (Number.isFinite(cantidad) && cantidad > 0) packs += cantidad;
+    }
+  }
+  return packs;
 }
 
 export async function leerTiendaYProductos(): Promise<LecturaTiendanube> {

@@ -5,7 +5,7 @@ import { AccionesFila } from "../components/AccionesFila";
 import { PublicacionTienda } from "../components/PublicacionTienda";
 import { TituloPublicacion } from "../components/TituloPublicacion";
 import { EstadoPublicacion } from "../components/EstadoPublicacion";
-import { gananciaDeAviso, packDeAviso, precioDeAviso, recibidoDeAviso, relacionDeAviso, stockDeAviso, stockTotalUnificado, type PestanaPublicacion } from "../stockPublicaciones";
+import { gananciaDeAviso, packDeAviso, precioDeAviso, recibidoDeAviso, relacionDeAviso, stockDeAviso, stockTotalUnificado, totalVendidoUnificado, vendidoDeAviso, type PestanaPublicacion } from "../stockPublicaciones";
 import { CambiarFoto } from "../components/CambiarFoto";
 import { SelectorProveedor } from "../components/SelectorProveedor";
 import {
@@ -68,6 +68,7 @@ function TablaPublicaciones({
           <col className="col-pack" />
           <col className="col-monto" />
           <col className="col-pack" />
+          <col className="col-pack" />
           <col className="col-monto" />
           <col className="col-monto" />
           <col className="col-relacion" />
@@ -81,6 +82,7 @@ function TablaPublicaciones({
             <th>Pack venta</th>
             <th>Precio publicado</th>
             <th>Stock</th>
+            <th>Vendido</th>
             <th>Total recibido</th>
             <th>Ganancia</th>
             <th>Ganancia / costo</th>
@@ -90,7 +92,7 @@ function TablaPublicaciones({
         <tbody>
           {filas.length === 0 && (
             <tr>
-              <td colSpan={10}>No hay publicaciones en esta cuenta.</td>
+              <td colSpan={11}>No hay publicaciones en esta cuenta.</td>
             </tr>
           )}
           {filas.map((fila) => (
@@ -101,6 +103,7 @@ function TablaPublicaciones({
               <td>{packDeAviso(fila)}</td>
               <td>{precioDeAviso(fila)}</td>
               <td>{stockDeAviso(fila)}</td>
+              <td>{vendidoDeAviso(fila)}</td>
               <td>{recibidoDeAviso(fila)}</td>
               <td>{gananciaDeAviso(fila)}</td>
               <td className={fila.recibidoLeido == null || !(fila.unidadesPorPaqueteVenta > 0) ? undefined : claseRelacion(fila.relacion)}>{relacionDeAviso(fila)}</td>
@@ -195,6 +198,7 @@ function TarjetasPublicaciones({
                 { etiqueta: "Pack venta", valor: packDeAviso(fila), clase: "fecha-celeste" },
                 { etiqueta: "Precio publicado", valor: precioDeAviso(fila) },
                 { etiqueta: "Stock", valor: stockDeAviso(fila) },
+                { etiqueta: "Vendido", valor: vendidoDeAviso(fila) },
               ]}
             />
             <Campos
@@ -383,6 +387,10 @@ export function DetalleProducto({ id }: { id: string }) {
           <article>
             <span>Stock total unificado</span>
             <strong>{errorTienda ? "No se pudo leer Tienda Nube" : stockTotalUnificado(publicaciones, tienda, tiendaLista)}</strong>
+          </article>
+          <article>
+            <span>Total vendido</span>
+            <strong>{errorTienda ? "No se pudo leer Tienda Nube" : totalVendidoUnificado(publicaciones, tienda, tiendaLista)}</strong>
           </article>
           <article>
             <span>Total invertido</span>

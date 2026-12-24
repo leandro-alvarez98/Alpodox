@@ -1,4 +1,5 @@
 import { cantidad, moneda, type PublicacionTiendaDetalle } from "../api";
+import { vendidoDeTienda } from "../stockPublicaciones";
 
 export function PublicacionTienda({
   publicacion,
@@ -24,6 +25,7 @@ export function PublicacionTienda({
                   <th>Pack venta</th>
                   <th>Precio publicado</th>
                   <th>Stock</th>
+                  <th>Vendido</th>
                 </tr>
               </thead>
               <tbody>
@@ -32,6 +34,7 @@ export function PublicacionTienda({
                   <td>{cantidad(publicacion.pack)}</td>
                   <td>{publicacion.precio == null ? "—" : moneda(publicacion.precio)}</td>
                   <td>{publicacion.stock == null ? "—" : cantidad(publicacion.stock)}</td>
+                  <td>{vendidoDeTienda(publicacion)}</td>
                 </tr>
               </tbody>
             </table>
@@ -54,6 +57,10 @@ export function PublicacionTienda({
                 <div>
                   <dt>Stock</dt>
                   <dd>{publicacion.stock == null ? "—" : cantidad(publicacion.stock)}</dd>
+                </div>
+                <div>
+                  <dt>Vendido</dt>
+                  <dd>{vendidoDeTienda(publicacion)}</dd>
                 </div>
               </dl>
             </article>

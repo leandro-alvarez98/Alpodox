@@ -147,6 +147,7 @@ export type FilaPublicacionDetalle = {
   relacion: number;
   precioLeido?: number | null;
   stockAviso?: number | null;
+  packsVendidos?: number | null;
   recibidoLeido?: number | null;
   permalinkLeido?: string | null;
   estadoLeido?: string | null;
@@ -1209,6 +1210,8 @@ export type PublicacionTiendaDetalle = {
   titulo: string;
   precio: number | null;
   stock: number | null;
+  packsVendidos: number | null;
+  publicada: boolean;
 };
 
 export async function obtenerTableroTienda(): Promise<TableroTienda> {
@@ -1319,6 +1322,31 @@ export async function obtenerInventario(): Promise<LecturaInventario> {
   const respuesta = await pedir("/api/inventario");
   const cuerpo = await respuesta.json() as LecturaInventario & { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo leer el stock.");
+  return cuerpo;
+}
+
+export type EstadoVerificacion = "coincide" | "de-mas" | "de-menos" | "falta-pack" | "falta-leer";
+
+export type FilaVerificacion = {
+  productoId: string;
+  nombre: string;
+  comprado: number;
+  stockUnidades: number | null;
+  vendido: number | null;
+  stockMasVendido: number | null;
+  diferencia: number | null;
+  estado: EstadoVerificacion;
+  motivo: string | null;
+};
+
+export type LecturaVerificacion = {
+  productos: FilaVerificacion[];
+};
+
+export async function obtenerVerificacion(): Promise<LecturaVerificacion> {
+  const respuesta = await pedir("/api/verificar");
+  const cuerpo = await respuesta.json() as LecturaVerificacion & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo verificar el stock.");
   return cuerpo;
 }
 

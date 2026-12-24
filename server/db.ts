@@ -602,6 +602,7 @@ function filasPublicacion(lista: Publicacion[], costoPorUnidad: number): FilaPub
       relacion: relacionGanancia(gananciaPublicacion, base),
       precioLeido: null,
       stockAviso: null,
+      packsVendidos: null,
       recibidoLeido: null,
       permalinkLeido: null,
       estadoLeido: null,

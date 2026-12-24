@@ -213,6 +213,7 @@ export type FilaPublicacionDetalle = {
   relacion: number;
   precioLeido: number | null;
   stockAviso: number | null;
+  packsVendidos: number | null;
   recibidoLeido: number | null;
   permalinkLeido: string | null;
   estadoLeido: string | null;

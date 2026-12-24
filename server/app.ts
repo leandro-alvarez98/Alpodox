@@ -13,6 +13,7 @@ import { leerTableroTienda, publicacionTiendaDeProducto, publicarProductoTienda 
 import { canjearCodigo as canjearCodigoMl, esCuentaMl, leerAvisoMl, leerAvisosMl, leerEstado, leerPublicaciones as leerPublicacionesMl, paginaConexion as paginaConexionMl, registrarAviso, urlAutorizacion } from "./mercadolibre.js";
 import { ganancia, relacionGanancia } from "./calculos.js";
 import { listarInventario, procesarAvisoMl, procesarPedidoTienda } from "./inventario.js";
+import { listarVerificacion } from "./verificar.js";
 import { leerResultadoVentas, type CuentaResultado } from "./resultadoVentas.js";
 import { filtrarFilasDashboard } from "../client/src/filtrarDashboard.js";
 import type { CompraInput, ContactoProveedor, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, GastoInput, InsumoCompraInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
@@ -141,12 +142,12 @@ async function completarPublicacion(publicacion: PublicacionInput): Promise<Publ
 async function enriquecerPublicaciones(publicaciones: DetalleProducto["publicaciones"]): Promise<DetalleProducto["publicaciones"]> {
   return Promise.all(publicaciones.map(async (fila) => {
     if (!fila.numeroPublicacion) {
-      return { ...fila, titulo: "", precioLeido: null, stockAviso: null, recibidoLeido: null, permalinkLeido: null, estadoLeido: null, ganancia: 0, relacion: 0 };
+      return { ...fila, titulo: "", precioLeido: null, stockAviso: null, packsVendidos: null, recibidoLeido: null, permalinkLeido: null, estadoLeido: null, ganancia: 0, relacion: 0 };
     }
     const aviso = await leerAvisoMl(fila.cuenta, fila.numeroPublicacion);
     const permalinkLeido = permalinkDePublicacion(aviso?.permalink, fila.numeroPublicacion);
     if (!aviso) {
-      return { ...fila, titulo: "", precioLeido: null, stockAviso: null, recibidoLeido: null, permalinkLeido, estadoLeido: null, ganancia: 0, relacion: 0 };
+      return { ...fila, titulo: "", precioLeido: null, stockAviso: null, packsVendidos: null, recibidoLeido: null, permalinkLeido, estadoLeido: null, ganancia: 0, relacion: 0 };
     }
     const base = fila.totalRecibido - fila.ganancia;
     const recibido = aviso.recibido;
@@ -156,6 +157,7 @@ async function enriquecerPublicaciones(publicaciones: DetalleProducto["publicaci
       titulo: aviso.titulo ?? "",
       precioLeido: aviso.precio,
       stockAviso: aviso.stock,
+      packsVendidos: aviso.vendidos,
       recibidoLeido: recibido,
       permalinkLeido,
       estadoLeido: aviso.estado,
@@ -498,6 +500,14 @@ app.get("/api/inventario", async (_req, res) => {
     res.json({ productos: await listarInventario() });
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo leer el stock.") });
+  }
+});
+
+app.get("/api/verificar", async (_req, res) => {
+  try {
+    res.json({ productos: await listarVerificacion() });
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo verificar el stock.") });
   }
 });
 

@@ -5,6 +5,7 @@ import {
   conexionActual,
   crearProductoTienda,
   leerFichaTienda,
+  packsVendidosDeVariante,
   leerTiendaYProductos,
   listarFichasTienda,
   permisosFaltantesTienda,
@@ -46,6 +47,8 @@ export type PublicacionTiendaDetalle = {
   titulo: string;
   precio: number | null;
   stock: number | null;
+  packsVendidos: number | null;
+  publicada: boolean;
 };
 
 type ProductoFila = {
@@ -229,6 +232,8 @@ export async function publicarProductoTienda(productoId: string): Promise<Public
     titulo: ficha.titulo,
     precio: ficha.precio,
     stock: ficha.stock,
+    packsVendidos: 0,
+    publicada: ficha.publicada,
   };
 }
 
@@ -238,6 +243,7 @@ export async function publicacionTiendaDeProducto(productoId: string): Promise<P
     FROM tiendanube_vinculo
     WHERE producto_id = ${productoId}`;
   if (!vinculo) return null;
+  const packsVendidos = await packsVendidosDeVariante(vinculo.productId, vinculo.variantId);
   try {
     const ficha = await leerFichaTienda(vinculo.productId, vinculo.variantId);
     return {
@@ -247,6 +253,8 @@ export async function publicacionTiendaDeProducto(productoId: string): Promise<P
       titulo: ficha.titulo,
       precio: ficha.precio,
       stock: ficha.stock,
+      packsVendidos,
+      publicada: ficha.publicada,
     };
   } catch {
     return {
@@ -256,6 +264,8 @@ export async function publicacionTiendaDeProducto(productoId: string): Promise<P
       titulo: "",
       precio: null,
       stock: null,
+      packsVendidos,
+      publicada: false,
     };
   }
 }

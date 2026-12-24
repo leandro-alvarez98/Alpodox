@@ -9,6 +9,17 @@ export function stockDeAviso(fila: FilaPublicacionDetalle): string {
   return cantidad(fila.stockAviso);
 }
 
+export function vendidoDeAviso(fila: FilaPublicacionDetalle): string {
+  if (!fila.numeroPublicacion) return "—";
+  if (fila.packsVendidos == null) return "Falta leer";
+  return cantidad(fila.packsVendidos);
+}
+
+export function vendidoDeTienda(tienda: PublicacionTiendaDetalle): string {
+  if (tienda.packsVendidos == null) return "Falta leer";
+  return cantidad(tienda.packsVendidos);
+}
+
 export function packDeAviso(fila: FilaPublicacionDetalle): string {
   if (!(fila.unidadesPorPaqueteVenta > 0)) return "—";
   return cantidad(fila.unidadesPorPaqueteVenta);
@@ -59,6 +70,26 @@ export function recibidoDeAviso(fila: FilaPublicacionDetalle): string {
 
 export const MENSAJE_FALTAN_UNIDADES = "faltan las unidades de venta para calcular";
 
+export function totalVendidoUnificado(
+  publicaciones: FilaPublicacionDetalle[],
+  tienda: PublicacionTiendaDetalle | null,
+  tiendaLista: boolean,
+): string {
+  if (!tiendaLista) return "Leyendo…";
+  const faltaMercadoLibre = publicaciones.some((fila) => fila.numeroPublicacion && fila.packsVendidos == null);
+  if (faltaMercadoLibre) return "Falta leer Mercado Libre";
+  let suma = 0;
+  for (const fila of publicaciones) {
+    if (!fila.numeroPublicacion || fila.packsVendidos == null) continue;
+    suma += fila.packsVendidos;
+  }
+  if (tienda) {
+    if (tienda.packsVendidos == null) return "Falta leer Tienda Nube";
+    suma += tienda.packsVendidos;
+  }
+  return cantidad(suma);
+}
+
 export function gananciaDeAviso(fila: FilaPublicacionDetalle): string {
   if (!fila.numeroPublicacion) return "—";
   if (!(fila.unidadesPorPaqueteVenta > 0)) return MENSAJE_FALTAN_UNIDADES;
@@ -77,16 +108,16 @@ export function stockTotalUnificado(
   tiendaLista: boolean,
 ): string {
   if (!tiendaLista) return "Leyendo…";
-  const faltaMercadoLibre = publicaciones.some((fila) => fila.numeroPublicacion && fila.stockAviso == null);
+  const faltaMercadoLibre = publicaciones.some((fila) => fila.numeroPublicacion && (fila.stockAviso == null || !fila.estadoLeido));
   if (faltaMercadoLibre) return "Falta leer Mercado Libre";
   let suma = 0;
   let hay = false;
   for (const fila of publicaciones) {
-    if (fila.stockAviso == null) continue;
+    if (fila.stockAviso == null || fila.estadoLeido !== "active") continue;
     suma += fila.stockAviso;
     hay = true;
   }
-  if (tienda?.stock != null) {
+  if (tienda?.publicada && tienda.stock != null) {
     suma += tienda.stock;
     hay = true;
   }
