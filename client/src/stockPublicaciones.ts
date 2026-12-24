@@ -19,6 +19,32 @@ export function tituloDeAviso(fila: FilaPublicacionDetalle): string {
   return fila.titulo.trim() || "Falta leer";
 }
 
+const ESTADO_AVISO: Record<string, string> = {
+  active: "Activa",
+  paused: "Pausada",
+  closed: "Inactiva",
+  inactive: "Inactiva",
+  under_review: "En revisión",
+  payment_required: "Pago pendiente",
+  not_yet_active: "Todavía no activa",
+};
+
+export function estadoDeAviso(fila: FilaPublicacionDetalle): string {
+  if (!fila.numeroPublicacion) return "—";
+  const estado = fila.estadoLeido?.trim();
+  if (!estado) return "Falta leer";
+  return ESTADO_AVISO[estado] ?? estado;
+}
+
+export function claseEstadoAviso(fila: FilaPublicacionDetalle): string | undefined {
+  const estado = fila.estadoLeido?.trim();
+  if (!fila.numeroPublicacion || !estado) return undefined;
+  if (estado === "active") return "pastilla-positiva";
+  if (estado === "paused") return "pastilla-dorado";
+  if (estado === "closed" || estado === "inactive") return "pastilla-negativa";
+  return "pastilla-neutra";
+}
+
 export function precioDeAviso(fila: FilaPublicacionDetalle): string {
   if (!fila.numeroPublicacion) return "—";
   if (fila.precioLeido == null) return "Falta leer";

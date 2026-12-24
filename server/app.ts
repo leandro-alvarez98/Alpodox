@@ -14,6 +14,7 @@ import { canjearCodigo as canjearCodigoMl, esCuentaMl, leerAvisoMl, leerAvisosMl
 import { ganancia, relacionGanancia } from "./calculos.js";
 import { listarInventario, procesarAvisoMl, procesarPedidoTienda } from "./inventario.js";
 import { leerResultadoVentas, type CuentaResultado } from "./resultadoVentas.js";
+import { filtrarFilasDashboard } from "../client/src/filtrarDashboard.js";
 import type { CompraInput, ContactoProveedor, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, GastoInput, InsumoCompraInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
 
 export const app = express();
@@ -119,6 +120,14 @@ function normalizarNumeroAviso(valor: string): string {
   return valor.trim().replace(/^#/, "").replace(/^mla/i, "");
 }
 
+function permalinkDePublicacion(permalink: string | null | undefined, numero: string): string | null {
+  const leido = permalink?.trim();
+  if (leido) return leido;
+  const id = normalizarNumeroAviso(numero);
+  if (!id) return null;
+  return `https://articulo.mercadolibre.com.ar/MLA-${id}`;
+}
+
 async function completarPublicacion(publicacion: PublicacionInput): Promise<PublicacionInput> {
   const aviso = publicacion.numeroPublicacion ? await leerAvisoMl(publicacion.cuenta, publicacion.numeroPublicacion) : null;
   return {
@@ -132,11 +141,12 @@ async function completarPublicacion(publicacion: PublicacionInput): Promise<Publ
 async function enriquecerPublicaciones(publicaciones: DetalleProducto["publicaciones"]): Promise<DetalleProducto["publicaciones"]> {
   return Promise.all(publicaciones.map(async (fila) => {
     if (!fila.numeroPublicacion) {
-      return { ...fila, titulo: "", precioLeido: null, stockAviso: null, recibidoLeido: null, ganancia: 0, relacion: 0 };
+      return { ...fila, titulo: "", precioLeido: null, stockAviso: null, recibidoLeido: null, permalinkLeido: null, estadoLeido: null, ganancia: 0, relacion: 0 };
     }
     const aviso = await leerAvisoMl(fila.cuenta, fila.numeroPublicacion);
+    const permalinkLeido = permalinkDePublicacion(aviso?.permalink, fila.numeroPublicacion);
     if (!aviso) {
-      return { ...fila, titulo: "", precioLeido: null, stockAviso: null, recibidoLeido: null, ganancia: 0, relacion: 0 };
+      return { ...fila, titulo: "", precioLeido: null, stockAviso: null, recibidoLeido: null, permalinkLeido, estadoLeido: null, ganancia: 0, relacion: 0 };
     }
     const base = fila.totalRecibido - fila.ganancia;
     const recibido = aviso.recibido;
@@ -147,6 +157,8 @@ async function enriquecerPublicaciones(publicaciones: DetalleProducto["publicaci
       precioLeido: aviso.precio,
       stockAviso: aviso.stock,
       recibidoLeido: recibido,
+      permalinkLeido,
+      estadoLeido: aviso.estado,
       totalRecibido: recibido ?? 0,
       ganancia: gananciaLeida,
       relacion: recibido == null ? 0 : relacionGanancia(gananciaLeida, base),
@@ -154,10 +166,28 @@ async function enriquecerPublicaciones(publicaciones: DetalleProducto["publicaci
   }));
 }
 
-async function resumenConAvisos() {
+const PRODUCTOS_POR_PAGINA = 20;
+
+function paginaPedida(valor: unknown): number {
+  const n = Number(valor);
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.floor(n);
+}
+
+async function resumenConAvisos(opciones: { pagina: number; nombre: string; numero: string; proveedor: string }) {
   const datos = await resumen();
+  const filtradas = filtrarFilasDashboard(datos.filas, {
+    nombre: opciones.nombre,
+    numero: opciones.numero,
+    proveedor: opciones.proveedor,
+  });
+  const totalFiltrado = filtradas.length;
+  const paginas = Math.max(1, Math.ceil(totalFiltrado / PRODUCTOS_POR_PAGINA));
+  const pagina = Math.min(opciones.pagina, paginas);
+  const desde = (pagina - 1) * PRODUCTOS_POR_PAGINA;
+  const paginaFilas = filtradas.slice(desde, desde + PRODUCTOS_POR_PAGINA);
   const porCuenta: Record<"Alpodox" | "ALP", string[]> = { Alpodox: [], ALP: [] };
-  for (const fila of datos.filas) {
+  for (const fila of paginaFilas) {
     if (fila.cuentaPrincipal && fila.numeroPrincipal) porCuenta[fila.cuentaPrincipal].push(fila.numeroPrincipal);
   }
   const [alpodox, alp] = await Promise.all([
@@ -166,7 +196,10 @@ async function resumenConAvisos() {
   ]);
   return {
     ...datos,
-    filas: datos.filas.map((fila) => {
+    pagina,
+    porPagina: PRODUCTOS_POR_PAGINA,
+    totalFiltrado,
+    filas: paginaFilas.map((fila) => {
       if (!fila.numeroPrincipal || !fila.cuentaPrincipal) {
         return { ...fila, titulo: "—", ganancia: 0, relacion: 0, faltaLeerAviso: false };
       }
@@ -517,8 +550,13 @@ app.get("/imagenes/:archivo", (req, res) => {
   res.redirect(302, urlImagen(req.params.archivo));
 });
 
-app.get("/api/dashboard", async (_req, res) => {
-  res.json(await resumenConAvisos());
+app.get("/api/dashboard", async (req, res) => {
+  res.json(await resumenConAvisos({
+    pagina: paginaPedida(req.query.pagina),
+    nombre: String(req.query.nombre ?? ""),
+    numero: String(req.query.numero ?? ""),
+    proveedor: String(req.query.proveedor ?? ""),
+  }));
 });
 
 app.get("/api/estadisticas", async (req, res) => {

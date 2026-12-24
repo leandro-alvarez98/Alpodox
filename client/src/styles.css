@@ -196,6 +196,14 @@ main {
   max-height: none;
 }
 
+.paginado {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 10px 0 4px;
+}
+
 .filtros-acciones {
   display: flex;
   flex-wrap: wrap;
@@ -369,6 +377,7 @@ select.nombre-factura { min-width: 9rem; width: 9rem; }
 .tabla-compras .col-acciones { width: 5.5rem; }
 
 .tabla-publicaciones .col-numero { width: 7rem; }
+.tabla-publicaciones .col-estado { width: 6.5rem; }
 .tabla-publicaciones .col-pack { width: 4.5rem; }
 .tabla-publicaciones .col-monto { width: 7.5rem; }
 .tabla-publicaciones .col-relacion { width: 5.5rem; }
@@ -376,6 +385,12 @@ select.nombre-factura { min-width: 9rem; width: 9rem; }
 
 .tabla-publicaciones .celda-titulo {
   white-space: normal;
+}
+
+.tabla-publicaciones .celda-titulo a,
+.tarjeta-titulo a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 table { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; }

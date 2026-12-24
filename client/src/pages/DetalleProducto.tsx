@@ -3,7 +3,9 @@ import { abrirCuadro } from "../abrirCuadro";
 import { achicarImagen } from "../achicarImagen";
 import { AccionesFila } from "../components/AccionesFila";
 import { PublicacionTienda } from "../components/PublicacionTienda";
-import { gananciaDeAviso, packDeAviso, precioDeAviso, recibidoDeAviso, relacionDeAviso, stockDeAviso, stockTotalUnificado, tituloDeAviso, type PestanaPublicacion } from "../stockPublicaciones";
+import { TituloPublicacion } from "../components/TituloPublicacion";
+import { EstadoPublicacion } from "../components/EstadoPublicacion";
+import { gananciaDeAviso, packDeAviso, precioDeAviso, recibidoDeAviso, relacionDeAviso, stockDeAviso, stockTotalUnificado, type PestanaPublicacion } from "../stockPublicaciones";
 import { CambiarFoto } from "../components/CambiarFoto";
 import { SelectorProveedor } from "../components/SelectorProveedor";
 import {
@@ -62,6 +64,7 @@ function TablaPublicaciones({
         <colgroup>
           <col className="col-numero" />
           <col className="col-texto col-oculta-800" />
+          <col className="col-estado" />
           <col className="col-pack" />
           <col className="col-monto" />
           <col className="col-pack" />
@@ -74,6 +77,7 @@ function TablaPublicaciones({
           <tr>
             <th>Número</th>
             <th className="col-oculta-800">Título</th>
+            <th>Estado</th>
             <th>Pack venta</th>
             <th>Precio publicado</th>
             <th>Stock</th>
@@ -86,13 +90,14 @@ function TablaPublicaciones({
         <tbody>
           {filas.length === 0 && (
             <tr>
-              <td colSpan={9}>No hay publicaciones en esta cuenta.</td>
+              <td colSpan={10}>No hay publicaciones en esta cuenta.</td>
             </tr>
           )}
           {filas.map((fila) => (
             <tr key={fila.id}>
               <td>{fila.numeroPublicacion ?? "—"}</td>
-              <td className="celda-titulo col-oculta-800">{tituloDeAviso(fila)}</td>
+              <td className="celda-titulo col-oculta-800"><TituloPublicacion fila={fila} /></td>
+              <td><EstadoPublicacion fila={fila} /></td>
               <td>{packDeAviso(fila)}</td>
               <td>{precioDeAviso(fila)}</td>
               <td>{stockDeAviso(fila)}</td>
@@ -180,12 +185,13 @@ function TarjetasPublicaciones({
         <article key={fila.id} className="tarjeta-registro con-titulo">
           <div className="tarjeta-titulo">
             <span>Título</span>
-            <strong>{tituloDeAviso(fila)}</strong>
+            <strong><TituloPublicacion fila={fila} /></strong>
           </div>
           <div className="tarjeta-columnas">
             <Campos
               filas={[
                 { etiqueta: "Número", valor: <NumeroCopiable numero={fila.numeroPublicacion} /> },
+                { etiqueta: "Estado", valor: <EstadoPublicacion fila={fila} /> },
                 { etiqueta: "Pack venta", valor: packDeAviso(fila), clase: "fecha-celeste" },
                 { etiqueta: "Precio publicado", valor: precioDeAviso(fila) },
                 { etiqueta: "Stock", valor: stockDeAviso(fila) },

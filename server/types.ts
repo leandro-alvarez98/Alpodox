@@ -214,6 +214,8 @@ export type FilaPublicacionDetalle = {
   precioLeido: number | null;
   stockAviso: number | null;
   recibidoLeido: number | null;
+  permalinkLeido: string | null;
+  estadoLeido: string | null;
 };
 
 export type DetalleProducto = {

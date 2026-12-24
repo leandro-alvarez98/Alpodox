@@ -118,6 +118,9 @@ export type ResumenDashboard = {
   totalInvertido: number;
   filas: FilaDashboard[];
   proveedores: string[];
+  pagina: number;
+  porPagina: number;
+  totalFiltrado: number;
 };
 
 export type FilaCompra = {
@@ -145,6 +148,8 @@ export type FilaPublicacionDetalle = {
   precioLeido?: number | null;
   stockAviso?: number | null;
   recibidoLeido?: number | null;
+  permalinkLeido?: string | null;
+  estadoLeido?: string | null;
 };
 
 export type DetalleProducto = {
@@ -417,13 +422,23 @@ export async function obtenerEstadisticas(filtro: { desde: string; hasta: string
   };
 }
 
-export async function obtenerDashboard(): Promise<ResumenDashboard> {
-  const respuesta = await pedir("/api/dashboard");
+export async function obtenerDashboard(opciones: { pagina?: number; nombre?: string; numero?: string; proveedor?: string } = {}): Promise<ResumenDashboard> {
+  const query = new URLSearchParams({
+    pagina: String(opciones.pagina && opciones.pagina > 0 ? opciones.pagina : 1),
+    nombre: opciones.nombre ?? "",
+    numero: opciones.numero ?? "",
+    proveedor: opciones.proveedor ?? "",
+  });
+  const respuesta = await pedir(`/api/dashboard?${query}`);
   if (!respuesta.ok) throw new Error("No se pudo leer el tablero.");
   const cuerpo = (await respuesta.json()) as ResumenDashboard;
+  const filas = Array.isArray(cuerpo.filas) ? cuerpo.filas.map(normalizarFilaDashboard) : [];
   return {
     ...cuerpo,
-    filas: Array.isArray(cuerpo.filas) ? cuerpo.filas.map(normalizarFilaDashboard) : [],
+    filas,
+    pagina: typeof cuerpo.pagina === "number" && cuerpo.pagina > 0 ? cuerpo.pagina : 1,
+    porPagina: typeof cuerpo.porPagina === "number" && cuerpo.porPagina > 0 ? cuerpo.porPagina : 20,
+    totalFiltrado: typeof cuerpo.totalFiltrado === "number" ? cuerpo.totalFiltrado : filas.length,
   };
 }
 

@@ -603,6 +603,8 @@ function filasPublicacion(lista: Publicacion[], costoPorUnidad: number): FilaPub
       precioLeido: null,
       stockAviso: null,
       recibidoLeido: null,
+      permalinkLeido: null,
+      estadoLeido: null,
     };
   });
 }

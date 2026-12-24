@@ -12,7 +12,7 @@ import {
   type ResumenDashboard,
 } from "../api";
 import { achicarImagen } from "../achicarImagen";
-import { filtrarFilasDashboard, hayFiltrosDashboardActivos } from "../filtrarDashboard";
+import { hayFiltrosDashboardActivos } from "../filtrarDashboard";
 import { MENSAJE_FALTAN_UNIDADES } from "../stockPublicaciones";
 
 export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
@@ -22,6 +22,8 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
   const [numeroBorrador, setNumeroBorrador] = useState("");
   const [proveedorBorrador, setProveedorBorrador] = useState("");
   const [filtrosAplicados, setFiltrosAplicados] = useState({ nombre: "", numero: "", proveedor: "" });
+  const [pagina, setPagina] = useState(1);
+  const pedido = useRef(0);
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [nombreEdit, setNombreEdit] = useState("");
   const [detalleEdit, setDetalleEdit] = useState("");
@@ -31,10 +33,18 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
   const dialogAlta = useRef<HTMLDialogElement>(null);
 
   const recargar = useCallback(() => {
-    obtenerDashboard()
-      .then(setDatos)
-      .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "Error al cargar."));
-  }, []);
+    const id = ++pedido.current;
+    obtenerDashboard({ pagina, ...filtrosAplicados })
+      .then((res) => {
+        if (id !== pedido.current) return;
+        setDatos(res);
+        if (res.pagina !== pagina) setPagina(res.pagina);
+      })
+      .catch((causa: unknown) => {
+        if (id !== pedido.current) return;
+        setError(causa instanceof Error ? causa.message : "Error al cargar.");
+      });
+  }, [pagina, filtrosAplicados]);
 
   useEffect(() => {
     recargar();
@@ -51,13 +61,18 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
   const hayFiltrosActivos = hayFiltrosDashboardActivos(filtrosAplicados);
   const hayAlgoParaLimpiar = hayFiltrosActivos || hayFiltrosDashboardActivos(borrador);
 
-  const filas = useMemo(() => {
-    if (!datos) return [];
-    return filtrarFilasDashboard(datos.filas, filtrosAplicados);
-  }, [datos, filtrosAplicados]);
+  const filas = datos?.filas ?? [];
+  const totalFiltrado = datos?.totalFiltrado ?? 0;
+  const porPagina = datos?.porPagina ?? 20;
+  const paginaVista = datos?.pagina ?? pagina;
+  const paginas = Math.max(1, Math.ceil(totalFiltrado / porPagina));
+  const desde = totalFiltrado === 0 ? 0 : (paginaVista - 1) * porPagina + 1;
+  const hasta = Math.min(paginaVista * porPagina, totalFiltrado);
+  const cargandoPagina = Boolean(datos) && pagina !== paginaVista;
 
   function aplicarFiltros(evento: FormEvent) {
     evento.preventDefault();
+    setPagina(1);
     setFiltrosAplicados({
       nombre: nombreBorrador,
       numero: numeroBorrador,
@@ -70,6 +85,7 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
     setNombreBorrador("");
     setNumeroBorrador("");
     setProveedorBorrador("");
+    setPagina(1);
     setFiltrosAplicados(vacio);
   }
 
@@ -118,8 +134,8 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
     }
   }
 
-  const sinProductos = datos && datos.filas.length === 0;
-  const sinCoincidencias = datos && datos.filas.length > 0 && filas.length === 0 && hayFiltrosActivos;
+  const sinProductos = datos && datos.cantidadProductos === 0;
+  const sinCoincidencias = datos && datos.cantidadProductos > 0 && totalFiltrado === 0;
 
   return (
     <section className="pantalla">
@@ -149,6 +165,7 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
             onChange={(evento) => {
               const valor = evento.target.value;
               setProveedorBorrador(valor);
+              setPagina(1);
               setFiltrosAplicados((prev) => ({ ...prev, proveedor: valor }));
             }}
           >
@@ -304,6 +321,17 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
               </a>
             );
           })}
+        </div>
+      )}
+      {totalFiltrado > 0 && (
+        <div className="paginado">
+          <button type="button" className="secundario" disabled={cargandoPagina || paginaVista <= 1} onClick={() => setPagina(paginaVista - 1)}>
+            Anterior
+          </button>
+          <span>{desde}–{hasta} de {totalFiltrado}</span>
+          <button type="button" className="secundario" disabled={cargandoPagina || paginaVista >= paginas} onClick={() => setPagina(paginaVista + 1)}>
+            Siguiente
+          </button>
         </div>
       )}
       </div>

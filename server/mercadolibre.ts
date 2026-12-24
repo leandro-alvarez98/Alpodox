@@ -457,6 +457,8 @@ export type AvisoMl = {
   precio: number | null;
   stock: number | null;
   recibido: number | null;
+  permalink: string | null;
+  estado: string | null;
 };
 
 function stockDeItem(item: ItemMl): number | null {
@@ -556,7 +558,9 @@ async function avisoDesdeItem(cuenta: CuentaMl, item: ItemMl): Promise<AvisoMl> 
   const precio = typeof item.price === "number" ? item.price : null;
   const titulo = typeof item.title === "string" && item.title.trim() ? item.title.trim() : null;
   const recibido = precio != null ? await recibidoDeAviso(cuenta, item, precio) : null;
-  return { titulo, precio, stock: stockDeItem(item), recibido };
+  const permalink = typeof item.permalink === "string" && item.permalink.trim() ? item.permalink.trim() : null;
+  const estado = typeof item.status === "string" && item.status.trim() ? item.status.trim() : null;
+  return { titulo, precio, stock: stockDeItem(item), recibido, permalink, estado };
 }
 
 export async function leerAvisoMl(cuenta: CuentaMl, numero: string): Promise<AvisoMl | null> {
