@@ -260,6 +260,14 @@ export type Devolucion = {
   nota: string;
 };
 
+export type DevolucionConsulta = Devolucion & {
+  gastoId: string;
+  fechaGasto: string;
+  descripcion: string;
+  pagadoPor: string;
+  total: number;
+};
+
 export type GastoInput = {
   fecha: string;
   categoria: string;

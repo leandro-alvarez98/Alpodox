@@ -14,6 +14,8 @@ import {
   moneda,
   obtenerGastos,
   pendienteDevolver,
+  textoADevolver,
+  yaPagado,
   type Gasto,
   type ItemCatalogo,
 } from "../api";
@@ -289,7 +291,7 @@ export function Gastos() {
                   <td>{moneda(gasto.precio)}</td>
                   <td>{gasto.pagadoPor}</td>
                   <td>{moneda(gasto.total)}</td>
-                  <td className="solo-escritorio">{personal ? moneda(pendienteDevolver(gasto)) : ""}</td>
+                  <td className="solo-escritorio">{personal ? textoADevolver(gasto) : ""}</td>
                   <td>
                     <span className="acciones-fila" onClick={(evento) => evento.stopPropagation()}>
                       <button
@@ -354,7 +356,7 @@ export function Gastos() {
                       { etiqueta: "Cantidad", valor: String(gasto.cantidad) },
                       { etiqueta: "Precio unidad", valor: moneda(gasto.precio) },
                       { etiqueta: "Total", valor: moneda(gasto.total), clase: "pastilla-positiva" },
-                      { etiqueta: "A devolver", valor: personal ? moneda(pendienteDevolver(gasto)) : "", clase: personal ? "pastilla-neutra" : undefined },
+                      { etiqueta: "A devolver", valor: personal ? textoADevolver(gasto) : "", clase: personal ? (yaPagado(gasto) ? "pastilla-positiva" : "pastilla-neutra") : undefined },
                     ]}
                   />
                 </div>

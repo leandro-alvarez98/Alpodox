@@ -173,7 +173,7 @@ export function App() {
             <a href="/productos" aria-current={ruta === "/productos" ? "page" : undefined}>Productos</a>
             <a href="/proveedores" aria-current={ruta.startsWith("/proveedor") ? "page" : undefined}>Proveedores</a>
             <a href="/gastos" aria-current={ruta === "/gastos" ? "page" : undefined}>Gastos</a>
-            <a href="/devolver" aria-current={ruta === "/devolver" ? "page" : undefined}>A devolver</a>
+            <a href="/devolver" aria-current={ruta === "/devolver" ? "page" : undefined}>Devoluciones</a>
             <a href="/facturas" aria-current={ruta === "/facturas" ? "page" : undefined}>Facturas</a>
             <a href="/estadisticas" aria-current={ruta === "/estadisticas" ? "page" : undefined}>Estadísticas</a>
             <a href="/parametrias" aria-current={ruta === "/parametrias" ? "page" : undefined}>Parametrías</a>
@@ -188,6 +188,7 @@ export function App() {
         <a className="nav-pc" href="/productos" aria-current={ruta === "/productos" ? "page" : undefined}>Productos</a>
         <a className="nav-pc" href="/proveedores" aria-current={ruta.startsWith("/proveedor") ? "page" : undefined}>Proveedores</a>
         <a className="nav-pc" href="/gastos" aria-current={ruta === "/gastos" ? "page" : undefined}>Gastos</a>
+        <a className="nav-pc" href="/devolver" aria-current={ruta === "/devolver" ? "page" : undefined}>Devoluciones</a>
         <a className="nav-pc" href="/facturas" aria-current={ruta === "/facturas" ? "page" : undefined}>Facturas</a>
         <a className="nav-pc" href="/estadisticas" aria-current={ruta === "/estadisticas" ? "page" : undefined}>Estadísticas</a>
         <a className="nav-pc" href="/parametrias" aria-current={ruta === "/parametrias" ? "page" : undefined}>Parametrías</a>

@@ -618,6 +618,31 @@ button.copiable {
 
 .tarjeta-fecha strong { font-size: 1.25rem; color: var(--verde); }
 
+.tarjeta-fecha.pagada strong { font-size: 1rem; color: var(--ok); }
+
+.vistas-seccion {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.vistas-seccion button {
+  border: 1px solid var(--borde);
+  background: var(--tarjeta);
+  color: var(--texto);
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.vistas-seccion button.activo {
+  background: var(--verde-boton);
+  border-color: var(--verde-boton);
+  color: var(--boton-texto);
+}
+
 .tarjetas-productos { display: none; }
 
 .tarjetas-registros {

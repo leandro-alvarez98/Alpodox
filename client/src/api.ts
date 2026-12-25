@@ -258,6 +258,14 @@ export type Devolucion = {
   nota: string;
 };
 
+export type DevolucionConsulta = Devolucion & {
+  gastoId: string;
+  fechaGasto: string;
+  descripcion: string;
+  pagadoPor: string;
+  total: number;
+};
+
 export const DESDE_DEVOLUCION = "2026-12-10";
 
 export function esCajaPagadora(nombre: string): boolean {
@@ -271,6 +279,16 @@ export function generaDeuda(gasto: Pick<Gasto, "fecha" | "pagadoPor">): boolean 
 export function pendienteDevolver(gasto: Pick<Gasto, "fecha" | "total" | "devuelto" | "pagadoPor">): number {
   if (!generaDeuda(gasto)) return 0;
   return Math.max(0, Number(gasto.total) - Number(gasto.devuelto));
+}
+
+export function yaPagado(gasto: Pick<Gasto, "fecha" | "total" | "devuelto" | "pagadoPor">): boolean {
+  return generaDeuda(gasto) && pendienteDevolver(gasto) <= 0.009;
+}
+
+export function textoADevolver(gasto: Pick<Gasto, "fecha" | "total" | "devuelto" | "pagadoPor">): string {
+  if (!generaDeuda(gasto)) return "";
+  if (yaPagado(gasto)) return "Ya pagado";
+  return moneda(pendienteDevolver(gasto));
 }
 
 export type Proveedor = {
@@ -1064,6 +1082,13 @@ export type RespuestaDevoluciones = ResumenGastos & { devoluciones: Devolucion[]
 export async function listarDevoluciones(gastoId: string): Promise<Devolucion[]> {
   const respuesta = await pedir(`/api/gastos/${encodeURIComponent(gastoId)}/devoluciones`);
   const cuerpo = (await respuesta.json()) as { devoluciones?: Devolucion[]; error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudieron leer las devoluciones.");
+  return cuerpo.devoluciones ?? [];
+}
+
+export async function listarTodasDevoluciones(): Promise<DevolucionConsulta[]> {
+  const respuesta = await pedir("/api/devoluciones");
+  const cuerpo = (await respuesta.json()) as { devoluciones?: DevolucionConsulta[]; error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudieron leer las devoluciones.");
   return cuerpo.devoluciones ?? [];
 }

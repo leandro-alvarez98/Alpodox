@@ -1,7 +1,7 @@
 import path from "node:path";
 import { costoBase, costoTotal, costoUnitarioPromedio, ganancia, relacionGanancia, totalInvertido, unidadesDeCompra } from "./calculos.js";
 import { BUCKET_FACTURAS, BUCKET_IMAGENES, sql, storage } from "./conexion.js";
-import type { BloqueProveedor, Compra, CompraInput, ConceptoFabricacion, ContactoProveedor, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, Devolucion, Estadisticas, FacturaAdjunta, FilaCompraProveedor, FilaDashboard, FilaEstadistica, FilaPublicacionDetalle, Gasto, GastoFabricacion, GastoInput, InsumoCompraInput, ModoConceptoFabricacion, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, ProductoParaCompra, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
+import type { BloqueProveedor, Compra, CompraInput, ConceptoFabricacion, ContactoProveedor, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, Devolucion, DevolucionConsulta, Estadisticas, FacturaAdjunta, FilaCompraProveedor, FilaDashboard, FilaEstadistica, FilaPublicacionDetalle, Gasto, GastoFabricacion, GastoInput, InsumoCompraInput, ModoConceptoFabricacion, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, ProductoParaCompra, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
 
 const PROVEEDOR_SIN_ASIGNAR = "Sin asignar";
 const ETIQUETA_FABRICACION_PROPIA = "Fabricación propia";
@@ -1509,6 +1509,15 @@ export async function listarDevoluciones(gastoId: string): Promise<Devolucion[]>
     SELECT id, fecha, monto::float8 AS monto, nota
     FROM devoluciones WHERE gasto_id = ${gastoId}
     ORDER BY fecha, orden`)];
+}
+
+export async function listarTodasDevoluciones(): Promise<DevolucionConsulta[]> {
+  return [...(await sql<DevolucionConsulta[]>`
+    SELECT d.id, d.gasto_id, d.fecha, d.monto::float8 AS monto, d.nota,
+      g.fecha AS fecha_gasto, g.descripcion, g.pagado_por, g.total::float8 AS total
+    FROM devoluciones d
+    JOIN gastos g ON g.id = d.gasto_id
+    ORDER BY d.fecha DESC, d.orden DESC`)];
 }
 
 export async function crearDevolucion(gastoId: string, fecha: string, monto: number, nota: string): Promise<void> {
