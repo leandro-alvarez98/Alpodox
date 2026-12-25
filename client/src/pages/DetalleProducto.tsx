@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { abrirCuadro } from "../abrirCuadro";
 import { achicarImagen } from "../achicarImagen";
 import { AccionesFila } from "../components/AccionesFila";
+import { CabeceraOrden } from "../components/CabeceraOrden";
+import { NumeroCopiable } from "../components/NumeroCopiable";
+import { OrdenMovil } from "../components/OrdenMovil";
 import { PublicacionTienda } from "../components/PublicacionTienda";
 import { TituloPublicacion } from "../components/TituloPublicacion";
 import { EstadoPublicacion } from "../components/EstadoPublicacion";
@@ -28,8 +31,35 @@ import {
   type DetalleProducto as Datos,
   type FilaPublicacionDetalle,
   type PublicacionForm,
+  type FilaCompra,
   type PublicacionTiendaDetalle,
 } from "../api";
+import { ordenarFilas, type EstadoOrden } from "../ordenar";
+import { CAMPOS_PUBLICACION, valorOrdenPublicacion } from "../ordenarPublicaciones";
+import { useOrden } from "../useOrden";
+
+const CAMPOS_COMPRAS = [
+  { id: "fecha", etiqueta: "Fecha" },
+  { id: "proveedor", etiqueta: "Proveedor" },
+  { id: "unidadesPorPaquete", etiqueta: "Unidades por paquete" },
+  { id: "cantidadPaquetes", etiqueta: "Cantidad de paquetes" },
+  { id: "costoPorPaquete", etiqueta: "Costo por paquete" },
+  { id: "costoTotal", etiqueta: "Costo total" },
+  { id: "unidadesTotales", etiqueta: "Unidades totales" },
+  { id: "costoPorUnidad", etiqueta: "Costo por unidad" },
+];
+
+function valorCompra(fila: FilaCompra, campo: string): unknown {
+  if (campo === "fecha") return fila.fecha;
+  if (campo === "proveedor") return fila.proveedor || "Sin asignar";
+  if (campo === "unidadesPorPaquete") return fila.unidadesPorPaquete;
+  if (campo === "cantidadPaquetes") return fila.cantidadPaquetes;
+  if (campo === "costoPorPaquete") return fila.costoPorPaquete;
+  if (campo === "costoTotal") return fila.costoTotal;
+  if (campo === "unidadesTotales") return fila.unidadesTotales;
+  if (campo === "costoPorUnidad") return fila.costoPorUnidad;
+  return null;
+}
 
 function dia(fecha: string): string {
   const [anio, mes, diaMes] = fecha.split("-");
@@ -51,10 +81,14 @@ function publicacionAForm(fila: FilaPublicacionDetalle): PublicacionForm {
 
 function TablaPublicaciones({
   filas,
+  orden,
+  onOrden,
   onEditar,
   onEliminar,
 }: {
   filas: FilaPublicacionDetalle[];
+  orden: EstadoOrden;
+  onOrden: (campo: string) => void;
   onEditar: (fila: FilaPublicacionDetalle) => void;
   onEliminar: (fila: FilaPublicacionDetalle) => void;
 }) {
@@ -76,16 +110,16 @@ function TablaPublicaciones({
         </colgroup>
         <thead>
           <tr>
-            <th>Número</th>
-            <th className="col-oculta-800">Título</th>
-            <th>Estado</th>
-            <th>Pack venta</th>
-            <th>Precio publicado</th>
-            <th>Stock</th>
-            <th>Vendido</th>
-            <th>Total recibido</th>
-            <th>Ganancia</th>
-            <th>Ganancia / costo</th>
+            <CabeceraOrden campo="numero" orden={orden} onOrden={onOrden}>Número</CabeceraOrden>
+            <CabeceraOrden campo="titulo" orden={orden} onOrden={onOrden} className="col-oculta-800">Título</CabeceraOrden>
+            <CabeceraOrden campo="estado" orden={orden} onOrden={onOrden}>Estado</CabeceraOrden>
+            <CabeceraOrden campo="pack" orden={orden} onOrden={onOrden}>Pack venta</CabeceraOrden>
+            <CabeceraOrden campo="precio" orden={orden} onOrden={onOrden}>Precio publicado</CabeceraOrden>
+            <CabeceraOrden campo="stock" orden={orden} onOrden={onOrden}>Stock</CabeceraOrden>
+            <CabeceraOrden campo="vendido" orden={orden} onOrden={onOrden}>Vendido</CabeceraOrden>
+            <CabeceraOrden campo="recibido" orden={orden} onOrden={onOrden}>Total recibido</CabeceraOrden>
+            <CabeceraOrden campo="ganancia" orden={orden} onOrden={onOrden}>Ganancia</CabeceraOrden>
+            <CabeceraOrden campo="relacion" orden={orden} onOrden={onOrden}>Ganancia / costo</CabeceraOrden>
             <th></th>
           </tr>
         </thead>
@@ -97,7 +131,7 @@ function TablaPublicaciones({
           )}
           {filas.map((fila) => (
             <tr key={fila.id}>
-              <td>{fila.numeroPublicacion ?? "—"}</td>
+              <td><NumeroCopiable numero={fila.numeroPublicacion} /></td>
               <td className="celda-titulo col-oculta-800"><TituloPublicacion fila={fila} /></td>
               <td><EstadoPublicacion fila={fila} /></td>
               <td>{packDeAviso(fila)}</td>
@@ -118,45 +152,10 @@ function TablaPublicaciones({
   );
 }
 
-function copiarTexto(valor: string, alCopiar: () => void) {
-  const respaldo = () => {
-    const area = document.createElement("textarea");
-    area.value = valor;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.left = "-9999px";
-    document.body.appendChild(area);
-    area.select();
-    const ok = document.execCommand("copy");
-    area.remove();
-    return ok;
-  };
-  void navigator.clipboard.writeText(valor).then(alCopiar).catch(() => {
-    if (respaldo()) alCopiar();
-  });
-}
-
 function clasePastilla(valor: number): string {
   if (valor > 0) return "pastilla-positiva";
   if (valor < 0) return "pastilla-negativa";
   return "pastilla-neutra";
-}
-
-function NumeroCopiable({ numero }: { numero: string | null }) {
-  const [aviso, setAviso] = useState("");
-  if (!numero) return "—";
-  return (
-    <button
-      type="button"
-      className="copiable"
-      onClick={() => copiarTexto(numero, () => {
-        setAviso("Copiado");
-        window.setTimeout(() => setAviso(""), 1500);
-      })}
-    >
-      {aviso || numero}
-    </button>
-  );
 }
 
 function Campos({ filas }: { filas: { etiqueta: string; valor: ReactNode; clase?: string }[] }) {
@@ -236,6 +235,8 @@ export function DetalleProducto({ id }: { id: string }) {
   const dialogCompra = useRef<HTMLDialogElement>(null);
   const dialogPublicacion = useRef<HTMLDialogElement>(null);
   const dialogListaPublicaciones = useRef<HTMLDialogElement>(null);
+  const ordenCompras = useOrden();
+  const ordenPublicaciones = useOrden();
 
   useEffect(() => {
     obtenerProducto(id)
@@ -274,6 +275,15 @@ export function DetalleProducto({ id }: { id: string }) {
   const publicacionesAlp = useMemo(() => {
     return publicaciones.filter((fila) => cuentaDe(fila) === "ALP");
   }, [publicaciones]);
+  const comprasOrdenadas = useMemo(
+    () => ordenarFilas(compras, ordenCompras.orden, valorCompra),
+    [compras, ordenCompras.orden],
+  );
+  const publicacionesVista = cuentaVista === "Alpodox" ? publicacionesAlpodox : publicacionesAlp;
+  const publicacionesOrdenadas = useMemo(
+    () => ordenarFilas(publicacionesVista, ordenPublicaciones.orden, valorOrdenPublicacion),
+    [publicacionesVista, ordenPublicaciones.orden],
+  );
 
   async function enviarCompra(evento: FormEvent) {
     evento.preventDefault();
@@ -427,19 +437,19 @@ export function DetalleProducto({ id }: { id: string }) {
           </colgroup>
           <thead>
             <tr>
-              <th>Fecha</th>
-              <th>Proveedor</th>
-              <th>Unidades por paquete</th>
-              <th>Cantidad de paquetes</th>
-              <th>Costo por paquete</th>
-              <th className="col-oculta-1200">Costo total</th>
-              <th>Unidades totales</th>
-              <th>Costo por unidad</th>
+              <CabeceraOrden campo="fecha" orden={ordenCompras.orden} onOrden={ordenCompras.alternar}>Fecha</CabeceraOrden>
+              <CabeceraOrden campo="proveedor" orden={ordenCompras.orden} onOrden={ordenCompras.alternar}>Proveedor</CabeceraOrden>
+              <CabeceraOrden campo="unidadesPorPaquete" orden={ordenCompras.orden} onOrden={ordenCompras.alternar}>Unidades por paquete</CabeceraOrden>
+              <CabeceraOrden campo="cantidadPaquetes" orden={ordenCompras.orden} onOrden={ordenCompras.alternar}>Cantidad de paquetes</CabeceraOrden>
+              <CabeceraOrden campo="costoPorPaquete" orden={ordenCompras.orden} onOrden={ordenCompras.alternar}>Costo por paquete</CabeceraOrden>
+              <CabeceraOrden campo="costoTotal" orden={ordenCompras.orden} onOrden={ordenCompras.alternar} className="col-oculta-1200">Costo total</CabeceraOrden>
+              <CabeceraOrden campo="unidadesTotales" orden={ordenCompras.orden} onOrden={ordenCompras.alternar}>Unidades totales</CabeceraOrden>
+              <CabeceraOrden campo="costoPorUnidad" orden={ordenCompras.orden} onOrden={ordenCompras.alternar}>Costo por unidad</CabeceraOrden>
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {compras.map((fila) => (
+            {comprasOrdenadas.map((fila) => (
               <tr key={fila.id}>
                 <td>{dia(fila.fecha)}</td>
                 <td>{fila.proveedor || "Sin asignar"}</td>
@@ -476,8 +486,9 @@ export function DetalleProducto({ id }: { id: string }) {
           </tbody>
         </table>
       </div>
+      <OrdenMovil campos={CAMPOS_COMPRAS} orden={ordenCompras.orden} onCambiar={ordenCompras.setOrden} />
       <div className="tarjetas-registros">
-        {compras.map((fila) => (
+        {comprasOrdenadas.map((fila) => (
           <article key={fila.id} className="tarjeta-registro">
             <div className="tarjeta-columnas">
               <Campos
@@ -540,7 +551,9 @@ export function DetalleProducto({ id }: { id: string }) {
           <PublicacionTienda publicacion={tienda} cargando={!tiendaLista} error={errorTienda} />
         ) : (
           <TablaPublicaciones
-            filas={cuentaVista === "Alpodox" ? publicacionesAlpodox : publicacionesAlp}
+            filas={publicacionesOrdenadas}
+            orden={ordenPublicaciones.orden}
+            onOrden={ordenPublicaciones.alternar}
             onEditar={abrirEditarPublicacion}
             onEliminar={pedirEliminarPublicacion}
           />
@@ -571,11 +584,14 @@ export function DetalleProducto({ id }: { id: string }) {
           {cuentaVista === "Tienda Nube" ? (
             <PublicacionTienda publicacion={tienda} cargando={!tiendaLista} error={errorTienda} />
           ) : (
-            <TarjetasPublicaciones
-              filas={cuentaVista === "Alpodox" ? publicacionesAlpodox : publicacionesAlp}
-              onEditar={abrirEditarPublicacion}
-              onEliminar={pedirEliminarPublicacion}
-            />
+            <>
+              <OrdenMovil campos={CAMPOS_PUBLICACION} orden={ordenPublicaciones.orden} onCambiar={ordenPublicaciones.setOrden} />
+              <TarjetasPublicaciones
+                filas={publicacionesOrdenadas}
+                onEditar={abrirEditarPublicacion}
+                onEliminar={pedirEliminarPublicacion}
+              />
+            </>
           )}
         </div>
       </dialog>

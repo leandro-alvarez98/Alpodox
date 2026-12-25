@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { AccionesFila } from "../components/AccionesFila";
+import { CabeceraOrden } from "../components/CabeceraOrden";
+import { ordenarFilas } from "../ordenar";
+import { useOrden } from "../useOrden";
 import {
   actualizarCategoriaGasto,
   actualizarConceptoFabricacion,
@@ -56,6 +59,7 @@ export function Parametrias() {
   const [cantidadDiscos, setCantidadDiscos] = useState("1");
   const [modo, setModo] = useState<ModoConceptoFabricacion>("envase");
   const dialog = useRef<HTMLDialogElement>(null);
+  const { orden, setOrden, alternar } = useOrden();
 
   const recargar = useCallback((cual: Catalogo) => {
     setError("");
@@ -76,7 +80,8 @@ export function Parametrias() {
 
   useEffect(() => {
     recargar(catalogo);
-  }, [catalogo, recargar]);
+    setOrden(null);
+  }, [catalogo, recargar, setOrden]);
 
   function abrirNuevo() {
     setEditandoId(null);
@@ -156,6 +161,15 @@ export function Parametrias() {
   }
 
   const etiqueta = opciones.find((opcion) => opcion.id === catalogo)?.etiqueta ?? "";
+  const filasOrdenadas = useMemo(
+    () => ordenarFilas(filas, orden, (fila, campo) => {
+      if (campo === "nombre") return fila.nombre;
+      if (campo === "discos") return fila.cantidadDiscos ?? null;
+      if (campo === "modo") return textoModo(fila.modo);
+      return null;
+    }),
+    [filas, orden],
+  );
 
   return (
     <section className="pantalla">
@@ -183,14 +197,14 @@ export function Parametrias() {
         <table>
           <thead>
             <tr>
-              <th>Nombre</th>
-              {catalogo === "presentaciones" && <th>Discos</th>}
-              {catalogo === "conceptos" && <th>Cómo se aplica</th>}
+              <CabeceraOrden campo="nombre" orden={orden} onOrden={alternar}>Nombre</CabeceraOrden>
+              {catalogo === "presentaciones" && <CabeceraOrden campo="discos" orden={orden} onOrden={alternar}>Discos</CabeceraOrden>}
+              {catalogo === "conceptos" && <CabeceraOrden campo="modo" orden={orden} onOrden={alternar}>Cómo se aplica</CabeceraOrden>}
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {filas.map((fila) => (
+            {filasOrdenadas.map((fila) => (
               <tr key={fila.id}>
                 <td>{fila.nombre}</td>
                 {catalogo === "presentaciones" && <td>{fila.cantidadDiscos}</td>}

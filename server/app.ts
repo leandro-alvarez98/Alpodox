@@ -16,7 +16,9 @@ import { listarInventario, procesarAvisoMl, procesarPedidoTienda } from "./inven
 import { listarVerificacion } from "./verificar.js";
 import { leerResultadoVentas, type CuentaResultado } from "./resultadoVentas.js";
 import { filtrarFilasDashboard } from "../client/src/filtrarDashboard.js";
-import type { CompraInput, ContactoProveedor, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, GastoInput, InsumoCompraInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
+import { ordenPedido } from "../client/src/ordenar.js";
+import { CAMPOS_ORDEN_DASHBOARD_AVISO, esCampoOrdenDashboard, ordenarFilasDashboard } from "../client/src/ordenarDashboard.js";
+import type { CompraInput, ContactoProveedor, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, FilaDashboard, GastoInput, InsumoCompraInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
 
 export const app = express();
 // Vercel termina HTTPS en su proxy: así req.secure refleja el protocolo real.
@@ -176,51 +178,71 @@ function paginaPedida(valor: unknown): number {
   return Math.floor(n);
 }
 
-async function resumenConAvisos(opciones: { pagina: number; nombre: string; numero: string; proveedor: string }) {
-  const datos = await resumen();
-  const filtradas = filtrarFilasDashboard(datos.filas, {
-    nombre: opciones.nombre,
-    numero: opciones.numero,
-    proveedor: opciones.proveedor,
-  });
-  const totalFiltrado = filtradas.length;
-  const paginas = Math.max(1, Math.ceil(totalFiltrado / PRODUCTOS_POR_PAGINA));
-  const pagina = Math.min(opciones.pagina, paginas);
-  const desde = (pagina - 1) * PRODUCTOS_POR_PAGINA;
-  const paginaFilas = filtradas.slice(desde, desde + PRODUCTOS_POR_PAGINA);
+async function enriquecerFilasDashboard(filas: FilaDashboard[]): Promise<FilaDashboard[]> {
   const porCuenta: Record<"Alpodox" | "ALP", string[]> = { Alpodox: [], ALP: [] };
-  for (const fila of paginaFilas) {
+  for (const fila of filas) {
     if (fila.cuentaPrincipal && fila.numeroPrincipal) porCuenta[fila.cuentaPrincipal].push(fila.numeroPrincipal);
   }
   const [alpodox, alp] = await Promise.all([
     leerAvisosMl("Alpodox", porCuenta.Alpodox),
     leerAvisosMl("ALP", porCuenta.ALP),
   ]);
+  return filas.map((fila) => {
+    if (!fila.numeroPrincipal || !fila.cuentaPrincipal) {
+      return { ...fila, titulo: "—", ganancia: 0, relacion: 0, faltaLeerAviso: false };
+    }
+    const aviso = (fila.cuentaPrincipal === "ALP" ? alp : alpodox).get(normalizarNumeroAviso(fila.numeroPrincipal));
+    if (!aviso) {
+      return { ...fila, titulo: "Falta leer", ganancia: 0, relacion: 0, faltaLeerAviso: true };
+    }
+    if (aviso.recibido == null) {
+      return { ...fila, titulo: aviso.titulo || "Falta leer", ganancia: 0, relacion: 0, faltaLeerAviso: true };
+    }
+    const gananciaLeida = ganancia(aviso.recibido, fila.costoPaqueteVenta);
+    return {
+      ...fila,
+      titulo: aviso.titulo || "Falta leer",
+      ganancia: gananciaLeida,
+      relacion: relacionGanancia(gananciaLeida, fila.costoPaqueteVenta),
+      faltaLeerAviso: false,
+    };
+  });
+}
+
+async function resumenConAvisos(opciones: { pagina: number; nombre: string; numero: string; proveedor: string; orden: string; dir: string }) {
+  const datos = await resumen();
+  const filtradas = filtrarFilasDashboard(datos.filas, {
+    nombre: opciones.nombre,
+    numero: opciones.numero,
+    proveedor: opciones.proveedor,
+  });
+  const pedido = ordenPedido(opciones.orden, opciones.dir);
+  const orden = pedido && esCampoOrdenDashboard(pedido.campo) ? pedido : null;
+  const totalFiltrado = filtradas.length;
+  const paginas = Math.max(1, Math.ceil(totalFiltrado / PRODUCTOS_POR_PAGINA));
+  const pagina = Math.min(opciones.pagina, paginas);
+  const desde = (pagina - 1) * PRODUCTOS_POR_PAGINA;
+
+  if (orden && CAMPOS_ORDEN_DASHBOARD_AVISO.has(orden.campo)) {
+    const enriquecidas = await enriquecerFilasDashboard(filtradas);
+    const ordenadas = ordenarFilasDashboard(enriquecidas, orden);
+    return {
+      ...datos,
+      pagina,
+      porPagina: PRODUCTOS_POR_PAGINA,
+      totalFiltrado,
+      filas: ordenadas.slice(desde, desde + PRODUCTOS_POR_PAGINA),
+    };
+  }
+
+  const base = orden ? ordenarFilasDashboard(filtradas, orden) : filtradas;
+  const paginaFilas = base.slice(desde, desde + PRODUCTOS_POR_PAGINA);
   return {
     ...datos,
     pagina,
     porPagina: PRODUCTOS_POR_PAGINA,
     totalFiltrado,
-    filas: paginaFilas.map((fila) => {
-      if (!fila.numeroPrincipal || !fila.cuentaPrincipal) {
-        return { ...fila, titulo: "—", ganancia: 0, relacion: 0, faltaLeerAviso: false };
-      }
-      const aviso = (fila.cuentaPrincipal === "ALP" ? alp : alpodox).get(normalizarNumeroAviso(fila.numeroPrincipal));
-      if (!aviso) {
-        return { ...fila, titulo: "Falta leer", ganancia: 0, relacion: 0, faltaLeerAviso: true };
-      }
-      if (aviso.recibido == null) {
-        return { ...fila, titulo: aviso.titulo || "Falta leer", ganancia: 0, relacion: 0, faltaLeerAviso: true };
-      }
-      const gananciaLeida = ganancia(aviso.recibido, fila.costoPaqueteVenta);
-      return {
-        ...fila,
-        titulo: aviso.titulo || "Falta leer",
-        ganancia: gananciaLeida,
-        relacion: relacionGanancia(gananciaLeida, fila.costoPaqueteVenta),
-        faltaLeerAviso: false,
-      };
-    }),
+    filas: await enriquecerFilasDashboard(paginaFilas),
   };
 }
 
@@ -566,6 +588,8 @@ app.get("/api/dashboard", async (req, res) => {
     nombre: String(req.query.nombre ?? ""),
     numero: String(req.query.numero ?? ""),
     proveedor: String(req.query.proveedor ?? ""),
+    orden: String(req.query.orden ?? ""),
+    dir: String(req.query.dir ?? ""),
   }));
 });
 

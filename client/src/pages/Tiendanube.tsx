@@ -1,11 +1,31 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   cantidad,
   moneda,
   obtenerTableroTienda,
   publicarEnTienda,
+  type PendienteTienda,
+  type PublicadoTienda,
   type TableroTienda,
 } from "../api";
+import { CabeceraOrden } from "../components/CabeceraOrden";
+import { ordenarFilas } from "../ordenar";
+import { useOrden } from "../useOrden";
+
+function valorPublicado(fila: PublicadoTienda, campo: string): unknown {
+  if (campo === "nombre") return fila.nombre;
+  if (campo === "titulo") return fila.titulo;
+  if (campo === "pack") return fila.pack;
+  if (campo === "precio") return fila.precio;
+  if (campo === "stock") return fila.stock;
+  return null;
+}
+
+function valorPendiente(fila: PendienteTienda, campo: string): unknown {
+  if (campo === "nombre") return fila.nombre;
+  if (campo === "motivo") return fila.motivo;
+  return null;
+}
 
 export function Tiendanube() {
   const [datos, setDatos] = useState<TableroTienda | null>(null);
@@ -13,6 +33,8 @@ export function Tiendanube() {
   const [cargando, setCargando] = useState(true);
   const [cargandoIds, setCargandoIds] = useState<string[]>([]);
   const [avance, setAvance] = useState("");
+  const ordenPublicados = useOrden();
+  const ordenPendientes = useOrden();
 
   function cargar() {
     return obtenerTableroTienda().then(setDatos);
@@ -61,6 +83,14 @@ export function Tiendanube() {
 
   const ocupado = cargandoIds.length > 0;
   const listos = datos?.pendientes.filter((fila) => fila.puedeCargar).length ?? 0;
+  const publicadosOrdenados = useMemo(
+    () => ordenarFilas(datos?.publicados ?? [], ordenPublicados.orden, valorPublicado),
+    [datos, ordenPublicados.orden],
+  );
+  const pendientesOrdenados = useMemo(
+    () => ordenarFilas(datos?.pendientes ?? [], ordenPendientes.orden, valorPendiente),
+    [datos, ordenPendientes.orden],
+  );
 
   return (
     <section className="pantalla">
@@ -102,19 +132,19 @@ export function Tiendanube() {
             {datos.publicados.length === 0 ? (
               <p>Todavía no hay productos de Alpodox vinculados a la tienda.</p>
             ) : (
-              <div className="tabla-wrap tabla-ajusta">
+              <div className="tabla-wrap tabla-ajusta acotada">
                 <table>
                   <thead>
                     <tr>
-                      <th>Producto</th>
-                      <th>Título</th>
-                      <th>Pack</th>
-                      <th>Precio</th>
-                      <th>Stock</th>
+                      <CabeceraOrden campo="nombre" orden={ordenPublicados.orden} onOrden={ordenPublicados.alternar}>Producto</CabeceraOrden>
+                      <CabeceraOrden campo="titulo" orden={ordenPublicados.orden} onOrden={ordenPublicados.alternar}>Título</CabeceraOrden>
+                      <CabeceraOrden campo="pack" orden={ordenPublicados.orden} onOrden={ordenPublicados.alternar}>Pack</CabeceraOrden>
+                      <CabeceraOrden campo="precio" orden={ordenPublicados.orden} onOrden={ordenPublicados.alternar}>Precio</CabeceraOrden>
+                      <CabeceraOrden campo="stock" orden={ordenPublicados.orden} onOrden={ordenPublicados.alternar}>Stock</CabeceraOrden>
                     </tr>
                   </thead>
                   <tbody>
-                    {datos.publicados.map((fila) => (
+                    {publicadosOrdenados.map((fila) => (
                       <tr key={fila.productoId}>
                         <td><a href={`/producto/${fila.productoId}`}>{fila.nombre}</a></td>
                         <td>{fila.titulo}</td>
@@ -136,17 +166,17 @@ export function Tiendanube() {
             {datos.pendientes.length === 0 ? (
               <p>No hay productos pendientes.</p>
             ) : (
-              <div className="tabla-wrap tabla-ajusta">
+              <div className="tabla-wrap tabla-ajusta acotada">
                 <table>
                   <thead>
                     <tr>
-                      <th>Producto</th>
-                      <th>Motivo</th>
+                      <CabeceraOrden campo="nombre" orden={ordenPendientes.orden} onOrden={ordenPendientes.alternar}>Producto</CabeceraOrden>
+                      <CabeceraOrden campo="motivo" orden={ordenPendientes.orden} onOrden={ordenPendientes.alternar}>Motivo</CabeceraOrden>
                       <th></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {datos.pendientes.map((fila) => (
+                    {pendientesOrdenados.map((fila) => (
                       <tr key={fila.productoId}>
                         <td><a href={`/producto/${fila.productoId}`}>{fila.nombre}</a></td>
                         <td>{fila.motivo}</td>

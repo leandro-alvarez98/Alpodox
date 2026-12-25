@@ -154,7 +154,17 @@ main {
 .cuerpo {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: auto;
+}
+
+.cuerpo-grilla {
+  overflow: hidden;
+}
+
+.cuerpo-grilla > .tabla-wrap {
+  flex: 1;
 }
 
 .encabezado {
@@ -187,12 +197,21 @@ main {
 .lista-dashboard {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.lista-dashboard .encabezado,
+.lista-dashboard .paginado,
+.lista-dashboard .orden-movil {
+  flex: none;
 }
 
 .lista-dashboard .tabla-wrap {
-  flex: none;
-  overflow: visible;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
   max-height: none;
 }
 
@@ -431,13 +450,45 @@ th, td { text-align: left; padding: 10px 12px; vertical-align: middle; border-bo
 th {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
   font-size: 0.82rem;
   font-weight: 600;
   color: var(--tabla-cabecera-texto);
   background: var(--verde-boton);
   border-bottom: 1px solid var(--verde);
 }
+
+.th-orden {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.th-orden-marca {
+  font-size: 0.7rem;
+  opacity: 0.9;
+}
+
+.orden-movil {
+  display: none;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+  margin: 8px 0 0;
+}
+
+.orden-movil label { min-width: 9rem; flex: 1; }
 
 thead th:first-child { border-top-left-radius: 11px; }
 thead th:last-child { border-top-right-radius: 11px; }
@@ -1071,6 +1122,8 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .tabla-publicaciones col.col-oculta-800 { width: 0; }
   .cuerpo-detalle { overflow: visible; flex: none; }
   .pantalla:has(.cuerpo-detalle) { overflow: auto; }
+  .cuerpo-grilla { overflow: auto; }
+  .orden-movil { display: flex; }
   .tabla-wrap.tabla-compras,
   .publicaciones-cuentas .tabla-wrap.tabla-publicaciones-acotada {
     flex: none;
@@ -1087,32 +1140,65 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .resumen span { font-size: 0.78rem; overflow-wrap: normal; }
   .resumen strong { font-size: 1rem; white-space: normal; overflow-wrap: anywhere; }
   nav { flex-wrap: nowrap; gap: 8px; font-size: 0.82rem; }
+  .marca { font-size: 1.25rem; }
   .menu-nav.abierto { display: block; }
-  .menu-nav .velo {
-    position: fixed;
-    inset: 0;
-    border: 0;
-    background: var(--velo);
-    z-index: 20;
-  }
+  .menu-nav .velo { display: none; }
   .menu-nav .panel-nav {
     position: fixed;
     z-index: 21;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    width: min(280px, 86vw);
+    inset: 0;
+    width: 100%;
     margin: 0;
-    padding: 24px 18px;
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 18px calc(16px + env(safe-area-inset-bottom, 0px));
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 14px;
+    gap: 12px;
     background: var(--tarjeta);
-    border-bottom: 0;
-    border-right: 1px solid var(--borde);
+    border: 0;
+    overflow: hidden;
   }
-  .menu-nav .panel-nav a { font-size: 1.05rem; }
+  .panel-nav-cabecera {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--borde);
+  }
+  .marca-panel {
+    border: 0;
+    background: none;
+    padding: 0;
+    font: inherit;
+    font-size: 1.55rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--verde);
+    cursor: pointer;
+  }
+  .panel-nav-lista {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .menu-nav .panel-nav a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 4px;
+    font-size: 1.05rem;
+  }
+  .menu-nav .panel-nav a svg {
+    width: 22px;
+    height: 22px;
+    flex: none;
+    fill: var(--verde);
+  }
   .col-oculta-angosta { display: none; }
   .tabla-dashboard col.col-oculta-angosta { width: 0; }
   .tabla-dashboard .col-monto { width: 6.5rem; }
@@ -1126,6 +1212,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .pantalla.lista-facturas,
   .pantalla.lista-compra-dia { overflow: auto; }
   .lista-dashboard { flex: none; overflow: visible; }
+  .lista-dashboard .tabla-wrap { flex: none; }
   .nav-pc { display: none; }
   .filtros, .grilla, .grilla.dos, .filtros.filtros-stock { grid-template-columns: 1fr; }
   .filtros-pareja { grid-template-columns: 1fr 1fr; }

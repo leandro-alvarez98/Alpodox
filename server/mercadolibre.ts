@@ -449,7 +449,11 @@ type ItemMl = {
     logistic_type?: string;
     mode?: string;
     free_shipping?: boolean;
+    dimensions?: string | null;
   };
+  pictures?: { secure_url?: string; url?: string }[];
+  attributes?: { id?: string; value_name?: string | null }[];
+  seller_custom_field?: string | null;
   variations?: { available_quantity?: number; sold_quantity?: number; inventory_id?: string; price?: number }[];
 };
 
@@ -461,6 +465,22 @@ export type AvisoMl = {
   recibido: number | null;
   permalink: string | null;
   estado: string | null;
+};
+
+export type FichaAvisoMl = {
+  id: string;
+  titulo: string | null;
+  precio: number | null;
+  stock: number | null;
+  estado: string | null;
+  descripcion: string;
+  imagenes: string[];
+  marca: string | null;
+  sku: string | null;
+  pesoKg: string | null;
+  altoCm: string | null;
+  anchoCm: string | null;
+  profundidadCm: string | null;
 };
 
 function stockDeItem(item: ItemMl): number | null {
@@ -592,6 +612,80 @@ export async function leerAvisoMl(cuenta: CuentaMl, numero: string): Promise<Avi
   try {
     const item = await pedirConToken(cuenta, `/items/${idAviso(numero)}`) as ItemMl;
     return avisoDesdeItem(cuenta, item);
+  } catch {
+    return null;
+  }
+}
+
+function atributoDeItem(item: ItemMl, id: string): string | null {
+  const fila = (item.attributes ?? []).find((atributo) => atributo.id === id);
+  const valor = String(fila?.value_name ?? "").trim();
+  return valor || null;
+}
+
+function numeroDeMedida(texto: string | null): number | null {
+  if (!texto) return null;
+  const match = texto.replace(",", ".").match(/-?\d+(?:\.\d+)?/);
+  if (!match) return null;
+  const valor = Number(match[0]);
+  return Number.isFinite(valor) ? valor : null;
+}
+
+function centimetrosDeAtributo(item: ItemMl, id: string): string | null {
+  const valor = numeroDeMedida(atributoDeItem(item, id));
+  if (valor == null || valor <= 0) return null;
+  return valor.toFixed(2);
+}
+
+function pesoKgDeItem(item: ItemMl): string | null {
+  const texto = atributoDeItem(item, "SELLER_PACKAGE_WEIGHT") ?? atributoDeItem(item, "PACKAGE_WEIGHT");
+  const valor = numeroDeMedida(texto);
+  if (valor == null || valor <= 0 || !texto) return null;
+  const kilos = /kg/i.test(texto) ? valor : valor / 1000;
+  return kilos.toFixed(3);
+}
+
+function imagenesDeItem(item: ItemMl): string[] {
+  const urls: string[] = [];
+  for (const foto of item.pictures ?? []) {
+    const url = String(foto.secure_url ?? foto.url ?? "").trim();
+    if (url && !urls.includes(url)) urls.push(url);
+  }
+  return urls;
+}
+
+async function descripcionDeAviso(cuenta: CuentaMl, numero: string): Promise<string> {
+  try {
+    const cuerpo = await pedirConToken(cuenta, `/items/${idAviso(numero)}/description`) as { plain_text?: unknown; text?: unknown };
+    const plano = String(cuerpo.plain_text ?? "").trim();
+    if (plano) return plano;
+    return String(cuerpo.text ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  } catch {
+    return "";
+  }
+}
+
+export async function leerFichaAvisoMl(cuenta: CuentaMl, numero: string): Promise<FichaAvisoMl | null> {
+  const conexion = await conexionDeCuenta(cuenta);
+  if (!conexion) return null;
+  try {
+    const item = await pedirConToken(cuenta, `/items/${idAviso(numero)}`) as ItemMl;
+    const sku = String(item.seller_custom_field ?? "").trim() || atributoDeItem(item, "SELLER_SKU");
+    return {
+      id: normalizarIdPublicacion(String(item.id ?? numero)),
+      titulo: typeof item.title === "string" && item.title.trim() ? item.title.trim() : null,
+      precio: typeof item.price === "number" ? item.price : null,
+      stock: stockDeItem(item),
+      estado: typeof item.status === "string" && item.status.trim() ? item.status.trim() : null,
+      descripcion: await descripcionDeAviso(cuenta, numero),
+      imagenes: imagenesDeItem(item),
+      marca: atributoDeItem(item, "BRAND"),
+      sku,
+      pesoKg: pesoKgDeItem(item),
+      altoCm: centimetrosDeAtributo(item, "SELLER_PACKAGE_HEIGHT") ?? centimetrosDeAtributo(item, "PACKAGE_HEIGHT"),
+      anchoCm: centimetrosDeAtributo(item, "SELLER_PACKAGE_WIDTH") ?? centimetrosDeAtributo(item, "PACKAGE_WIDTH"),
+      profundidadCm: centimetrosDeAtributo(item, "SELLER_PACKAGE_LENGTH") ?? centimetrosDeAtributo(item, "PACKAGE_LENGTH"),
+    };
   } catch {
     return null;
   }

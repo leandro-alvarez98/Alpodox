@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { cerrarSesion, EVENTO_SESION_VENCIDA, haySesion } from "./api";
+import { IconoNav, type PantallaNav } from "./components/IconoNav";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { guardarPreferencia, leerPreferencia, resolverTema, type PreferenciaTema } from "./tema";
 import { Dashboard } from "./pages/Dashboard";
@@ -21,6 +22,22 @@ import { Stock } from "./pages/Stock";
 import { Verificar } from "./pages/Verificar";
 
 type EstadoSesion = "verificando" | "activa" | "inactiva";
+
+const DESTINOS_NAV: { href: string; etiqueta: string; pantalla: PantallaNav; actual: (ruta: string) => boolean }[] = [
+  { href: "/productos", etiqueta: "Productos", pantalla: "productos", actual: (ruta) => ruta === "/productos" },
+  { href: "/proveedores", etiqueta: "Proveedores", pantalla: "proveedores", actual: (ruta) => ruta.startsWith("/proveedor") },
+  { href: "/gastos", etiqueta: "Gastos", pantalla: "gastos", actual: (ruta) => ruta === "/gastos" },
+  { href: "/devolver", etiqueta: "Devoluciones", pantalla: "devolver", actual: (ruta) => ruta === "/devolver" },
+  { href: "/facturas", etiqueta: "Facturas", pantalla: "facturas", actual: (ruta) => ruta === "/facturas" },
+  { href: "/estadisticas", etiqueta: "Estadísticas", pantalla: "estadisticas", actual: (ruta) => ruta === "/estadisticas" },
+  { href: "/parametrias", etiqueta: "Parametrías", pantalla: "parametrias", actual: (ruta) => ruta === "/parametrias" },
+  { href: "/tiendanube", etiqueta: "Tienda Nube", pantalla: "tiendanube", actual: (ruta) => ruta === "/tiendanube" },
+  { href: "/mercadolibre", etiqueta: "Mercado Libre", pantalla: "mercadolibre", actual: (ruta) => ruta === "/mercadolibre" },
+  { href: "/stock", etiqueta: "Stock", pantalla: "stock", actual: (ruta) => ruta === "/stock" },
+  { href: "/verificar", etiqueta: "Verificar", pantalla: "verificar", actual: (ruta) => ruta === "/verificar" },
+  { href: "/etiquetas", etiqueta: "Recortar etiquetas", pantalla: "etiquetas", actual: (ruta) => ruta === "/etiquetas" },
+  { href: "/videos", etiqueta: "Corregir videos", pantalla: "videos", actual: (ruta) => ruta === "/videos" },
+];
 
 function rutaActual(): string {
   return window.location.pathname.replace(/\/$/, "") || "/";
@@ -169,20 +186,23 @@ export function App() {
         </a>
         <div className={`menu-nav${menuNav ? " abierto" : ""}`}>
           <button type="button" className="velo" aria-label="Cerrar menú" onClick={() => setMenuNav(false)} />
-          <nav className="panel-nav" onClick={() => setMenuNav(false)}>
-            <a href="/productos" aria-current={ruta === "/productos" ? "page" : undefined}>Productos</a>
-            <a href="/proveedores" aria-current={ruta.startsWith("/proveedor") ? "page" : undefined}>Proveedores</a>
-            <a href="/gastos" aria-current={ruta === "/gastos" ? "page" : undefined}>Gastos</a>
-            <a href="/devolver" aria-current={ruta === "/devolver" ? "page" : undefined}>Devoluciones</a>
-            <a href="/facturas" aria-current={ruta === "/facturas" ? "page" : undefined}>Facturas</a>
-            <a href="/estadisticas" aria-current={ruta === "/estadisticas" ? "page" : undefined}>Estadísticas</a>
-            <a href="/parametrias" aria-current={ruta === "/parametrias" ? "page" : undefined}>Parametrías</a>
-            <a href="/tiendanube" aria-current={ruta === "/tiendanube" ? "page" : undefined}>Tienda Nube</a>
-            <a href="/mercadolibre" aria-current={ruta === "/mercadolibre" ? "page" : undefined}>Mercado Libre</a>
-            <a href="/stock" aria-current={ruta === "/stock" ? "page" : undefined}>Stock</a>
-            <a href="/verificar" aria-current={ruta === "/verificar" ? "page" : undefined}>Verificar</a>
-            <a href="/etiquetas" aria-current={ruta === "/etiquetas" ? "page" : undefined}>Recortar etiquetas</a>
-            <a href="/videos" aria-current={ruta === "/videos" ? "page" : undefined}>Corregir videos</a>
+          <nav className="panel-nav" aria-label="Pantallas">
+            <div className="panel-nav-cabecera">
+              <button type="button" className="marca-panel" onClick={() => setMenuNav(false)}>Alpodox</button>
+              <button type="button" className="texto icono" aria-label="Cerrar menú" onClick={() => setMenuNav(false)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12 19 6.4 17.6 5 12 10.6 6.4 5z" />
+                </svg>
+              </button>
+            </div>
+            <div className="panel-nav-lista" onClick={() => setMenuNav(false)}>
+              {DESTINOS_NAV.map((destino) => (
+                <a key={destino.href} href={destino.href} aria-current={destino.actual(ruta) ? "page" : undefined}>
+                  <IconoNav pantalla={destino.pantalla} />
+                  {destino.etiqueta}
+                </a>
+              ))}
+            </div>
           </nav>
         </div>
         <a className="nav-pc" href="/productos" aria-current={ruta === "/productos" ? "page" : undefined}>Productos</a>

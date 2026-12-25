@@ -1,11 +1,25 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   obtenerMercadolibre,
   obtenerPublicacionesMl,
   type CuentaMl,
   type LecturaMercadolibre,
   type LecturaPublicacionesMl,
+  type PublicacionLeidaMl,
 } from "../api";
+import { CabeceraOrden } from "../components/CabeceraOrden";
+import { NumeroCopiable } from "../components/NumeroCopiable";
+import { ordenarFilas } from "../ordenar";
+import { useOrden } from "../useOrden";
+
+function valorPublicacionMl(fila: PublicacionLeidaMl, campo: string): unknown {
+  if (campo === "titulo") return fila.titulo;
+  if (campo === "numero") return fila.id;
+  if (campo === "logistica") return fila.full ? "Full" : fila.logistica;
+  if (campo === "stock") return fila.full ? (fila.stockFull ?? fila.stock) : fila.stock;
+  if (campo === "enAlpodox") return fila.enAlpodox ? (fila.productoNombre ?? "Sí") : "No está cargada";
+  return null;
+}
 
 const CUENTAS: CuentaMl[] = ["Alpodox", "ALP"];
 
@@ -16,6 +30,11 @@ export function Mercadolibre() {
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(true);
   const [leyendo, setLeyendo] = useState(false);
+  const { orden, alternar } = useOrden();
+  const publicacionesOrdenadas = useMemo(
+    () => ordenarFilas(publicaciones?.publicaciones ?? [], orden, valorPublicacionMl),
+    [publicaciones, orden],
+  );
 
   useEffect(() => {
     obtenerMercadolibre()
@@ -113,20 +132,20 @@ export function Mercadolibre() {
                 <table>
                   <thead>
                     <tr>
-                      <th>Publicación</th>
-                      <th>Número</th>
-                      <th>Logística</th>
-                      <th>Stock</th>
-                      <th>En Alpodox</th>
+                      <CabeceraOrden campo="titulo" orden={orden} onOrden={alternar}>Publicación</CabeceraOrden>
+                      <CabeceraOrden campo="numero" orden={orden} onOrden={alternar}>Número</CabeceraOrden>
+                      <CabeceraOrden campo="logistica" orden={orden} onOrden={alternar}>Logística</CabeceraOrden>
+                      <CabeceraOrden campo="stock" orden={orden} onOrden={alternar}>Stock</CabeceraOrden>
+                      <CabeceraOrden campo="enAlpodox" orden={orden} onOrden={alternar}>En Alpodox</CabeceraOrden>
                     </tr>
                   </thead>
                   <tbody>
-                    {publicaciones.publicaciones.map((fila) => (
+                    {publicacionesOrdenadas.map((fila) => (
                       <tr key={fila.id}>
                         <td>
                           {fila.permalink ? <a href={fila.permalink} target="_blank" rel="noreferrer">{fila.titulo}</a> : fila.titulo}
                         </td>
-                        <td>{fila.id}</td>
+                        <td><NumeroCopiable numero={fila.id} /></td>
                         <td>{fila.full ? "Full" : fila.logistica}</td>
                         <td>{fila.full ? (fila.stockFull ?? fila.stock ?? "—") : (fila.stock ?? "—")}</td>
                         <td>

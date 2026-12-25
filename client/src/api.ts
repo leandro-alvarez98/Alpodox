@@ -441,12 +441,14 @@ export async function obtenerEstadisticas(filtro: { desde: string; hasta: string
   };
 }
 
-export async function obtenerDashboard(opciones: { pagina?: number; nombre?: string; numero?: string; proveedor?: string } = {}): Promise<ResumenDashboard> {
+export async function obtenerDashboard(opciones: { pagina?: number; nombre?: string; numero?: string; proveedor?: string; orden?: string; dir?: string } = {}): Promise<ResumenDashboard> {
   const query = new URLSearchParams({
     pagina: String(opciones.pagina && opciones.pagina > 0 ? opciones.pagina : 1),
     nombre: opciones.nombre ?? "",
     numero: opciones.numero ?? "",
     proveedor: opciones.proveedor ?? "",
+    orden: opciones.orden ?? "",
+    dir: opciones.dir ?? "",
   });
   const respuesta = await pedir(`/api/dashboard?${query}`);
   if (!respuesta.ok) throw new Error("No se pudo leer el tablero.");
@@ -1325,6 +1327,7 @@ export async function obtenerPublicacionesMl(cuenta: CuentaMl): Promise<LecturaP
 export type FilaInventario = {
   productoId: string;
   nombre: string;
+  imagen: string | null;
   origen: string;
   publicacionesAlpodox: number;
   publicacionesAlp: number;

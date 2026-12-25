@@ -59,6 +59,8 @@ Grillas navegables (ej. Dashboard): no reemplazar acciones de fila solo por ir a
 ## Checklist
 
 1. ¿`.tabla-wrap` o `.grilla`? → patrón de scroll A, B o C.
-2. ¿Filas con `id` persistido? → columna Editar + Eliminar.
-3. ¿Existen PATCH/DELETE (o actualización equivalente)? → implementar servidor + `api.ts`.
-4. ¿Modal de edición con `modal-contenido` y `.grilla`?
+2. ¿El scroll vertical de la grilla vive en `.tabla-wrap` (altura acotada + `overflow: auto`) para que la cabecera sticky no se pierda?
+3. ¿Cabeceras ordenables (`CabeceraOrden`) y, si hay tarjetas en el celular, `OrdenMovil`?
+4. ¿Filas con `id` persistido? → columna Editar + Eliminar.
+5. ¿Existen PATCH/DELETE (o actualización equivalente)? → implementar servidor + `api.ts`.
+6. ¿Modal de edición con `modal-contenido` y `.grilla`?

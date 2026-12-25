@@ -126,6 +126,28 @@ async function enviarApi(storeId: string, token: string, ruta: string, cuerpo: u
   return json;
 }
 
+async function actualizarApi(storeId: string, token: string, ruta: string, cuerpo: unknown, intento = 0): Promise<unknown> {
+  const respuesta = await fetch(`https://api.tiendanube.com/${API_VERSION}/${storeId}${ruta}`, {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "User-Agent": USER_AGENT,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(cuerpo),
+  });
+  if (respuesta.status === 429 && intento < 4) {
+    const reset = Number(respuesta.headers.get("x-rate-limit-reset") ?? 1000);
+    await esperar(Number.isFinite(reset) && reset > 0 ? reset : 1000);
+    return actualizarApi(storeId, token, ruta, cuerpo, intento + 1);
+  }
+  const json = await respuesta.json().catch(() => null) as { description?: string; message?: string } | null;
+  if (!respuesta.ok) {
+    throw new Error(json?.description || json?.message || `Tienda Nube respondió ${respuesta.status} al actualizar ${ruta}.`);
+  }
+  return json;
+}
+
 export async function conexionActual(): Promise<(ConexionTiendanube & { accessToken: string }) | null> {
   const [fila] = await sql<{ storeId: string; accessToken: string; scope: string; conectadoEn: Date | string }[]>`
     SELECT store_id, access_token, scope, conectado_en
@@ -335,29 +357,152 @@ export async function leerFichaTienda(productId: string, variantId: string): Pro
   };
 }
 
-export async function crearProductoTienda(input: {
+export type AltaProductoTienda = {
   titulo: string;
   descripcion: string;
   precio: number;
-  imagenUrl: string;
-}): Promise<{ productId: string; variantId: string }> {
+  imagenes: string[];
+  marca?: string | null;
+  sku?: string | null;
+  pesoKg?: string | null;
+  altoCm?: string | null;
+  anchoCm?: string | null;
+  profundidadCm?: string | null;
+};
+
+function varianteDeAlta(input: AltaProductoTienda): Record<string, unknown> {
+  const variante: Record<string, unknown> = {
+    price: input.precio.toFixed(2),
+    stock_management: true,
+    stock: 0,
+  };
+  if (input.sku) variante.sku = input.sku;
+  if (input.pesoKg) variante.weight = input.pesoKg;
+  if (input.altoCm) variante.height = input.altoCm;
+  if (input.anchoCm) variante.width = input.anchoCm;
+  if (input.profundidadCm) variante.depth = input.profundidadCm;
+  return variante;
+}
+
+function imagenJpgSiFalla(url: string): string | null {
+  if (/\.webp($|\?)/i.test(url)) return url.replace(/\.webp(?=$|\?)/i, ".jpg");
+  return null;
+}
+
+function urlFaltante(mensaje: string): string | null {
+  const match = mensaje.match(/Remote image not found:\s+(\S+)/i);
+  return match?.[1] ?? null;
+}
+
+export async function crearProductoTienda(input: AltaProductoTienda): Promise<{ productId: string; variantId: string }> {
   const conexion = await conexionActual();
   if (!conexion) throw new Error("Todavía no hay una tienda conectada.");
-  const creado = await enviarApi(conexion.storeId, conexion.accessToken, "/products", {
-    name: { es: input.titulo },
-    description: { es: input.descripcion },
-    published: true,
-    images: [{ src: input.imagenUrl }],
-    variants: [{
-      price: input.precio.toFixed(2),
-      stock_management: true,
-      stock: 0,
-    }],
-  }) as ProductoApi;
+  let imagenes = input.imagenes.filter(Boolean);
+  if (imagenes.length === 0) throw new Error("No hay fotos para publicar en Tienda Nube.");
+  let creado: ProductoApi | null = null;
+  for (let intento = 0; intento < imagenes.length + 2; intento += 1) {
+    const cuerpo: Record<string, unknown> = {
+      name: { es: input.titulo },
+      description: { es: input.descripcion },
+      published: true,
+      images: imagenes.slice(0, 9).map((src) => ({ src })),
+      variants: [varianteDeAlta(input)],
+    };
+    if (input.marca) cuerpo.brand = input.marca;
+    try {
+      creado = await enviarApi(conexion.storeId, conexion.accessToken, "/products", cuerpo) as ProductoApi;
+      break;
+    } catch (error) {
+      const mensaje = error instanceof Error ? error.message : "";
+      const faltante = urlFaltante(mensaje);
+      if (!faltante) throw error;
+      const jpg = imagenJpgSiFalla(faltante);
+      imagenes = imagenes.flatMap((src) => {
+        if (src !== faltante) return [src];
+        return jpg && jpg !== src ? [jpg] : [];
+      });
+      if (imagenes.length === 0) throw new Error("No hay fotos para publicar en Tienda Nube.");
+    }
+  }
+  if (!creado) throw new Error("Tienda Nube no pudo tomar las fotos de Mercado Libre.");
   const productId = String(creado.id ?? "");
   const variantId = String(creado.variants?.[0]?.id ?? "");
   if (!productId || !variantId) throw new Error("Tienda Nube no devolvió la publicación creada.");
+  for (const src of imagenes.slice(9)) {
+    try {
+      await enviarApi(conexion.storeId, conexion.accessToken, `/products/${productId}/images`, { src });
+    } catch {
+      const jpg = imagenJpgSiFalla(src);
+      if (!jpg) continue;
+      try {
+        await enviarApi(conexion.storeId, conexion.accessToken, `/products/${productId}/images`, { src: jpg });
+      } catch {
+        // Una foto rota no puede frenar el resto de la ficha.
+      }
+    }
+  }
   return { productId, variantId };
+}
+
+export async function listarImagenesTienda(productId: string): Promise<{ id: string; src: string }[]> {
+  const conexion = await conexionActual();
+  if (!conexion) throw new Error("Todavía no hay una tienda conectada.");
+  const filas = await pedirApi(conexion.storeId, conexion.accessToken, `/products/${productId}/images`) as { id?: unknown; src?: unknown }[];
+  return (Array.isArray(filas) ? filas : []).map((fila) => ({
+    id: String(fila.id ?? ""),
+    src: String(fila.src ?? ""),
+  })).filter((fila) => fila.id);
+}
+
+export async function completarFichaTienda(input: {
+  productId: string;
+  variantId: string;
+  descripcion: string;
+  imagenes: string[];
+  marca?: string | null;
+  sku?: string | null;
+  pesoKg?: string | null;
+  altoCm?: string | null;
+  anchoCm?: string | null;
+  profundidadCm?: string | null;
+}): Promise<void> {
+  const conexion = await conexionActual();
+  if (!conexion) throw new Error("Todavía no hay una tienda conectada.");
+  const cuerpo: Record<string, unknown> = {
+    description: { es: input.descripcion },
+  };
+  if (input.marca) cuerpo.brand = input.marca;
+  await actualizarApi(conexion.storeId, conexion.accessToken, `/products/${input.productId}`, cuerpo);
+  const actuales = await listarImagenesTienda(input.productId);
+  if (actuales.length <= 1) {
+    for (const src of input.imagenes.filter(Boolean)) {
+      try {
+        await enviarApi(conexion.storeId, conexion.accessToken, `/products/${input.productId}/images`, { src });
+      } catch {
+        const jpg = imagenJpgSiFalla(src);
+        if (!jpg) continue;
+        try {
+          await enviarApi(conexion.storeId, conexion.accessToken, `/products/${input.productId}/images`, { src: jpg });
+        } catch {
+          // Una foto rota no puede frenar el resto de la ficha.
+        }
+      }
+    }
+  }
+  const variante: Record<string, unknown> = {};
+  if (input.sku) variante.sku = input.sku;
+  if (input.pesoKg) variante.weight = input.pesoKg;
+  if (input.altoCm) variante.height = input.altoCm;
+  if (input.anchoCm) variante.width = input.anchoCm;
+  if (input.profundidadCm) variante.depth = input.profundidadCm;
+  if (Object.keys(variante).length > 0) {
+    await actualizarApi(
+      conexion.storeId,
+      conexion.accessToken,
+      `/products/${input.productId}/variants/${input.variantId}`,
+      variante,
+    );
+  }
 }
 
 type PedidoVentaTienda = {

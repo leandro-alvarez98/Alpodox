@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { abrirCuadro } from "../abrirCuadro";
 import { IconoEditar, IconoEliminar } from "../components/AccionesFila";
+import { CabeceraOrden } from "../components/CabeceraOrden";
 import { ModalDevoluciones } from "../components/ModalDevoluciones";
+import { OrdenMovil } from "../components/OrdenMovil";
 import { SelectorCatalogo } from "../components/SelectorCatalogo";
+import { ordenarFilas } from "../ordenar";
+import { useOrden } from "../useOrden";
 import {
   actualizarGasto,
   crearGasto,
@@ -41,6 +45,29 @@ function dia(fecha: string): string {
 
 const vacio = { fecha: hoy(), categoria: "", descripcion: "", cantidad: "1", precio: "", pagadoPor: "Alpodox" };
 
+const CAMPOS_GASTOS = [
+  { id: "fecha", etiqueta: "Fecha" },
+  { id: "categoria", etiqueta: "Categoría" },
+  { id: "descripcion", etiqueta: "Descripción" },
+  { id: "cantidad", etiqueta: "Cantidad" },
+  { id: "precio", etiqueta: "Precio unidad" },
+  { id: "pagadoPor", etiqueta: "Pagado por" },
+  { id: "total", etiqueta: "Total" },
+  { id: "aDevolver", etiqueta: "A devolver" },
+];
+
+function valorGasto(gasto: Gasto, campo: string): unknown {
+  if (campo === "fecha") return gasto.fecha;
+  if (campo === "categoria") return gasto.categoria;
+  if (campo === "descripcion") return gasto.descripcion;
+  if (campo === "cantidad") return gasto.cantidad;
+  if (campo === "precio") return gasto.precio;
+  if (campo === "pagadoPor") return gasto.pagadoPor;
+  if (campo === "total") return gasto.total;
+  if (campo === "aDevolver") return generaDeuda(gasto) ? pendienteDevolver(gasto) : null;
+  return null;
+}
+
 function totalPorPagador(lista: Gasto[], pagador: string): number {
   const clave = pagador.trim().toLowerCase();
   return lista.filter((gasto) => gasto.pagadoPor.trim().toLowerCase() === clave).reduce((suma, gasto) => suma + gasto.total, 0);
@@ -76,6 +103,7 @@ export function Gastos() {
   const [texto, setTexto] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const [devolucion, setDevolucion] = useState<Gasto | null>(null);
+  const { orden, setOrden, alternar } = useOrden();
 
   function aplicarResumen(res: { gastos: Gasto[]; recuperadoVentas: number }) {
     setGastos(res.gastos);
@@ -142,6 +170,7 @@ export function Gastos() {
       return true;
     });
   }, [gastos, proveedor, categoria, texto]);
+  const ordenadas = useMemo(() => ordenarFilas(visibles, orden, valorGasto), [visibles, orden]);
 
   const hayFiltros = Boolean(proveedor || categoria || texto.trim());
 
@@ -264,19 +293,19 @@ export function Gastos() {
           <table>
             <thead>
               <tr>
-                <th>Fecha</th>
-                <th>Categoría</th>
-                <th>Descripción</th>
-                <th>Cantidad</th>
-                <th>Precio unidad</th>
-                <th>Pagado por</th>
-                <th>Total</th>
-                <th className="solo-escritorio">A devolver</th>
+                <CabeceraOrden campo="fecha" orden={orden} onOrden={alternar}>Fecha</CabeceraOrden>
+                <CabeceraOrden campo="categoria" orden={orden} onOrden={alternar}>Categoría</CabeceraOrden>
+                <CabeceraOrden campo="descripcion" orden={orden} onOrden={alternar}>Descripción</CabeceraOrden>
+                <CabeceraOrden campo="cantidad" orden={orden} onOrden={alternar}>Cantidad</CabeceraOrden>
+                <CabeceraOrden campo="precio" orden={orden} onOrden={alternar}>Precio unidad</CabeceraOrden>
+                <CabeceraOrden campo="pagadoPor" orden={orden} onOrden={alternar}>Pagado por</CabeceraOrden>
+                <CabeceraOrden campo="total" orden={orden} onOrden={alternar}>Total</CabeceraOrden>
+                <CabeceraOrden campo="aDevolver" orden={orden} onOrden={alternar} className="solo-escritorio">A devolver</CabeceraOrden>
                 <th></th>
               </tr>
             </thead>
             <tbody>
-              {visibles.map((gasto) => {
+              {ordenadas.map((gasto) => {
                 const personal = generaDeuda(gasto);
                 return (
                 <tr
@@ -330,8 +359,9 @@ export function Gastos() {
             </tbody>
           </table>
         </div>
+        <OrdenMovil campos={CAMPOS_GASTOS} orden={orden} onCambiar={setOrden} />
         <div className="tarjetas-registros">
-          {visibles.map((gasto) => {
+          {ordenadas.map((gasto) => {
             const personal = generaDeuda(gasto);
             return (
               <article

@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { abrirCuadro } from "../abrirCuadro";
 import { achicarImagen } from "../achicarImagen";
 import { AccionesFila } from "../components/AccionesFila";
+import { CabeceraOrden } from "../components/CabeceraOrden";
+import { NumeroCopiable } from "../components/NumeroCopiable";
+import { OrdenMovil } from "../components/OrdenMovil";
 import { PublicacionTienda } from "../components/PublicacionTienda";
 import { TituloPublicacion } from "../components/TituloPublicacion";
 import { EstadoPublicacion } from "../components/EstadoPublicacion";
@@ -37,6 +40,26 @@ import {
   type PublicacionForm,
   type PublicacionTiendaDetalle,
 } from "../api";
+import { ordenarFilas, type EstadoOrden } from "../ordenar";
+import { CAMPOS_PUBLICACION, valorOrdenPublicacion } from "../ordenarPublicaciones";
+import { useOrden } from "../useOrden";
+
+const CAMPOS_GASTOS_FAB = [
+  { id: "fecha", etiqueta: "Fecha" },
+  { id: "concepto", etiqueta: "Concepto" },
+  { id: "cantidad", etiqueta: "Cantidad" },
+  { id: "total", etiqueta: "Total" },
+  { id: "costoPorUnidad", etiqueta: "Costo por unidad" },
+];
+
+function valorGastoFab(fila: GastoFabricacion, campo: string): unknown {
+  if (campo === "fecha") return fila.fecha;
+  if (campo === "concepto") return fila.concepto;
+  if (campo === "cantidad") return fila.cantidad;
+  if (campo === "total") return fila.costoTotal;
+  if (campo === "costoPorUnidad") return fila.costoPorUnidad;
+  return null;
+}
 
 function dia(fecha: string): string {
   const [anio, mes, diaMes] = fecha.split("-");
@@ -58,10 +81,14 @@ function publicacionAForm(fila: FilaPublicacionDetalle): PublicacionForm {
 
 function TablaPublicaciones({
   filas,
+  orden,
+  onOrden,
   onEditar,
   onEliminar,
 }: {
   filas: FilaPublicacionDetalle[];
+  orden: EstadoOrden;
+  onOrden: (campo: string) => void;
   onEditar: (fila: FilaPublicacionDetalle) => void;
   onEliminar: (fila: FilaPublicacionDetalle) => void;
 }) {
@@ -83,17 +110,17 @@ function TablaPublicaciones({
         </colgroup>
         <thead>
           <tr>
-            <th>Número</th>
-            <th className="col-oculta-800">Título</th>
-            <th>Estado</th>
-            <th>Pack venta</th>
-            <th>Precio publicado</th>
-            <th>Stock</th>
-            <th>Vendido</th>
-            <th>Total recibido</th>
-            <th>Ganancia</th>
-            <th>Ganancia / costo</th>
-            <th></th>
+                <CabeceraOrden campo="numero" orden={orden} onOrden={onOrden}>Número</CabeceraOrden>
+                <CabeceraOrden campo="titulo" orden={orden} onOrden={onOrden} className="col-oculta-800">Título</CabeceraOrden>
+                <CabeceraOrden campo="estado" orden={orden} onOrden={onOrden}>Estado</CabeceraOrden>
+                <CabeceraOrden campo="pack" orden={orden} onOrden={onOrden}>Pack venta</CabeceraOrden>
+                <CabeceraOrden campo="precio" orden={orden} onOrden={onOrden}>Precio publicado</CabeceraOrden>
+                <CabeceraOrden campo="stock" orden={orden} onOrden={onOrden}>Stock</CabeceraOrden>
+                <CabeceraOrden campo="vendido" orden={orden} onOrden={onOrden}>Vendido</CabeceraOrden>
+                <CabeceraOrden campo="recibido" orden={orden} onOrden={onOrden}>Total recibido</CabeceraOrden>
+                <CabeceraOrden campo="ganancia" orden={orden} onOrden={onOrden}>Ganancia</CabeceraOrden>
+                <CabeceraOrden campo="relacion" orden={orden} onOrden={onOrden}>Ganancia / costo</CabeceraOrden>
+                <th></th>
           </tr>
         </thead>
         <tbody>
@@ -104,7 +131,7 @@ function TablaPublicaciones({
           )}
           {filas.map((fila) => (
             <tr key={fila.id}>
-              <td>{fila.numeroPublicacion ?? "—"}</td>
+              <td><NumeroCopiable numero={fila.numeroPublicacion} /></td>
               <td className="celda-titulo col-oculta-800"><TituloPublicacion fila={fila} /></td>
               <td><EstadoPublicacion fila={fila} /></td>
               <td>{packDeAviso(fila)}</td>
@@ -125,45 +152,10 @@ function TablaPublicaciones({
   );
 }
 
-function copiarTexto(valor: string, alCopiar: () => void) {
-  const respaldo = () => {
-    const area = document.createElement("textarea");
-    area.value = valor;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.left = "-9999px";
-    document.body.appendChild(area);
-    area.select();
-    const ok = document.execCommand("copy");
-    area.remove();
-    return ok;
-  };
-  void navigator.clipboard.writeText(valor).then(alCopiar).catch(() => {
-    if (respaldo()) alCopiar();
-  });
-}
-
 function clasePastilla(valor: number): string {
   if (valor > 0) return "pastilla-positiva";
   if (valor < 0) return "pastilla-negativa";
   return "pastilla-neutra";
-}
-
-function NumeroCopiable({ numero }: { numero: string | null }) {
-  const [aviso, setAviso] = useState("");
-  if (!numero) return "—";
-  return (
-    <button
-      type="button"
-      className="copiable"
-      onClick={() => copiarTexto(numero, () => {
-        setAviso("Copiado");
-        window.setTimeout(() => setAviso(""), 1500);
-      })}
-    >
-      {aviso || numero}
-    </button>
-  );
 }
 
 function Campos({ filas }: { filas: { etiqueta: string; valor: ReactNode; clase?: string }[] }) {
@@ -291,6 +283,8 @@ export function FabricacionProducto({ id }: { id: string }) {
   const dialogPublicacion = useRef<HTMLDialogElement>(null);
   const dialogListaPublicaciones = useRef<HTMLDialogElement>(null);
   const dialogGasto = useRef<HTMLDialogElement>(null);
+  const ordenGastos = useOrden();
+  const ordenPublicaciones = useOrden();
 
   const recargar = useCallback(() => {
     obtenerFabricacion(id)
@@ -320,6 +314,15 @@ export function FabricacionProducto({ id }: { id: string }) {
     [publicaciones],
   );
   const publicacionesAlp = useMemo(() => publicaciones.filter((fila) => cuentaDe(fila) === "ALP"), [publicaciones]);
+  const gastosOrdenados = useMemo(
+    () => ordenarFilas(datos?.gastos ?? [], ordenGastos.orden, valorGastoFab),
+    [datos, ordenGastos.orden],
+  );
+  const publicacionesVista = cuentaVista === "Alpodox" ? publicacionesAlpodox : publicacionesAlp;
+  const publicacionesOrdenadas = useMemo(
+    () => ordenarFilas(publicacionesVista, ordenPublicaciones.orden, valorOrdenPublicacion),
+    [publicacionesVista, ordenPublicaciones.orden],
+  );
 
   async function enviarPublicacion(evento: FormEvent) {
     evento.preventDefault();
@@ -577,11 +580,11 @@ export function FabricacionProducto({ id }: { id: string }) {
             <table>
               <thead>
                 <tr>
-                  <th>Fecha</th>
-                  <th>Concepto</th>
-                  <th>Cantidad</th>
-                  <th>Total</th>
-                  <th>Costo por unidad</th>
+                  <CabeceraOrden campo="fecha" orden={ordenGastos.orden} onOrden={ordenGastos.alternar}>Fecha</CabeceraOrden>
+                  <CabeceraOrden campo="concepto" orden={ordenGastos.orden} onOrden={ordenGastos.alternar}>Concepto</CabeceraOrden>
+                  <CabeceraOrden campo="cantidad" orden={ordenGastos.orden} onOrden={ordenGastos.alternar}>Cantidad</CabeceraOrden>
+                  <CabeceraOrden campo="total" orden={ordenGastos.orden} onOrden={ordenGastos.alternar}>Total</CabeceraOrden>
+                  <CabeceraOrden campo="costoPorUnidad" orden={ordenGastos.orden} onOrden={ordenGastos.alternar}>Costo por unidad</CabeceraOrden>
                   <th></th>
                 </tr>
               </thead>
@@ -591,7 +594,7 @@ export function FabricacionProducto({ id }: { id: string }) {
                     <td colSpan={6}>No hay gastos de fabricación para este envase.</td>
                   </tr>
                 )}
-                {datos.gastos.map((fila) => (
+                {gastosOrdenados.map((fila) => (
                   <tr key={fila.id}>
                     <td>{dia(fila.fecha)}</td>
                     <td>{fila.concepto}</td>
@@ -614,9 +617,10 @@ export function FabricacionProducto({ id }: { id: string }) {
               </tbody>
             </table>
           </div>
+          <OrdenMovil campos={CAMPOS_GASTOS_FAB} orden={ordenGastos.orden} onCambiar={ordenGastos.setOrden} />
           <div className="tarjetas-registros">
-            {datos.gastos.length === 0 && <p>No hay gastos de fabricación para este envase.</p>}
-            {datos.gastos.map((fila) => (
+            {gastosOrdenados.length === 0 && <p>No hay gastos de fabricación para este envase.</p>}
+            {gastosOrdenados.map((fila) => (
               <article key={fila.id} className="tarjeta-registro">
                 <div className="tarjeta-columnas">
                   <Campos
@@ -667,7 +671,9 @@ export function FabricacionProducto({ id }: { id: string }) {
             <PublicacionTienda publicacion={tienda} cargando={!tiendaLista} error={errorTienda} />
           ) : (
             <TablaPublicaciones
-              filas={cuentaVista === "Alpodox" ? publicacionesAlpodox : publicacionesAlp}
+              filas={publicacionesOrdenadas}
+              orden={ordenPublicaciones.orden}
+              onOrden={ordenPublicaciones.alternar}
               onEditar={abrirEditarPublicacion}
               onEliminar={(fila) => void pedirEliminarPublicacion(fila)}
             />
@@ -705,11 +711,14 @@ export function FabricacionProducto({ id }: { id: string }) {
           {cuentaVista === "Tienda Nube" ? (
             <PublicacionTienda publicacion={tienda} cargando={!tiendaLista} error={errorTienda} />
           ) : (
-            <TarjetasPublicaciones
-              filas={cuentaVista === "Alpodox" ? publicacionesAlpodox : publicacionesAlp}
-              onEditar={abrirEditarPublicacion}
-              onEliminar={(fila) => void pedirEliminarPublicacion(fila)}
-            />
+            <>
+              <OrdenMovil campos={CAMPOS_PUBLICACION} orden={ordenPublicaciones.orden} onCambiar={ordenPublicaciones.setOrden} />
+              <TarjetasPublicaciones
+                filas={publicacionesOrdenadas}
+                onEditar={abrirEditarPublicacion}
+                onEliminar={(fila) => void pedirEliminarPublicacion(fila)}
+              />
+            </>
           )}
         </div>
       </dialog>

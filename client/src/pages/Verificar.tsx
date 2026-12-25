@@ -1,5 +1,29 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { cantidad, obtenerVerificacion, type FilaVerificacion } from "../api";
+import { CabeceraOrden } from "../components/CabeceraOrden";
+import { OrdenMovil } from "../components/OrdenMovil";
+import { ordenarFilas } from "../ordenar";
+import { useOrden } from "../useOrden";
+
+const CAMPOS_VERIFICAR = [
+  { id: "nombre", etiqueta: "Producto" },
+  { id: "comprado", etiqueta: "Comprado" },
+  { id: "stock", etiqueta: "Stock" },
+  { id: "vendido", etiqueta: "Vendido" },
+  { id: "stockMasVendido", etiqueta: "Stock + vendido" },
+  { id: "diferencia", etiqueta: "Diferencia" },
+];
+
+function valorVerificar(fila: FilaVerificacion, campo: string): unknown {
+  if (campo === "nombre") return fila.nombre;
+  if (campo === "comprado") return fila.comprado;
+  if (fila.motivo) return null;
+  if (campo === "stock") return fila.stockUnidades;
+  if (campo === "vendido") return fila.vendido;
+  if (campo === "stockMasVendido") return fila.stockMasVendido;
+  if (campo === "diferencia") return fila.diferencia;
+  return null;
+}
 
 function hrefProducto(fila: FilaVerificacion): string {
   return `/producto/${fila.productoId}`;
@@ -30,6 +54,7 @@ export function Verificar() {
   const [cargando, setCargando] = useState(true);
   const [nombreBorrador, setNombreBorrador] = useState("");
   const [nombreAplicado, setNombreAplicado] = useState("");
+  const { orden, setOrden, alternar } = useOrden();
 
   function cargar() {
     setCargando(true);
@@ -53,6 +78,7 @@ export function Verificar() {
     if (!filtro) return pendientes;
     return pendientes.filter((fila) => fila.nombre.toLowerCase().includes(filtro));
   }, [pendientes, nombreAplicado]);
+  const filasOrdenadas = useMemo(() => ordenarFilas(filas, orden, valorVerificar), [filas, orden]);
 
   const noCoinciden = pendientes.filter((fila) => fila.estado === "de-mas" || fila.estado === "de-menos").length;
   const deMas = pendientes.filter((fila) => fila.estado === "de-mas").length;
@@ -114,7 +140,7 @@ export function Verificar() {
           </button>
         </div>
       </form>
-      <div className="cuerpo">
+      <div className="cuerpo cuerpo-grilla">
         {cargando && <p>Leyendo compras, stock y ventas…</p>}
         {error && <p className="error">{error}</p>}
         {!cargando && !error && productos.length === 0 && <p>Todavía no hay productos comprados.</p>}
@@ -129,22 +155,22 @@ export function Verificar() {
             </button>
           </p>
         )}
-        {filas.length > 0 && (
+        {filasOrdenadas.length > 0 && (
           <>
             <div className="tabla-wrap tabla-ajusta solo-escritorio">
               <table>
                 <thead>
                   <tr>
-                    <th>Producto</th>
-                    <th>Comprado</th>
-                    <th>Stock</th>
-                    <th>Vendido</th>
-                    <th>Stock + vendido</th>
-                    <th>Diferencia</th>
+                    <CabeceraOrden campo="nombre" orden={orden} onOrden={alternar}>Producto</CabeceraOrden>
+                    <CabeceraOrden campo="comprado" orden={orden} onOrden={alternar}>Comprado</CabeceraOrden>
+                    <CabeceraOrden campo="stock" orden={orden} onOrden={alternar}>Stock</CabeceraOrden>
+                    <CabeceraOrden campo="vendido" orden={orden} onOrden={alternar}>Vendido</CabeceraOrden>
+                    <CabeceraOrden campo="stockMasVendido" orden={orden} onOrden={alternar}>Stock + vendido</CabeceraOrden>
+                    <CabeceraOrden campo="diferencia" orden={orden} onOrden={alternar}>Diferencia</CabeceraOrden>
                   </tr>
                 </thead>
                 <tbody>
-                  {filas.map((fila) => (
+                  {filasOrdenadas.map((fila) => (
                     <tr
                       key={fila.productoId}
                       className="fila-click"
@@ -161,8 +187,9 @@ export function Verificar() {
                 </tbody>
               </table>
             </div>
+            <OrdenMovil campos={CAMPOS_VERIFICAR} orden={orden} onCambiar={setOrden} />
             <div className="tarjetas-registros">
-              {filas.map((fila) => (
+              {filasOrdenadas.map((fila) => (
                 <article
                   key={fila.productoId}
                   className="tarjeta-registro fila-click"

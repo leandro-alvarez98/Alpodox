@@ -1,4 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { CabeceraOrden } from "./CabeceraOrden";
+import { OrdenMovil } from "./OrdenMovil";
+import { ordenarFilas } from "../ordenar";
+import { useOrden } from "../useOrden";
 import {
   actualizarDevolucion,
   crearDevolucion,
@@ -21,6 +25,19 @@ function dia(fecha: string): string {
 
 const vacio = { fecha: "", monto: "", nota: "" };
 
+const CAMPOS_DEVOLUCION = [
+  { id: "fecha", etiqueta: "Fecha" },
+  { id: "monto", etiqueta: "Monto" },
+  { id: "nota", etiqueta: "Nota" },
+];
+
+function valorDevolucion(fila: Devolucion, campo: string): unknown {
+  if (campo === "fecha") return fila.fecha;
+  if (campo === "monto") return fila.monto;
+  if (campo === "nota") return fila.nota;
+  return null;
+}
+
 export function ModalDevoluciones({
   gasto,
   onCerrar,
@@ -37,6 +54,8 @@ export function ModalDevoluciones({
   const [guardando, setGuardando] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const pendiente = pendienteDevolver(gasto);
+  const { orden, setOrden, alternar } = useOrden();
+  const filasOrdenadas = useMemo(() => ordenarFilas(filas, orden, valorDevolucion), [filas, orden]);
 
   useEffect(() => {
     abrirCuadro(dialog.current);
@@ -86,9 +105,9 @@ export function ModalDevoluciones({
           <table>
             <thead>
               <tr>
-                <th>Fecha</th>
-                <th>Monto</th>
-                <th>Nota</th>
+                <CabeceraOrden campo="fecha" orden={orden} onOrden={alternar}>Fecha</CabeceraOrden>
+                <CabeceraOrden campo="monto" orden={orden} onOrden={alternar}>Monto</CabeceraOrden>
+                <CabeceraOrden campo="nota" orden={orden} onOrden={alternar}>Nota</CabeceraOrden>
                 <th></th>
               </tr>
             </thead>
@@ -97,7 +116,7 @@ export function ModalDevoluciones({
                 <tr>
                   <td colSpan={4}>Todavía no hay devoluciones de este gasto.</td>
                 </tr>
-              ) : filas.map((fila) => (
+              ) : filasOrdenadas.map((fila) => (
                 <tr key={fila.id}>
                   <td>{dia(fila.fecha)}</td>
                   <td>{moneda(fila.monto)}</td>
@@ -120,10 +139,11 @@ export function ModalDevoluciones({
             </tbody>
           </table>
         </div>
+        <OrdenMovil campos={CAMPOS_DEVOLUCION} orden={orden} onCambiar={setOrden} />
         <div className="tarjetas-registros">
-          {filas.length === 0 ? (
+          {filasOrdenadas.length === 0 ? (
             <p>Todavía no hay devoluciones de este gasto.</p>
-          ) : filas.map((fila) => (
+          ) : filasOrdenadas.map((fila) => (
             <article key={fila.id} className="tarjeta-registro">
               <div className="tarjeta-columnas">
                 <dl>

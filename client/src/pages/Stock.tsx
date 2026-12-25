@@ -1,5 +1,41 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { cantidad, obtenerInventario, type FilaInventario } from "../api";
+import { CabeceraOrden } from "../components/CabeceraOrden";
+import { OrdenMovil } from "../components/OrdenMovil";
+import { ordenarFilas } from "../ordenar";
+import { useOrden } from "../useOrden";
+
+const CAMPOS_STOCK = [
+  { id: "nombre", etiqueta: "Producto" },
+  { id: "alpodox", etiqueta: "Alpodox" },
+  { id: "alp", etiqueta: "ALP" },
+  { id: "tienda", etiqueta: "Tienda Nube" },
+  { id: "total", etiqueta: "Stock total unificado" },
+];
+
+function valorStock(fila: FilaInventario, campo: string): unknown {
+  if (campo === "nombre") return fila.nombre;
+  if (campo === "alpodox") {
+    if (fila.publicacionesAlpodox === 0) return null;
+    if (fila.faltaLeerAlpodox || fila.stockAlpodox == null) return null;
+    return fila.stockAlpodox;
+  }
+  if (campo === "alp") {
+    if (fila.publicacionesAlp === 0) return null;
+    if (fila.faltaLeerAlp || fila.stockAlp == null) return null;
+    return fila.stockAlp;
+  }
+  if (campo === "tienda") {
+    if (!fila.vinculadoTienda) return null;
+    if (fila.faltaLeerTienda || fila.stockTienda == null) return null;
+    return fila.stockTienda;
+  }
+  if (campo === "total") {
+    if (fila.faltaLeerMercadoLibre || fila.faltaLeerTienda || fila.stockTotal == null) return null;
+    return fila.stockTotal;
+  }
+  return null;
+}
 
 function hrefProducto(fila: FilaInventario): string {
   return fila.origen === "fabricacion" ? `/producto/${fila.productoId}/fabricacion` : `/producto/${fila.productoId}`;
@@ -24,12 +60,54 @@ function textoTotal(fila: FilaInventario): string {
   return cantidad(fila.stockTotal);
 }
 
+function claseStock(texto: string, stock: number | null | undefined): string | undefined {
+  if (texto === "—") return "pastilla-neutra";
+  if (stock == null) return undefined;
+  if (stock > 0) return "pastilla-positiva";
+  if (stock === 0) return "pastilla-negativa";
+  return undefined;
+}
+
+function stockCanal(publicaciones: number, faltaLeer: boolean, stock: number | null): number | null {
+  if (publicaciones === 0 || faltaLeer || stock == null) return null;
+  return stock;
+}
+
+function stockTienda(fila: FilaInventario): number | null {
+  if (!fila.vinculadoTienda || fila.faltaLeerTienda || fila.stockTienda == null) return null;
+  return fila.stockTienda;
+}
+
+function stockTotal(fila: FilaInventario): number | null {
+  if (fila.faltaLeerMercadoLibre || fila.faltaLeerTienda || fila.stockTotal == null) return null;
+  return fila.stockTotal;
+}
+
+function CeldaStock({ texto, stock }: { texto: string; stock: number | null }) {
+  const clase = claseStock(texto, stock);
+  return clase ? <span className={clase}>{texto}</span> : texto;
+}
+
+function Campos({ filas }: { filas: { etiqueta: string; valor: string; clase?: string }[] }) {
+  return (
+    <dl>
+      {filas.map((fila) => (
+        <div key={fila.etiqueta}>
+          <dt>{fila.etiqueta}</dt>
+          <dd className={fila.clase}>{fila.valor}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function Stock() {
   const [productos, setProductos] = useState<FilaInventario[]>([]);
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(true);
   const [nombreBorrador, setNombreBorrador] = useState("");
   const [nombreAplicado, setNombreAplicado] = useState("");
+  const { orden, setOrden, alternar } = useOrden();
 
   function cargar() {
     setCargando(true);
@@ -49,6 +127,7 @@ export function Stock() {
     if (!filtro) return productos;
     return productos.filter((fila) => fila.nombre.toLowerCase().includes(filtro));
   }, [productos, nombreAplicado]);
+  const filasOrdenadas = useMemo(() => ordenarFilas(filas, orden, valorStock), [filas, orden]);
 
   const hayFiltroActivo = Boolean(nombreAplicado.trim());
   const hayAlgoParaLimpiar = hayFiltroActivo || Boolean(nombreBorrador.trim());
@@ -91,7 +170,7 @@ export function Stock() {
           </button>
         </div>
       </form>
-      <div className="cuerpo">
+      <div className="cuerpo cuerpo-grilla">
         {cargando && <p>Leyendo el stock…</p>}
         {error && <p className="error">{error}</p>}
         {!cargando && productos.length === 0 && <p>Todavía no hay productos.</p>}
@@ -103,65 +182,67 @@ export function Stock() {
             </button>
           </p>
         )}
-        {filas.length > 0 && (
+        {filasOrdenadas.length > 0 && (
           <>
             <div className="tabla-wrap tabla-ajusta solo-escritorio">
               <table>
                 <thead>
                   <tr>
-                    <th>Producto</th>
-                    <th>Alpodox</th>
-                    <th>ALP</th>
-                    <th>Tienda Nube</th>
-                    <th>Stock total unificado</th>
+                    <CabeceraOrden campo="nombre" orden={orden} onOrden={alternar}>Producto</CabeceraOrden>
+                    <CabeceraOrden campo="alpodox" orden={orden} onOrden={alternar}>Alpodox</CabeceraOrden>
+                    <CabeceraOrden campo="alp" orden={orden} onOrden={alternar}>ALP</CabeceraOrden>
+                    <CabeceraOrden campo="tienda" orden={orden} onOrden={alternar}>Tienda Nube</CabeceraOrden>
+                    <CabeceraOrden campo="total" orden={orden} onOrden={alternar}>Stock total unificado</CabeceraOrden>
                   </tr>
                 </thead>
                 <tbody>
-                  {filas.map((fila) => (
+                  {filasOrdenadas.map((fila) => (
                     <tr
                       key={fila.productoId}
                       className="fila-click"
                       onClick={() => { window.location.href = hrefProducto(fila); }}
                     >
                       <td>{fila.nombre}</td>
-                      <td>{textoCanal(fila.publicacionesAlpodox, fila.faltaLeerAlpodox, fila.stockAlpodox)}</td>
-                      <td>{textoCanal(fila.publicacionesAlp, fila.faltaLeerAlp, fila.stockAlp)}</td>
-                      <td>{textoTienda(fila)}</td>
-                      <td>{textoTotal(fila)}</td>
+                      <td><CeldaStock texto={textoCanal(fila.publicacionesAlpodox, fila.faltaLeerAlpodox, fila.stockAlpodox)} stock={stockCanal(fila.publicacionesAlpodox, fila.faltaLeerAlpodox, fila.stockAlpodox)} /></td>
+                      <td><CeldaStock texto={textoCanal(fila.publicacionesAlp, fila.faltaLeerAlp, fila.stockAlp)} stock={stockCanal(fila.publicacionesAlp, fila.faltaLeerAlp, fila.stockAlp)} /></td>
+                      <td><CeldaStock texto={textoTienda(fila)} stock={stockTienda(fila)} /></td>
+                      <td><CeldaStock texto={textoTotal(fila)} stock={stockTotal(fila)} /></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            <OrdenMovil campos={CAMPOS_STOCK} orden={orden} onCambiar={setOrden} />
             <div className="tarjetas-registros">
-              {filas.map((fila) => (
+              {filasOrdenadas.map((fila) => (
                 <article
                   key={fila.productoId}
-                  className="tarjeta-registro fila-click"
+                  className="tarjeta-registro con-titulo fila-click"
                   onClick={() => { window.location.href = hrefProducto(fila); }}
                 >
                   <div className="tarjeta-titulo">
                     <span>Producto</span>
                     <strong>{fila.nombre}</strong>
                   </div>
-                  <dl>
-                    <div>
-                      <dt>Alpodox</dt>
-                      <dd>{textoCanal(fila.publicacionesAlpodox, fila.faltaLeerAlpodox, fila.stockAlpodox)}</dd>
-                    </div>
-                    <div>
-                      <dt>ALP</dt>
-                      <dd>{textoCanal(fila.publicacionesAlp, fila.faltaLeerAlp, fila.stockAlp)}</dd>
-                    </div>
-                    <div>
-                      <dt>Tienda Nube</dt>
-                      <dd>{textoTienda(fila)}</dd>
-                    </div>
-                    <div>
-                      <dt>Stock total unificado</dt>
-                      <dd>{textoTotal(fila)}</dd>
-                    </div>
-                  </dl>
+                  <div className="tarjeta-columnas con-foto">
+                    <Campos
+                      filas={[
+                        { etiqueta: "Alpodox", valor: textoCanal(fila.publicacionesAlpodox, fila.faltaLeerAlpodox, fila.stockAlpodox), clase: claseStock(textoCanal(fila.publicacionesAlpodox, fila.faltaLeerAlpodox, fila.stockAlpodox), stockCanal(fila.publicacionesAlpodox, fila.faltaLeerAlpodox, fila.stockAlpodox)) },
+                        { etiqueta: "ALP", valor: textoCanal(fila.publicacionesAlp, fila.faltaLeerAlp, fila.stockAlp), clase: claseStock(textoCanal(fila.publicacionesAlp, fila.faltaLeerAlp, fila.stockAlp), stockCanal(fila.publicacionesAlp, fila.faltaLeerAlp, fila.stockAlp)) },
+                      ]}
+                    />
+                    <Campos
+                      filas={[
+                        { etiqueta: "Tienda Nube", valor: textoTienda(fila), clase: claseStock(textoTienda(fila), stockTienda(fila)) },
+                        {
+                          etiqueta: "Stock total unificado",
+                          valor: textoTotal(fila),
+                          clase: claseStock(textoTotal(fila), stockTotal(fila)),
+                        },
+                      ]}
+                    />
+                    {fila.imagen ? <img className="foto" src={`/imagenes/${fila.imagen}`} alt="" /> : <span className="sin-foto">Sin foto</span>}
+                  </div>
                 </article>
               ))}
             </div>

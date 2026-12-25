@@ -6,6 +6,7 @@ import type { CuentaMl } from "./types.js";
 export type FilaInventario = {
   productoId: string;
   nombre: string;
+  imagen: string | null;
   origen: string;
   publicacionesAlpodox: number;
   publicacionesAlp: number;
@@ -61,8 +62,8 @@ async function stocksTienda(): Promise<Map<string, number | null> | null> {
 
 export async function listarInventario(): Promise<FilaInventario[]> {
   const [productos, publicaciones, vinculos, stocksAlpodox, stocksAlp, stocksDeTienda] = await Promise.all([
-    sql<{ productoId: string; nombre: string; origen: string }[]>`
-      SELECT id AS producto_id, nombre, origen
+    sql<{ productoId: string; nombre: string; imagen: string | null; origen: string }[]>`
+      SELECT id AS producto_id, nombre, imagen, origen
       FROM productos
       WHERE eliminado = false
       ORDER BY nombre`,
@@ -128,6 +129,7 @@ export async function listarInventario(): Promise<FilaInventario[]> {
     return {
       productoId: producto.productoId,
       nombre: producto.nombre,
+      imagen: producto.imagen,
       origen: producto.origen,
       publicacionesAlpodox: alpodox.publicaciones,
       publicacionesAlp: alp.publicaciones,

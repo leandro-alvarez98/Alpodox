@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { CabeceraOrden } from "../components/CabeceraOrden";
 import { ModalDevoluciones } from "../components/ModalDevoluciones";
+import { OrdenMovil } from "../components/OrdenMovil";
+import { ordenarFilas } from "../ordenar";
+import { useOrden } from "../useOrden";
 import {
   generaDeuda,
   listarTodasDevoluciones,
@@ -19,6 +23,21 @@ function dia(fecha: string): string {
 
 type Vista = "pendiente" | "historial";
 
+const CAMPOS_HISTORIAL = [
+  { id: "fecha", etiqueta: "Fecha" },
+  { id: "gasto", etiqueta: "Gasto" },
+  { id: "monto", etiqueta: "Monto" },
+  { id: "nota", etiqueta: "Nota" },
+];
+
+function valorHistorial(fila: DevolucionConsulta, campo: string): unknown {
+  if (campo === "fecha") return fila.fecha;
+  if (campo === "gasto") return fila.descripcion;
+  if (campo === "monto") return fila.monto;
+  if (campo === "nota") return fila.nota;
+  return null;
+}
+
 export function Devolver() {
   const [gastos, setGastos] = useState<Gasto[]>([]);
   const [historial, setHistorial] = useState<DevolucionConsulta[]>([]);
@@ -26,6 +45,7 @@ export function Devolver() {
   const [persona, setPersona] = useState<string | null>(null);
   const [abierto, setAbierto] = useState<Gasto | null>(null);
   const [error, setError] = useState("");
+  const { orden, setOrden, alternar } = useOrden();
 
   function cargar() {
     return Promise.all([obtenerGastos(), listarTodasDevoluciones()])
@@ -62,6 +82,10 @@ export function Devolver() {
     if (!persona) return [];
     return historial.filter((fila) => fila.pagadoPor === persona);
   }, [historial, persona]);
+  const historialOrdenado = useMemo(
+    () => ordenarFilas(historialDeLaPersona, orden, valorHistorial),
+    [historialDeLaPersona, orden],
+  );
 
   const gastoAbierto = abierto ? gastos.find((gasto) => gasto.id === abierto.id) ?? abierto : null;
 
@@ -107,18 +131,18 @@ export function Devolver() {
                 <p className="vacio">Todavía no hay devoluciones anotadas de {persona}.</p>
               ) : (
                 <>
-                  <div className="tabla-wrap solo-escritorio">
+                  <div className="tabla-wrap acotada solo-escritorio">
                     <table>
                       <thead>
                         <tr>
-                          <th>Fecha</th>
-                          <th>Gasto</th>
-                          <th>Monto</th>
-                          <th>Nota</th>
+                          <CabeceraOrden campo="fecha" orden={orden} onOrden={alternar}>Fecha</CabeceraOrden>
+                          <CabeceraOrden campo="gasto" orden={orden} onOrden={alternar}>Gasto</CabeceraOrden>
+                          <CabeceraOrden campo="monto" orden={orden} onOrden={alternar}>Monto</CabeceraOrden>
+                          <CabeceraOrden campo="nota" orden={orden} onOrden={alternar}>Nota</CabeceraOrden>
                         </tr>
                       </thead>
                       <tbody>
-                        {historialDeLaPersona.map((fila) => (
+                        {historialOrdenado.map((fila) => (
                           <tr key={fila.id} className="fila-click" onClick={() => abrirGasto(fila.gastoId)}>
                             <td>{dia(fila.fecha)}</td>
                             <td>{fila.descripcion}</td>
@@ -129,8 +153,9 @@ export function Devolver() {
                       </tbody>
                     </table>
                   </div>
+                  <OrdenMovil campos={CAMPOS_HISTORIAL} orden={orden} onCambiar={setOrden} />
                   <div className="tarjetas-registros">
-                    {historialDeLaPersona.map((fila) => (
+                    {historialOrdenado.map((fila) => (
                       <article key={fila.id} className="tarjeta-registro con-titulo tarjeta-click" onClick={() => abrirGasto(fila.gastoId)}>
                         <div className="tarjeta-titulo">
                           <span>Gasto</span>

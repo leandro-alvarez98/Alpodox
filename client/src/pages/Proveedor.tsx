@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { abrirCuadro } from "../abrirCuadro";
 import { AccionesFila, IconoEditar, IconoEliminar } from "../components/AccionesFila";
+import { CabeceraOrden } from "../components/CabeceraOrden";
+import { OrdenMovil } from "../components/OrdenMovil";
 import { SelectorProveedor } from "../components/SelectorProveedor";
+import { ordenarFilas } from "../ordenar";
+import { useOrden } from "../useOrden";
 import {
   actualizarCompra,
   actualizarGastoFabricacion,
@@ -38,6 +42,37 @@ function dia(fecha: string): string {
 function celda(valor: number | null, comoMoneda = false): string {
   if (valor === null) return "";
   return comoMoneda ? moneda(valor) : cantidad(valor);
+}
+
+const CAMPOS_COMPRA_DIA = [
+  { id: "fecha", etiqueta: "Fecha" },
+  { id: "nombre", etiqueta: "Producto" },
+  { id: "detalle", etiqueta: "Detalle" },
+  { id: "unidadesPorPaquete", etiqueta: "Unidades x paquete" },
+  { id: "cantidadPaquetes", etiqueta: "Paquetes" },
+  { id: "costoPorPaquete", etiqueta: "Costo x paquete" },
+  { id: "costoTotal", etiqueta: "Costo total paquetes" },
+  { id: "unidadesTotales", etiqueta: "Unidades totales" },
+  { id: "costoPorUnidad", etiqueta: "Costo x unidad" },
+  { id: "paquetesPosibles", etiqueta: "Total de paquetes comprados" },
+  { id: "unidadesPorPaqueteVenta", etiqueta: "Unidades x pack venta" },
+  { id: "costoBase", etiqueta: "Costo base x pack" },
+];
+
+function valorCompraDia(fila: FilaCompraProveedor, campo: string): unknown {
+  if (campo === "fecha") return fila.fecha;
+  if (campo === "nombre") return fila.nombre;
+  if (campo === "detalle") return fila.detalle;
+  if (campo === "unidadesPorPaquete") return fila.unidadesPorPaquete;
+  if (campo === "cantidadPaquetes") return fila.cantidadPaquetes;
+  if (campo === "costoPorPaquete") return fila.costoPorPaquete;
+  if (campo === "costoTotal") return fila.costoTotal;
+  if (campo === "unidadesTotales") return fila.unidadesTotales;
+  if (campo === "costoPorUnidad") return fila.costoPorUnidad;
+  if (campo === "paquetesPosibles") return fila.paquetesPosibles;
+  if (campo === "unidadesPorPaqueteVenta") return fila.unidadesPorPaqueteVenta;
+  if (campo === "costoBase") return fila.costoBase;
+  return null;
 }
 
 export function Proveedor({ nombre }: { nombre: string }) {
@@ -270,6 +305,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
   const [editandoGasto, setEditandoGasto] = useState<FilaCompraProveedor | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const dialogProducto = useRef<HTMLDialogElement>(null);
+  const { orden, setOrden, alternar } = useOrden();
 
   const aplicar = useCallback((vista: VistaProveedor) => {
     setDatos(vista);
@@ -455,6 +491,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
   if (!datos) return null;
 
   const bloque = datos.bloques.find((item) => item.fecha === fecha);
+  const filasOrdenadas = ordenarFilas(bloque?.filas ?? [], orden, valorCompraDia);
   const elegido = catalogo.find((item) => item.id === productoId);
   const volver = `/proveedor/${encodeURIComponent(datos.proveedor)}`;
 
@@ -522,23 +559,23 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
         <table>
           <thead>
             <tr>
-              <th>Fecha</th>
-              <th>Producto</th>
-              <th>Detalle</th>
-              <th>Unidades x paquete</th>
-              <th>Paquetes</th>
-              <th>Costo x paquete</th>
-              <th>Costo total paquetes</th>
-              <th>Unidades totales</th>
-              <th>Costo x unidad</th>
-              <th>Total de paquetes comprados</th>
-              <th>Unidades x pack venta</th>
-              <th>Costo base x pack</th>
+              <CabeceraOrden campo="fecha" orden={orden} onOrden={alternar}>Fecha</CabeceraOrden>
+              <CabeceraOrden campo="nombre" orden={orden} onOrden={alternar}>Producto</CabeceraOrden>
+              <CabeceraOrden campo="detalle" orden={orden} onOrden={alternar}>Detalle</CabeceraOrden>
+              <CabeceraOrden campo="unidadesPorPaquete" orden={orden} onOrden={alternar}>Unidades x paquete</CabeceraOrden>
+              <CabeceraOrden campo="cantidadPaquetes" orden={orden} onOrden={alternar}>Paquetes</CabeceraOrden>
+              <CabeceraOrden campo="costoPorPaquete" orden={orden} onOrden={alternar}>Costo x paquete</CabeceraOrden>
+              <CabeceraOrden campo="costoTotal" orden={orden} onOrden={alternar}>Costo total paquetes</CabeceraOrden>
+              <CabeceraOrden campo="unidadesTotales" orden={orden} onOrden={alternar}>Unidades totales</CabeceraOrden>
+              <CabeceraOrden campo="costoPorUnidad" orden={orden} onOrden={alternar}>Costo x unidad</CabeceraOrden>
+              <CabeceraOrden campo="paquetesPosibles" orden={orden} onOrden={alternar}>Total de paquetes comprados</CabeceraOrden>
+              <CabeceraOrden campo="unidadesPorPaqueteVenta" orden={orden} onOrden={alternar}>Unidades x pack venta</CabeceraOrden>
+              <CabeceraOrden campo="costoBase" orden={orden} onOrden={alternar}>Costo base x pack</CabeceraOrden>
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {bloque?.filas.map((fila) => (
+            {filasOrdenadas.map((fila) => (
               <Fila key={fila.compraId} fila={fila} onEditar={() => abrirEditar(fila)} onEliminar={() => pedirEliminar(fila)} />
             ))}
             {(!bloque || bloque.filas.length === 0) && (
@@ -549,9 +586,10 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
           </tbody>
         </table>
       </div>
+      <OrdenMovil campos={CAMPOS_COMPRA_DIA} orden={orden} onCambiar={setOrden} />
       <div className="tarjetas-registros">
         {(!bloque || bloque.filas.length === 0) && <p>No hay productos en esta fecha.</p>}
-        {bloque?.filas.map((fila) => (
+        {filasOrdenadas.map((fila) => (
           <article key={fila.compraId} className="tarjeta-registro con-titulo">
             <div className="tarjeta-titulo">
               <span>Producto</span>

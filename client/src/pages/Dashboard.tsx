@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { AccionesFila } from "../components/AccionesFila";
+import { CabeceraOrden } from "../components/CabeceraOrden";
+import { OrdenMovil } from "../components/OrdenMovil";
 import { CrearProducto } from "./CrearProducto";
 import {
   actualizarProducto,
@@ -14,6 +16,17 @@ import {
 import { achicarImagen } from "../achicarImagen";
 import { hayFiltrosDashboardActivos } from "../filtrarDashboard";
 import { MENSAJE_FALTAN_UNIDADES } from "../stockPublicaciones";
+import { useOrden } from "../useOrden";
+
+const CAMPOS_DASHBOARD = [
+  { id: "nombre", etiqueta: "Producto" },
+  { id: "proveedor", etiqueta: "Proveedor" },
+  { id: "titulo", etiqueta: "Publicación principal" },
+  { id: "costoPorUnidad", etiqueta: "Costo por unidad" },
+  { id: "costoPaqueteVenta", etiqueta: "Costo por paquete (venta)" },
+  { id: "ganancia", etiqueta: "Ganancia" },
+  { id: "relacion", etiqueta: "Ganancia / costo" },
+];
 
 export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
   const [datos, setDatos] = useState<ResumenDashboard | null>(null);
@@ -31,10 +44,11 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
   const [guardando, setGuardando] = useState(false);
   const dialogEditar = useRef<HTMLDialogElement>(null);
   const dialogAlta = useRef<HTMLDialogElement>(null);
+  const { orden, setOrden, alternar } = useOrden();
 
   const recargar = useCallback(() => {
     const id = ++pedido.current;
-    obtenerDashboard({ pagina, ...filtrosAplicados })
+    obtenerDashboard({ pagina, ...filtrosAplicados, orden: orden?.campo, dir: orden?.dir })
       .then((res) => {
         if (id !== pedido.current) return;
         setDatos(res);
@@ -44,7 +58,7 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
         if (id !== pedido.current) return;
         setError(causa instanceof Error ? causa.message : "Error al cargar.");
       });
-  }, [pagina, filtrosAplicados]);
+  }, [pagina, filtrosAplicados, orden]);
 
   useEffect(() => {
     recargar();
@@ -251,13 +265,13 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
             <thead>
               <tr>
                 <th>Foto</th>
-                <th>Producto</th>
-                <th>Proveedor</th>
-                <th>Publicación principal</th>
-                <th>Costo por unidad</th>
-                <th className="col-oculta-angosta">Costo por paquete (venta)</th>
-                <th>Ganancia</th>
-                <th className="col-oculta-angosta">Ganancia / costo</th>
+                <CabeceraOrden campo="nombre" orden={orden} onOrden={(campo) => { setPagina(1); alternar(campo); }}>Producto</CabeceraOrden>
+                <CabeceraOrden campo="proveedor" orden={orden} onOrden={(campo) => { setPagina(1); alternar(campo); }}>Proveedor</CabeceraOrden>
+                <CabeceraOrden campo="titulo" orden={orden} onOrden={(campo) => { setPagina(1); alternar(campo); }}>Publicación principal</CabeceraOrden>
+                <CabeceraOrden campo="costoPorUnidad" orden={orden} onOrden={(campo) => { setPagina(1); alternar(campo); }}>Costo por unidad</CabeceraOrden>
+                <CabeceraOrden campo="costoPaqueteVenta" orden={orden} onOrden={(campo) => { setPagina(1); alternar(campo); }} className="col-oculta-angosta">Costo por paquete (venta)</CabeceraOrden>
+                <CabeceraOrden campo="ganancia" orden={orden} onOrden={(campo) => { setPagina(1); alternar(campo); }}>Ganancia</CabeceraOrden>
+                <CabeceraOrden campo="relacion" orden={orden} onOrden={(campo) => { setPagina(1); alternar(campo); }} className="col-oculta-angosta">Ganancia / costo</CabeceraOrden>
                 <th></th>
               </tr>
             </thead>
@@ -280,6 +294,17 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
             </tbody>
           </table>
         </div>
+      )}
+
+      {filas.length > 0 && (
+        <OrdenMovil
+          campos={CAMPOS_DASHBOARD}
+          orden={orden}
+          onCambiar={(siguiente) => {
+            setPagina(1);
+            setOrden(siguiente);
+          }}
+        />
       )}
 
       {filas.length > 0 && (

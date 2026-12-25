@@ -4,8 +4,35 @@ import {
   obtenerEstadisticas,
   type CuentaResultado,
   type Estadisticas as Datos,
+  type FilaCuentaResultado,
   type OrigenProducto,
+  type VentaResultado,
 } from "../api";
+import { CabeceraOrden } from "../components/CabeceraOrden";
+import { ordenarFilas } from "../ordenar";
+import { useOrden } from "../useOrden";
+
+function valorCuenta(fila: FilaCuentaResultado, campo: string): unknown {
+  if (campo === "cuenta") return fila.cuenta;
+  if (campo === "vendido") return fila.vendido;
+  if (campo === "comision") return fila.comision;
+  if (campo === "envio") return fila.envio;
+  if (campo === "publicidad") return fila.publicidadYOtros;
+  if (campo === "mercaderia") return fila.costoMercaderia;
+  if (campo === "queda") return fila.queda;
+  return null;
+}
+
+function valorVenta(fila: VentaResultado, campo: string): unknown {
+  if (campo === "fecha") return fila.fecha;
+  if (campo === "cuenta") return fila.cuenta;
+  if (campo === "producto") return fila.producto;
+  if (campo === "vendido") return fila.vendido;
+  if (campo === "comision") return fila.comision;
+  if (campo === "envio") return fila.envio;
+  if (campo === "neto") return fila.neto;
+  return null;
+}
 
 type Periodo = "este-mes" | "mes-anterior" | "rango";
 type CuentaFiltro = "todas" | CuentaResultado;
@@ -56,8 +83,18 @@ export function Estadisticas() {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(true);
+  const ordenCuentas = useOrden();
+  const ordenVentas = useOrden();
 
   const rango = useMemo(() => rangoDe(periodo, desde, hasta), [periodo, desde, hasta]);
+  const cuentasOrdenadas = useMemo(
+    () => ordenarFilas(datos?.cuentas ?? [], ordenCuentas.orden, valorCuenta),
+    [datos, ordenCuentas.orden],
+  );
+  const ventasOrdenadas = useMemo(
+    () => ordenarFilas(datos?.ventas ?? [], ordenVentas.orden, valorVenta),
+    [datos, ordenVentas.orden],
+  );
 
   async function cargar() {
     if (!rango.desde || !rango.hasta || rango.desde > rango.hasta) {
@@ -178,21 +215,21 @@ export function Estadisticas() {
             <div className="barra-grilla">
               <h2>Por cuenta</h2>
             </div>
-            <div className="tabla-wrap tabla-ajusta">
+            <div className="tabla-wrap tabla-ajusta acotada">
               <table>
                 <thead>
                   <tr>
-                    <th>Cuenta</th>
-                    <th>Vendido</th>
-                    <th>Comisión</th>
-                    <th>Envío</th>
-                    <th>Publicidad y otros</th>
-                    <th>Mercadería</th>
-                    <th>Queda</th>
+                    <CabeceraOrden campo="cuenta" orden={ordenCuentas.orden} onOrden={ordenCuentas.alternar}>Cuenta</CabeceraOrden>
+                    <CabeceraOrden campo="vendido" orden={ordenCuentas.orden} onOrden={ordenCuentas.alternar}>Vendido</CabeceraOrden>
+                    <CabeceraOrden campo="comision" orden={ordenCuentas.orden} onOrden={ordenCuentas.alternar}>Comisión</CabeceraOrden>
+                    <CabeceraOrden campo="envio" orden={ordenCuentas.orden} onOrden={ordenCuentas.alternar}>Envío</CabeceraOrden>
+                    <CabeceraOrden campo="publicidad" orden={ordenCuentas.orden} onOrden={ordenCuentas.alternar}>Publicidad y otros</CabeceraOrden>
+                    <CabeceraOrden campo="mercaderia" orden={ordenCuentas.orden} onOrden={ordenCuentas.alternar}>Mercadería</CabeceraOrden>
+                    <CabeceraOrden campo="queda" orden={ordenCuentas.orden} onOrden={ordenCuentas.alternar}>Queda</CabeceraOrden>
                   </tr>
                 </thead>
                 <tbody>
-                  {datos.cuentas.map((fila) => (
+                  {cuentasOrdenadas.map((fila) => (
                     <tr key={fila.cuenta}>
                       <td>
                         {fila.cuenta}
@@ -220,17 +257,17 @@ export function Estadisticas() {
                 <table>
                   <thead>
                     <tr>
-                      <th>Fecha</th>
-                      <th>Cuenta</th>
-                      <th>Producto</th>
-                      <th>Vendido</th>
-                      <th>Comisión</th>
-                      <th>Envío</th>
-                      <th>Neto</th>
+                      <CabeceraOrden campo="fecha" orden={ordenVentas.orden} onOrden={ordenVentas.alternar}>Fecha</CabeceraOrden>
+                      <CabeceraOrden campo="cuenta" orden={ordenVentas.orden} onOrden={ordenVentas.alternar}>Cuenta</CabeceraOrden>
+                      <CabeceraOrden campo="producto" orden={ordenVentas.orden} onOrden={ordenVentas.alternar}>Producto</CabeceraOrden>
+                      <CabeceraOrden campo="vendido" orden={ordenVentas.orden} onOrden={ordenVentas.alternar}>Vendido</CabeceraOrden>
+                      <CabeceraOrden campo="comision" orden={ordenVentas.orden} onOrden={ordenVentas.alternar}>Comisión</CabeceraOrden>
+                      <CabeceraOrden campo="envio" orden={ordenVentas.orden} onOrden={ordenVentas.alternar}>Envío</CabeceraOrden>
+                      <CabeceraOrden campo="neto" orden={ordenVentas.orden} onOrden={ordenVentas.alternar}>Neto</CabeceraOrden>
                     </tr>
                   </thead>
                   <tbody>
-                    {datos.ventas.map((venta) => {
+                    {ventasOrdenadas.map((venta) => {
                       const href = hrefProducto(venta.origen, venta.productoId);
                       return (
                         <tr key={venta.id}>

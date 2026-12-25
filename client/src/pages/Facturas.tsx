@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CabeceraOrden } from "../components/CabeceraOrden";
+import { OrdenMovil } from "../components/OrdenMovil";
+import { ordenarFilas } from "../ordenar";
+import { useOrden } from "../useOrden";
 import {
   guardarNombreFactura,
   listarFacturas,
@@ -28,6 +32,23 @@ function dia(fecha: string): string {
 function origen(fila: FacturaAdjunta): string {
   if (fila.clase === "fabricacion") return "Fabricación propia";
   return fila.proveedor;
+}
+
+const CAMPOS_FACTURAS = [
+  { id: "fecha", etiqueta: "Fecha" },
+  { id: "origen", etiqueta: "Origen" },
+  { id: "detalle", etiqueta: "Detalle" },
+  { id: "aNombreDe", etiqueta: "A nombre de" },
+  { id: "total", etiqueta: "Total" },
+];
+
+function valorFactura(fila: FacturaAdjunta, campo: string): unknown {
+  if (campo === "fecha") return fila.fecha;
+  if (campo === "origen") return origen(fila);
+  if (campo === "detalle") return fila.detalle;
+  if (campo === "aNombreDe") return fila.aNombreDe;
+  if (campo === "total") return fila.total;
+  return null;
 }
 
 function url(fila: FacturaAdjunta): string {
@@ -111,6 +132,7 @@ export function Facturas() {
   const [ok, setOk] = useState("");
   const [subiendoId, setSubiendoId] = useState<string | null>(null);
   const [subiendoCarrito, setSubiendoCarrito] = useState<string | null>(null);
+  const { orden, setOrden, alternar } = useOrden();
 
   function cargar() {
     setError("");
@@ -140,6 +162,7 @@ export function Facturas() {
       return true;
     });
   }, [filas, filtro]);
+  const ordenadas = useMemo(() => ordenarFilas(visibles, orden, valorFactura), [visibles, orden]);
 
   async function adjuntar(fila: FacturaAdjunta, archivo: File | undefined) {
     if (!archivo) return;
@@ -223,21 +246,21 @@ export function Facturas() {
         <table>
           <thead>
             <tr>
-              <th>Fecha</th>
-              <th>Origen</th>
-              <th>Detalle</th>
-              <th>A nombre de</th>
-              <th>Total</th>
+              <CabeceraOrden campo="fecha" orden={orden} onOrden={alternar}>Fecha</CabeceraOrden>
+              <CabeceraOrden campo="origen" orden={orden} onOrden={alternar}>Origen</CabeceraOrden>
+              <CabeceraOrden campo="detalle" orden={orden} onOrden={alternar}>Detalle</CabeceraOrden>
+              <CabeceraOrden campo="aNombreDe" orden={orden} onOrden={alternar}>A nombre de</CabeceraOrden>
+              <CabeceraOrden campo="total" orden={orden} onOrden={alternar}>Total</CabeceraOrden>
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {visibles.length === 0 && (
+            {ordenadas.length === 0 && (
               <tr>
                 <td colSpan={6}>{filtro === PROPIA ? "No hay facturas para este filtro." : "No hay compras para este filtro."}</td>
               </tr>
             )}
-            {visibles.map((fila) => (
+            {ordenadas.map((fila) => (
               <tr key={`${fila.clase}-${fila.id}`}>
                 <td>{dia(fila.fecha)}</td>
                 <td>{origen(fila)}</td>
@@ -293,9 +316,10 @@ export function Facturas() {
           </tbody>
         </table>
       </div>
+      <OrdenMovil campos={CAMPOS_FACTURAS} orden={orden} onCambiar={setOrden} />
       <div className="tarjetas-registros">
-        {visibles.length === 0 && <p>{filtro === PROPIA ? "No hay facturas para este filtro." : "No hay compras para este filtro."}</p>}
-        {visibles.map((fila) => (
+        {ordenadas.length === 0 && <p>{filtro === PROPIA ? "No hay facturas para este filtro." : "No hay compras para este filtro."}</p>}
+        {ordenadas.map((fila) => (
           <article key={`${fila.clase}-${fila.id}`} className="tarjeta-registro con-titulo">
             <div className="tarjeta-titulo">
               <span>Detalle</span>
