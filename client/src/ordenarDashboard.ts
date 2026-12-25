@@ -1,4 +1,4 @@
-import { ordenarFilas, type EstadoOrden } from "./ordenar";
+import { ordenarFilas, type EstadoOrden } from "./ordenar.js";
 
 type FilaOrdenDashboard = {
   nombre: string;

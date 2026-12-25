@@ -384,7 +384,12 @@ export async function iniciarSesion(clave: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ clave }),
   });
-  const cuerpo = (await respuesta.json()) as { error?: string };
+  let cuerpo: { error?: string } = {};
+  try {
+    cuerpo = (await respuesta.json()) as { error?: string };
+  } catch {
+    throw new Error("No se pudo iniciar sesión.");
+  }
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo iniciar sesión.");
 }
 
