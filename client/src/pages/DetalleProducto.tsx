@@ -6,7 +6,6 @@ import { AccionesFila } from "../components/AccionesFila";
 import { EtiquetaKpi } from "../components/EtiquetaKpi";
 import { CabeceraOrden } from "../components/CabeceraOrden";
 import { NumeroCopiable } from "../components/NumeroCopiable";
-import { OrdenMovil } from "../components/OrdenMovil";
 import { PublicacionTienda } from "../components/PublicacionTienda";
 import { TituloPublicacion } from "../components/TituloPublicacion";
 import { EstadoPublicacion } from "../components/EstadoPublicacion";
@@ -37,19 +36,8 @@ import {
   type PublicacionTiendaDetalle,
 } from "../api";
 import { ordenarFilas, type EstadoOrden } from "../ordenar";
-import { CAMPOS_PUBLICACION, valorOrdenPublicacion } from "../ordenarPublicaciones";
+import { valorOrdenPublicacion } from "../ordenarPublicaciones";
 import { useOrden } from "../useOrden";
-
-const CAMPOS_COMPRAS = [
-  { id: "fecha", etiqueta: "Fecha" },
-  { id: "proveedor", etiqueta: "Proveedor" },
-  { id: "unidadesPorPaquete", etiqueta: "Unidades por paquete" },
-  { id: "cantidadPaquetes", etiqueta: "Cantidad de paquetes" },
-  { id: "costoPorPaquete", etiqueta: "Costo por paquete" },
-  { id: "costoTotal", etiqueta: "Costo total" },
-  { id: "unidadesTotales", etiqueta: "Unidades totales" },
-  { id: "costoPorUnidad", etiqueta: "Costo por unidad" },
-];
 
 function valorCompra(fila: FilaCompra, campo: string): unknown {
   if (campo === "fecha") return fila.fecha;
@@ -488,7 +476,6 @@ export function DetalleProducto({ id }: { id: string }) {
           </tbody>
         </table>
       </div>
-      <OrdenMovil campos={CAMPOS_COMPRAS} orden={ordenCompras.orden} onCambiar={ordenCompras.setOrden} />
       <div className="tarjetas-registros">
         {comprasOrdenadas.map((fila) => (
           <article key={fila.id} className="tarjeta-registro">
@@ -587,7 +574,6 @@ export function DetalleProducto({ id }: { id: string }) {
             <PublicacionTienda publicacion={tienda} cargando={!tiendaLista} error={errorTienda} />
           ) : (
             <>
-              <OrdenMovil campos={CAMPOS_PUBLICACION} orden={ordenPublicaciones.orden} onCambiar={ordenPublicaciones.setOrden} />
               <TarjetasPublicaciones
                 filas={publicacionesOrdenadas}
                 onEditar={abrirEditarPublicacion}

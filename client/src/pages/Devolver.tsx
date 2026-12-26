@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { CabeceraOrden } from "../components/CabeceraOrden";
 import { PanelDevoluciones } from "../components/PanelDevoluciones";
-import { OrdenMovil } from "../components/OrdenMovil";
 import { ordenarFilas } from "../ordenar";
 import { useOrden } from "../useOrden";
 import {
@@ -33,14 +32,6 @@ function urlDePersona(nombre: string | null): string {
   return `/devolver?persona=${encodeURIComponent(nombre)}`;
 }
 
-const CAMPOS_HISTORIAL = [
-  { id: "fecha", etiqueta: "Fecha" },
-  { id: "gasto", etiqueta: "Gasto" },
-  { id: "cuenta", etiqueta: "Cuenta" },
-  { id: "monto", etiqueta: "Monto" },
-  { id: "nota", etiqueta: "Nota" },
-];
-
 function valorHistorial(fila: DevolucionConsulta, campo: string): unknown {
   if (campo === "fecha") return fila.fecha;
   if (campo === "gasto") return fila.descripcion;
@@ -61,7 +52,7 @@ export function Devolver() {
   const [persona, setPersona] = useState<string | null>(personaDeUrl);
   const [abiertoId, setAbiertoId] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const { orden, setOrden, alternar } = useOrden();
+  const { orden, alternar } = useOrden();
 
   function cargar() {
     return Promise.all([obtenerGastos(), listarTodasDevoluciones()])
@@ -202,7 +193,6 @@ export function Devolver() {
                       </tbody>
                     </table>
                   </div>
-                  <OrdenMovil campos={CAMPOS_HISTORIAL} orden={orden} onCambiar={setOrden} />
                   <div className="tarjetas-registros">
                     {historialOrdenado.map((fila) => (
                       <article key={fila.id} className="tarjeta-registro con-titulo tarjeta-click" onClick={() => abrirGasto(fila.gastoId)}>

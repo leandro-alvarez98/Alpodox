@@ -4,8 +4,6 @@ import { SelectorProveedor } from "../components/SelectorProveedor";
 import {
   compraVacia,
   crearProducto,
-  obtenerMercadolibre,
-  publicarEnTienda,
   listarPresentaciones,
   publicacionVacia,
   type CompraForm,
@@ -36,24 +34,7 @@ export function CrearProducto({
   const [presentaciones, setPresentaciones] = useState<Presentacion[]>([]);
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
-  const [cargarTienda, setCargarTienda] = useState(false);
-  const [motivoMl, setMotivoMl] = useState("La aplicación de Mercado Libre todavía no está operativa.");
-
-  useEffect(() => {
-    obtenerMercadolibre()
-      .then((estado) => {
-        if (!estado.operativa) {
-          setMotivoMl(estado.motivo ?? "La aplicación de Mercado Libre todavía no está operativa.");
-          return;
-        }
-        if (estado.cuentas.some((cuenta) => !cuenta.conectada)) {
-          setMotivoMl("Hay que conectar las cuentas Alpodox y ALP antes de publicar en Mercado Libre.");
-          return;
-        }
-        setMotivoMl("Publicar un aviso nuevo en Mercado Libre queda para después: pide categoría y otros datos que todavía no se cargan acá.");
-      })
-      .catch(() => setMotivoMl("No se pudo leer si Mercado Libre está listo para publicar."));
-  }, []);
+  const productoCompleto = nombre.trim() !== "" && detalle.trim() !== "";
 
   useEffect(() => {
     if (!fabricacion) return;
@@ -78,6 +59,20 @@ export function CrearProducto({
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
     setError("");
+    if (!productoCompleto) {
+      setError("Completá el nombre y el detalle del producto.");
+      return;
+    }
+    if (!fabricacion && compras.some((compra) =>
+      !compra.fecha.trim()
+      || !compra.proveedor.trim()
+      || !compra.unidadesPorPaquete.trim()
+      || !compra.cantidadPaquetes.trim()
+      || !compra.costoPorPaquete.trim()
+    )) {
+      setError("Cargá al menos una compra.");
+      return;
+    }
     const form = new FormData();
     form.set("nombre", nombre);
     form.set("detalle", detalle);
@@ -107,14 +102,7 @@ export function CrearProducto({
     setGuardando(true);
     try {
       if (imagen) form.set("imagen", await achicarImagen(imagen));
-      const id = await crearProducto(form);
-      if (cargarTienda) {
-        try {
-          await publicarEnTienda(id);
-        } catch {
-          // El producto ya quedó en Alpodox. Si falta un dato, el tablero lo marca.
-        }
-      }
+      await crearProducto(form);
       setGuardando(false);
       setNombre("");
       setDetalle("");
@@ -127,7 +115,6 @@ export function CrearProducto({
       setCompras([compraVacia()]);
       setPublicaciones([publicacionVacia()]);
       setPublicacionesAbiertas(false);
-      setCargarTienda(false);
       setError("");
       if (alGuardar) alGuardar();
       else window.location.assign("/productos");
@@ -170,7 +157,7 @@ export function CrearProducto({
           </div>
         </fieldset>
 
-        {fabricacion ? (
+        {productoCompleto && fabricacion ? (
           <fieldset>
             <legend>Discos abrasivos</legend>
             <div className="grilla tres">
@@ -199,7 +186,7 @@ export function CrearProducto({
               </label>
             </div>
           </fieldset>
-        ) : (
+        ) : productoCompleto ? (
           <fieldset>
             <legend>Compras</legend>
             {compras.map((compra, indice) => (
@@ -260,7 +247,7 @@ export function CrearProducto({
               Agregar otra compra
             </button>
           </fieldset>
-        )}
+        ) : null}
 
         <fieldset className={enModal && !publicacionesAbiertas ? "publicaciones-cerradas" : undefined}>
           {enModal ? (
@@ -318,19 +305,6 @@ export function CrearProducto({
               Agregar otra publicación
             </button>
           )}
-        </fieldset>
-
-        <fieldset>
-          <legend>Canales</legend>
-          <label className="checkbox-fila">
-            <input type="checkbox" checked={cargarTienda} onChange={(evento) => setCargarTienda(evento.target.checked)} />
-            Cargar en Tienda Nube
-          </label>
-          <label className="checkbox-fila">
-            <input type="checkbox" disabled />
-            Cargar en Mercado Libre
-          </label>
-          <p className="nota">{motivoMl}</p>
         </fieldset>
 
         {error && <p className="error">{error}</p>}

@@ -3,18 +3,8 @@ import { cantidad, obtenerVerificacion, type FilaVerificacion } from "../api";
 import { ayudaKpi } from "../ayudaKpis";
 import { CabeceraOrden } from "../components/CabeceraOrden";
 import { EtiquetaKpi } from "../components/EtiquetaKpi";
-import { OrdenMovil } from "../components/OrdenMovil";
 import { ordenarFilas } from "../ordenar";
 import { useOrden } from "../useOrden";
-
-const CAMPOS_VERIFICAR = [
-  { id: "nombre", etiqueta: "Producto" },
-  { id: "comprado", etiqueta: "Comprado" },
-  { id: "stock", etiqueta: "Stock" },
-  { id: "vendido", etiqueta: "Vendido" },
-  { id: "stockMasVendido", etiqueta: "Stock + vendido" },
-  { id: "diferencia", etiqueta: "Diferencia" },
-];
 
 function valorVerificar(fila: FilaVerificacion, campo: string): unknown {
   if (campo === "nombre") return fila.nombre;
@@ -56,7 +46,7 @@ export function Verificar() {
   const [cargando, setCargando] = useState(true);
   const [nombreBorrador, setNombreBorrador] = useState("");
   const [nombreAplicado, setNombreAplicado] = useState("");
-  const { orden, setOrden, alternar } = useOrden();
+  const { orden, alternar } = useOrden();
 
   function cargar() {
     setCargando(true);
@@ -189,7 +179,6 @@ export function Verificar() {
                 </tbody>
               </table>
             </div>
-            <OrdenMovil campos={CAMPOS_VERIFICAR} orden={orden} onCambiar={setOrden} />
             <div className="tarjetas-registros">
               {filasOrdenadas.map((fila) => (
                 <article

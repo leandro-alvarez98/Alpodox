@@ -3,7 +3,6 @@ import { ayudaKpi } from "../ayudaKpis";
 import { AccionesFila } from "../components/AccionesFila";
 import { EtiquetaKpi } from "../components/EtiquetaKpi";
 import { CabeceraOrden } from "../components/CabeceraOrden";
-import { OrdenMovil } from "../components/OrdenMovil";
 import { CrearProducto } from "./CrearProducto";
 import {
   actualizarProducto,
@@ -19,16 +18,6 @@ import { achicarImagen } from "../achicarImagen";
 import { hayFiltrosDashboardActivos } from "../filtrarDashboard";
 import { MENSAJE_FALTAN_UNIDADES } from "../stockPublicaciones";
 import { useOrden } from "../useOrden";
-
-const CAMPOS_DASHBOARD = [
-  { id: "nombre", etiqueta: "Producto" },
-  { id: "proveedor", etiqueta: "Proveedor" },
-  { id: "titulo", etiqueta: "Publicación principal" },
-  { id: "costoPorUnidad", etiqueta: "Costo por unidad" },
-  { id: "costoPaqueteVenta", etiqueta: "Costo por paquete (venta)" },
-  { id: "ganancia", etiqueta: "Ganancia" },
-  { id: "relacion", etiqueta: "Ganancia / costo" },
-];
 
 export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
   const [datos, setDatos] = useState<ResumenDashboard | null>(null);
@@ -46,7 +35,7 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
   const [guardando, setGuardando] = useState(false);
   const dialogEditar = useRef<HTMLDialogElement>(null);
   const dialogAlta = useRef<HTMLDialogElement>(null);
-  const { orden, setOrden, alternar } = useOrden();
+  const { orden, alternar } = useOrden();
 
   const recargar = useCallback(() => {
     const id = ++pedido.current;
@@ -299,17 +288,6 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
       )}
 
       {filas.length > 0 && (
-        <OrdenMovil
-          campos={CAMPOS_DASHBOARD}
-          orden={orden}
-          onCambiar={(siguiente) => {
-            setPagina(1);
-            setOrden(siguiente);
-          }}
-        />
-      )}
-
-      {filas.length > 0 && (
         <div className="tarjetas-productos">
           {filas.map((fila) => {
             const esFabricacion = fila.origen === "fabricacion" || fila.proveedor === "Fabricación propia";
@@ -365,7 +343,7 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
 
       <dialog
         ref={dialogAlta}
-        className="modal"
+        className="modal modal-alta"
         onCancel={(evento) => evento.preventDefault()}
       >
         <CrearProducto

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { abrirCuadro } from "../abrirCuadro";
 import { AccionesFila, IconoEditar, IconoEliminar } from "../components/AccionesFila";
 import { CabeceraOrden } from "../components/CabeceraOrden";
-import { OrdenMovil } from "../components/OrdenMovil";
 import { SelectorProveedor } from "../components/SelectorProveedor";
 import { ordenarFilas } from "../ordenar";
 import { useOrden } from "../useOrden";
@@ -43,21 +42,6 @@ function celda(valor: number | null, comoMoneda = false): string {
   if (valor === null) return "";
   return comoMoneda ? moneda(valor) : cantidad(valor);
 }
-
-const CAMPOS_COMPRA_DIA = [
-  { id: "fecha", etiqueta: "Fecha" },
-  { id: "nombre", etiqueta: "Producto" },
-  { id: "detalle", etiqueta: "Detalle" },
-  { id: "unidadesPorPaquete", etiqueta: "Unidades x paquete" },
-  { id: "cantidadPaquetes", etiqueta: "Paquetes" },
-  { id: "costoPorPaquete", etiqueta: "Costo x paquete" },
-  { id: "costoTotal", etiqueta: "Costo total paquetes" },
-  { id: "unidadesTotales", etiqueta: "Unidades totales" },
-  { id: "costoPorUnidad", etiqueta: "Costo x unidad" },
-  { id: "paquetesPosibles", etiqueta: "Total de paquetes comprados" },
-  { id: "unidadesPorPaqueteVenta", etiqueta: "Unidades x pack venta" },
-  { id: "costoBase", etiqueta: "Costo base x pack" },
-];
 
 function valorCompraDia(fila: FilaCompraProveedor, campo: string): unknown {
   if (campo === "fecha") return fila.fecha;
@@ -305,7 +289,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
   const [editandoGasto, setEditandoGasto] = useState<FilaCompraProveedor | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const dialogProducto = useRef<HTMLDialogElement>(null);
-  const { orden, setOrden, alternar } = useOrden();
+  const { orden, alternar } = useOrden();
 
   const aplicar = useCallback((vista: VistaProveedor) => {
     setDatos(vista);
@@ -586,7 +570,6 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
           </tbody>
         </table>
       </div>
-      <OrdenMovil campos={CAMPOS_COMPRA_DIA} orden={orden} onCambiar={setOrden} />
       <div className="tarjetas-registros">
         {(!bloque || bloque.filas.length === 0) && <p>No hay productos en esta fecha.</p>}
         {filasOrdenadas.map((fila) => (

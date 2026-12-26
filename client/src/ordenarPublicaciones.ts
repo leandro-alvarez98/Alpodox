@@ -1,19 +1,6 @@
 import type { FilaPublicacionDetalle } from "./api";
 import { estadoDeAviso, tituloDeAviso } from "./stockPublicaciones";
 
-export const CAMPOS_PUBLICACION = [
-  { id: "numero", etiqueta: "Número" },
-  { id: "titulo", etiqueta: "Título" },
-  { id: "estado", etiqueta: "Estado" },
-  { id: "pack", etiqueta: "Pack venta" },
-  { id: "precio", etiqueta: "Precio publicado" },
-  { id: "stock", etiqueta: "Stock" },
-  { id: "vendido", etiqueta: "Vendido" },
-  { id: "recibido", etiqueta: "Total recibido" },
-  { id: "ganancia", etiqueta: "Ganancia" },
-  { id: "relacion", etiqueta: "Ganancia / costo" },
-];
-
 export function valorOrdenPublicacion(fila: FilaPublicacionDetalle, campo: string): unknown {
   if (campo === "numero") return fila.numeroPublicacion;
   if (campo === "titulo") return tituloDeAviso(fila);

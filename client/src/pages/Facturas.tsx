@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CabeceraOrden } from "../components/CabeceraOrden";
-import { OrdenMovil } from "../components/OrdenMovil";
+import { IconoCarrito, IconoClip, IconoEliminar, IconoFoto, IconoOjo } from "../components/AccionesFila";
 import { ordenarFilas } from "../ordenar";
 import { useOrden } from "../useOrden";
 import {
@@ -33,14 +33,6 @@ function origen(fila: FacturaAdjunta): string {
   if (fila.clase === "fabricacion") return "Fabricación propia";
   return fila.proveedor;
 }
-
-const CAMPOS_FACTURAS = [
-  { id: "fecha", etiqueta: "Fecha" },
-  { id: "origen", etiqueta: "Origen" },
-  { id: "detalle", etiqueta: "Detalle" },
-  { id: "aNombreDe", etiqueta: "A nombre de" },
-  { id: "total", etiqueta: "Total" },
-];
 
 function valorFactura(fila: FacturaAdjunta, campo: string): unknown {
   if (campo === "fecha") return fila.fecha;
@@ -84,13 +76,27 @@ function Carrito({
           evento.target.value = "";
         }}
       />
-      <button type="button" className="texto" disabled={subiendo} onClick={() => archivo.current?.click()}>
-        {subiendo ? "Subiendo…" : "Carrito"}
+      <button
+        type="button"
+        className="texto icono"
+        disabled={subiendo}
+        aria-label={tiene ? "Reemplazar carrito" : "Carrito"}
+        title={subiendo ? "Subiendo…" : tiene ? "Reemplazar carrito" : "Carrito"}
+        onClick={() => {
+          if (tiene && !window.confirm("Ya hay una foto del carrito. ¿Reemplazarla?")) return;
+          archivo.current?.click();
+        }}
+      >
+        <IconoCarrito />
       </button>
       {tiene && (
         <>
-          <a className="texto enlace" href={href} target="_blank" rel="noreferrer" title={nombre ?? undefined}>Ver carrito</a>
-          <button type="button" className="texto" onClick={onQuitar}>Quitar carrito</button>
+          <a className="texto icono enlace" href={href} target="_blank" rel="noreferrer" aria-label="Ver carrito" title={nombre ?? "Ver carrito"}>
+            <IconoFoto />
+          </a>
+          <button type="button" className="texto icono" aria-label="Quitar carrito" title="Quitar carrito" onClick={onQuitar}>
+            <IconoEliminar />
+          </button>
         </>
       )}
     </>
@@ -99,9 +105,11 @@ function Carrito({
 
 function AdjuntarCompra({
   subiendo,
+  tiene,
   onElegir,
 }: {
   subiendo: boolean;
+  tiene: boolean;
   onElegir: (archivo: File | undefined) => void;
 }) {
   const factura = useRef<HTMLInputElement>(null);
@@ -117,8 +125,18 @@ function AdjuntarCompra({
           evento.target.value = "";
         }}
       />
-      <button type="button" className="texto" disabled={subiendo} onClick={() => factura.current?.click()}>
-        {subiendo ? "Subiendo…" : "Adjuntar"}
+      <button
+        type="button"
+        className="texto icono"
+        disabled={subiendo}
+        aria-label={tiene ? "Reemplazar factura" : "Adjuntar"}
+        title={subiendo ? "Subiendo…" : tiene ? "Reemplazar factura" : "Adjuntar"}
+        onClick={() => {
+          if (tiene && !window.confirm("Ya hay una factura. ¿Reemplazarla?")) return;
+          factura.current?.click();
+        }}
+      >
+        <IconoClip />
       </button>
     </>
   );
@@ -132,7 +150,7 @@ export function Facturas() {
   const [ok, setOk] = useState("");
   const [subiendoId, setSubiendoId] = useState<string | null>(null);
   const [subiendoCarrito, setSubiendoCarrito] = useState<string | null>(null);
-  const { orden, setOrden, alternar } = useOrden();
+  const { orden, alternar } = useOrden();
 
   function cargar() {
     setError("");
@@ -292,24 +310,30 @@ export function Facturas() {
                 <td>{moneda(fila.total)}</td>
                 <td>
                   <div className="factura-dia">
-                    <AdjuntarCompra subiendo={subiendoId === fila.id} onElegir={(archivo) => void adjuntar(fila, archivo)} />
-                    {fila.tieneFactura && (
-                      <>
-                        <a className="texto enlace" href={url(fila)} target="_blank" rel="noreferrer" title={fila.nombreFactura ?? undefined}>
-                          Ver
-                        </a>
-                        <button type="button" className="texto" onClick={() => void quitar(fila)}>Quitar</button>
-                      </>
-                    )}
+                    <span className="factura-grupo">
+                      <AdjuntarCompra subiendo={subiendoId === fila.id} tiene={fila.tieneFactura} onElegir={(archivo) => void adjuntar(fila, archivo)} />
+                      {fila.tieneFactura && (
+                        <>
+                          <a className="texto icono enlace" href={url(fila)} target="_blank" rel="noreferrer" aria-label="Ver" title={fila.nombreFactura ?? "Ver"}>
+                            <IconoOjo />
+                          </a>
+                          <button type="button" className="texto icono" aria-label="Quitar" title="Quitar" onClick={() => void quitar(fila)}>
+                            <IconoEliminar />
+                          </button>
+                        </>
+                      )}
+                    </span>
                     {fila.clase === "compra" && (
-                      <Carrito
-                        subiendo={subiendoCarrito === fila.id}
-                        tiene={fila.tieneCarrito}
-                        href={urlCarritoDia(fila.proveedor, fila.fecha)}
-                        nombre={fila.nombreCarrito}
-                        onElegir={(archivo) => void adjuntarCarrito(fila, archivo)}
-                        onQuitar={() => void quitarCarrito(fila)}
-                      />
+                      <span className="factura-grupo">
+                        <Carrito
+                          subiendo={subiendoCarrito === fila.id}
+                          tiene={fila.tieneCarrito}
+                          href={urlCarritoDia(fila.proveedor, fila.fecha)}
+                          nombre={fila.nombreCarrito}
+                          onElegir={(archivo) => void adjuntarCarrito(fila, archivo)}
+                          onQuitar={() => void quitarCarrito(fila)}
+                        />
+                      </span>
                     )}
                   </div>
                 </td>
@@ -318,7 +342,6 @@ export function Facturas() {
           </tbody>
         </table>
       </div>
-      <OrdenMovil campos={CAMPOS_FACTURAS} orden={orden} onCambiar={setOrden} />
       <div className="tarjetas-registros">
         {ordenadas.length === 0 && <p>{filtro === PROPIA ? "No hay facturas para este filtro." : "No hay compras para este filtro."}</p>}
         {ordenadas.map((fila) => (
@@ -371,22 +394,30 @@ export function Facturas() {
               </dl>
             </div>
             <div className="factura-dia">
-              <AdjuntarCompra subiendo={subiendoId === fila.id} onElegir={(archivo) => void adjuntar(fila, archivo)} />
-              {fila.tieneFactura && (
-                <>
-                  <a className="texto enlace" href={url(fila)} target="_blank" rel="noreferrer">Ver</a>
-                  <button type="button" className="texto" onClick={() => void quitar(fila)}>Quitar</button>
-                </>
-              )}
+              <span className="factura-grupo">
+                <AdjuntarCompra subiendo={subiendoId === fila.id} tiene={fila.tieneFactura} onElegir={(archivo) => void adjuntar(fila, archivo)} />
+                {fila.tieneFactura && (
+                  <>
+                    <a className="texto icono enlace" href={url(fila)} target="_blank" rel="noreferrer" aria-label="Ver" title={fila.nombreFactura ?? "Ver"}>
+                      <IconoOjo />
+                    </a>
+                    <button type="button" className="texto icono" aria-label="Quitar" title="Quitar" onClick={() => void quitar(fila)}>
+                      <IconoEliminar />
+                    </button>
+                  </>
+                )}
+              </span>
               {fila.clase === "compra" && (
-                <Carrito
-                  subiendo={subiendoCarrito === fila.id}
-                  tiene={fila.tieneCarrito}
-                  href={urlCarritoDia(fila.proveedor, fila.fecha)}
-                  nombre={fila.nombreCarrito}
-                  onElegir={(archivo) => void adjuntarCarrito(fila, archivo)}
-                  onQuitar={() => void quitarCarrito(fila)}
-                />
+                <span className="factura-grupo">
+                  <Carrito
+                    subiendo={subiendoCarrito === fila.id}
+                    tiene={fila.tieneCarrito}
+                    href={urlCarritoDia(fila.proveedor, fila.fecha)}
+                    nombre={fila.nombreCarrito}
+                    onElegir={(archivo) => void adjuntarCarrito(fila, archivo)}
+                    onQuitar={() => void quitarCarrito(fila)}
+                  />
+                </span>
               )}
             </div>
           </article>

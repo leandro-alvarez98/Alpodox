@@ -5,7 +5,6 @@ import { IconoEditar, IconoEliminar } from "../components/AccionesFila";
 import { EtiquetaKpi } from "../components/EtiquetaKpi";
 import { CabeceraOrden } from "../components/CabeceraOrden";
 import { ModalDevoluciones } from "../components/ModalDevoluciones";
-import { OrdenMovil } from "../components/OrdenMovil";
 import { SelectorCatalogo } from "../components/SelectorCatalogo";
 import { ordenarFilas } from "../ordenar";
 import { useOrden } from "../useOrden";
@@ -49,17 +48,6 @@ function dia(fecha: string): string {
 }
 
 const vacio = { fecha: hoy(), categoria: "", descripcion: "", cantidad: "1", precio: "", pagadoPor: "Alpodox" };
-
-const CAMPOS_GASTOS = [
-  { id: "fecha", etiqueta: "Fecha" },
-  { id: "categoria", etiqueta: "Categoría" },
-  { id: "descripcion", etiqueta: "Descripción" },
-  { id: "cantidad", etiqueta: "Cantidad" },
-  { id: "precio", etiqueta: "Precio unidad" },
-  { id: "pagadoPor", etiqueta: "Pagado por" },
-  { id: "total", etiqueta: "Total" },
-  { id: "aDevolver", etiqueta: "A devolver" },
-];
 
 function valorGasto(gasto: Gasto, campo: string): unknown {
   if (campo === "fecha") return gasto.fecha;
@@ -118,7 +106,7 @@ export function Gastos() {
   const [texto, setTexto] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const [devolucion, setDevolucion] = useState<Gasto | null>(null);
-  const { orden, setOrden, alternar } = useOrden();
+  const { orden, alternar } = useOrden();
 
   function aplicarResumen(res: ResumenGastos) {
     setGastos(res.gastos);
@@ -386,7 +374,6 @@ export function Gastos() {
             </tbody>
           </table>
         </div>
-        <OrdenMovil campos={CAMPOS_GASTOS} orden={orden} onCambiar={setOrden} />
         <div className="tarjetas-registros">
           {ordenadas.map((gasto) => {
             const personal = generaDeuda(gasto);

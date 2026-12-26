@@ -1,17 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { cantidad, obtenerInventario, type FilaInventario } from "../api";
 import { CabeceraOrden } from "../components/CabeceraOrden";
-import { OrdenMovil } from "../components/OrdenMovil";
 import { ordenarFilas } from "../ordenar";
 import { useOrden } from "../useOrden";
-
-const CAMPOS_STOCK = [
-  { id: "nombre", etiqueta: "Producto" },
-  { id: "alpodox", etiqueta: "Alpodox" },
-  { id: "alp", etiqueta: "ALP" },
-  { id: "tienda", etiqueta: "Tienda Nube" },
-  { id: "total", etiqueta: "Stock total unificado" },
-];
 
 function valorStock(fila: FilaInventario, campo: string): unknown {
   if (campo === "nombre") return fila.nombre;
@@ -109,7 +100,7 @@ export function Stock() {
   const [nombreAplicado, setNombreAplicado] = useState("");
   const [proveedorBorrador, setProveedorBorrador] = useState("");
   const [proveedorAplicado, setProveedorAplicado] = useState("");
-  const { orden, setOrden, alternar } = useOrden();
+  const { orden, alternar } = useOrden();
 
   function cargar() {
     setCargando(true);
@@ -253,7 +244,6 @@ export function Stock() {
                 </tbody>
               </table>
             </div>
-            <OrdenMovil campos={CAMPOS_STOCK} orden={orden} onCambiar={setOrden} />
             <div className="tarjetas-registros">
               {filasOrdenadas.map((fila) => (
                 <article

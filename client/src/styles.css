@@ -314,8 +314,7 @@ main {
 }
 
 .lista-dashboard .encabezado,
-.lista-dashboard .paginado,
-.lista-dashboard .orden-movil {
+.lista-dashboard .paginado {
   flex: none;
 }
 
@@ -695,17 +694,6 @@ th {
   opacity: 0.9;
 }
 
-.orden-movil {
-  display: none;
-  flex: none;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: flex-end;
-  margin: 8px 0 0;
-}
-
-.orden-movil label { min-width: 9rem; flex: 1; }
-
 thead th:first-child { border-top-left-radius: 11px; }
 thead th:last-child { border-top-right-radius: 11px; }
 
@@ -812,6 +800,7 @@ fieldset {
   background: var(--tarjeta);
   border-radius: 12px;
   padding: 14px;
+  min-width: 0;
 }
 
 legend { padding: 0 6px; }
@@ -836,9 +825,13 @@ legend { padding: 0 6px; }
 
 .boton.solo-celular { display: none; }
 
-button.icono, label.icono { padding: 6px; line-height: 0; }
-button.icono svg, button.tacho svg, label.icono svg { width: 18px; height: 18px; fill: var(--verde); }
-button.icono[aria-label="Eliminar"] svg, button.tacho svg { fill: var(--negativo); }
+button.icono, a.icono, label.icono { padding: 6px; line-height: 0; }
+a.icono { display: inline-flex; align-items: center; text-decoration: none; }
+button.icono svg, a.icono svg, button.tacho svg, label.icono svg { width: 18px; height: 18px; fill: var(--verde); }
+button.icono[aria-label="Eliminar"] svg,
+button.icono[aria-label="Quitar"] svg,
+button.icono[aria-label="Quitar carrito"] svg,
+button.tacho svg { fill: var(--negativo); }
 .acciones-fila { display: inline-flex; gap: 4px; align-items: center; }
 
 .tarjetas-fechas {
@@ -1172,14 +1165,7 @@ button.copiable {
 
 .tarjeta-registro .factura-dia { flex-wrap: wrap; }
 
-.tarjeta-registro .factura-dia button,
-.tarjeta-registro .factura-dia a {
-  border: 1px solid var(--borde);
-  background: var(--superficie);
-  color: var(--texto);
-  border-radius: 8px;
-  padding: 6px 8px;
-  font-size: 0.78rem;
+.tarjeta-registro .factura-dia a.icono {
   text-decoration: none;
 }
 
@@ -1437,7 +1423,13 @@ button.tacho { padding: 4px; line-height: 0; }
 .factura-dia {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 14px;
+}
+
+.factura-grupo {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
 }
 
 button:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -1530,15 +1522,22 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .foto-producto label.icono.boton-archivo { display: none; }
   .col-oculta-800 { display: none; }
   .tabla-publicaciones col.col-oculta-800 { width: 0; }
-  .cuerpo-detalle { overflow: visible; flex: none; }
-  .pantalla:has(.cuerpo-detalle) { overflow: auto; }
-  .cuerpo-grilla { overflow: auto; }
-  .orden-movil { display: flex; }
+  .pantalla { overflow: auto; }
+  .cuerpo,
+  .cuerpo-grilla,
+  .cuerpo-detalle,
+  .lista-dashboard {
+    flex: none;
+    overflow: visible;
+  }
+  .pantalla .tabla-wrap,
+  .pantalla .tabla-wrap.acotada,
   .tabla-wrap.tabla-compras,
   .publicaciones-cuentas .tabla-wrap.tabla-publicaciones-acotada {
     flex: none;
-    max-height: 42vh;
+    max-height: none;
   }
+  .modal .tabla-wrap { max-height: 50vh; }
   .encabezado > :first-child,
   .encabezado > .producto-cabeza {
     flex: none;
@@ -1650,11 +1649,6 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .solo-celular, .boton.solo-celular { display: inline-block; }
   .boton-chico { font-size: 0.78rem; padding: 6px 8px; white-space: nowrap; }
   .filtros-acciones .alta-derecha { margin-left: 0; }
-  .pantalla:has(.lista-dashboard),
-  .pantalla.lista-gastos,
-  .pantalla.lista-facturas,
-  .pantalla.lista-compra-dia { overflow: auto; }
-  .lista-dashboard { flex: none; overflow: visible; }
   .lista-dashboard .tabla-wrap { flex: none; }
   .acciones-barra {
     margin-left: auto;
@@ -1669,9 +1663,32 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
     top: calc(100% + 6px);
     bottom: auto;
   }
-  .filtros, .grilla, .grilla.dos, .filtros.filtros-stock { grid-template-columns: 1fr; }
+  .filtros, .grilla, .grilla.dos, .grilla.tres, .filtros.filtros-stock { grid-template-columns: 1fr; }
   .filtros-pareja { grid-template-columns: 1fr 1fr; }
-  .grilla.tres { grid-template-columns: repeat(3, 1fr); }
+  .formulario fieldset,
+  .formulario label,
+  .formulario .publicacion {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .formulario input:not([type="checkbox"]):not([type="radio"]),
+  .formulario select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .modal.modal-alta {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    margin: auto;
+  }
+  .modal.modal-alta .modal-contenido {
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    overflow: auto;
+    overflow-x: hidden;
+    padding: 14px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
   .tabla-dashboard { display: none; }
   .tarjetas-productos { display: flex; flex-direction: column; gap: 10px; }
   .tarjetas-registros,

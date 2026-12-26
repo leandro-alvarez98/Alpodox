@@ -6,7 +6,6 @@ import { AccionesFila } from "../components/AccionesFila";
 import { EtiquetaKpi } from "../components/EtiquetaKpi";
 import { CabeceraOrden } from "../components/CabeceraOrden";
 import { NumeroCopiable } from "../components/NumeroCopiable";
-import { OrdenMovil } from "../components/OrdenMovil";
 import { PublicacionTienda } from "../components/PublicacionTienda";
 import { TituloPublicacion } from "../components/TituloPublicacion";
 import { EstadoPublicacion } from "../components/EstadoPublicacion";
@@ -43,16 +42,8 @@ import {
   type PublicacionTiendaDetalle,
 } from "../api";
 import { ordenarFilas, type EstadoOrden } from "../ordenar";
-import { CAMPOS_PUBLICACION, valorOrdenPublicacion } from "../ordenarPublicaciones";
+import { valorOrdenPublicacion } from "../ordenarPublicaciones";
 import { useOrden } from "../useOrden";
-
-const CAMPOS_GASTOS_FAB = [
-  { id: "fecha", etiqueta: "Fecha" },
-  { id: "concepto", etiqueta: "Concepto" },
-  { id: "cantidad", etiqueta: "Cantidad" },
-  { id: "total", etiqueta: "Total" },
-  { id: "costoPorUnidad", etiqueta: "Costo por unidad" },
-];
 
 function valorGastoFab(fila: GastoFabricacion, campo: string): unknown {
   if (campo === "fecha") return fila.fecha;
@@ -619,7 +610,6 @@ export function FabricacionProducto({ id }: { id: string }) {
               </tbody>
             </table>
           </div>
-          <OrdenMovil campos={CAMPOS_GASTOS_FAB} orden={ordenGastos.orden} onCambiar={ordenGastos.setOrden} />
           <div className="tarjetas-registros">
             {gastosOrdenados.length === 0 && <p>No hay gastos de fabricación para este envase.</p>}
             {gastosOrdenados.map((fila) => (
@@ -714,7 +704,6 @@ export function FabricacionProducto({ id }: { id: string }) {
             <PublicacionTienda publicacion={tienda} cargando={!tiendaLista} error={errorTienda} />
           ) : (
             <>
-              <OrdenMovil campos={CAMPOS_PUBLICACION} orden={ordenPublicaciones.orden} onCambiar={ordenPublicaciones.setOrden} />
               <TarjetasPublicaciones
                 filas={publicacionesOrdenadas}
                 onEditar={abrirEditarPublicacion}
