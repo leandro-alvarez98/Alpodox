@@ -37,6 +37,25 @@ export function CrearProducto({
   const [guardando, setGuardando] = useState(false);
   const productoCompleto = nombre.trim() !== "" && detalle.trim() !== "";
 
+  function compraEmpezada(compra: CompraForm): boolean {
+    return Boolean(
+      compra.proveedor.trim()
+      || compra.unidadesPorPaquete.trim()
+      || compra.cantidadPaquetes.trim()
+      || compra.costoPorPaquete.trim(),
+    );
+  }
+
+  function compraCompleta(compra: CompraForm): boolean {
+    return Boolean(
+      compra.fecha.trim()
+      && compra.proveedor.trim()
+      && compra.unidadesPorPaquete.trim()
+      && compra.cantidadPaquetes.trim()
+      && compra.costoPorPaquete.trim(),
+    );
+  }
+
   useEffect(() => {
     if (!fabricacion) return;
     listarPresentaciones()
@@ -64,14 +83,9 @@ export function CrearProducto({
       setError("Completá el nombre y el detalle del producto.");
       return;
     }
-    if (!fabricacion && compras.some((compra) =>
-      !compra.fecha.trim()
-      || !compra.proveedor.trim()
-      || !compra.unidadesPorPaquete.trim()
-      || !compra.cantidadPaquetes.trim()
-      || !compra.costoPorPaquete.trim()
-    )) {
-      setError("Cargá al menos una compra.");
+    const comprasCargadas = fabricacion ? [] : compras.filter(compraEmpezada);
+    if (comprasCargadas.some((compra) => !compraCompleta(compra))) {
+      setError("Completá la compra: fecha, proveedor, unidades, cantidad y costo.");
       return;
     }
     const form = new FormData();
@@ -89,7 +103,7 @@ export function CrearProducto({
       form.set(
         "compras",
         JSON.stringify(
-          compras.map((compra) => ({
+          comprasCargadas.map((compra) => ({
             fecha: compra.fecha,
             proveedor: compra.proveedor,
             unidadesPorPaquete: compra.unidadesPorPaquete,
@@ -213,12 +227,12 @@ export function CrearProducto({
                       type="date"
                       value={compra.fecha}
                       onChange={(evento) => actualizarCompra(indice, "fecha", evento.target.value)}
-                      required
                     />
                   </label>
                   <SelectorProveedor
                     value={compra.proveedor}
                     permitirAlta={false}
+                    requerido={false}
                     onChange={(proveedor) => actualizarCompra(indice, "proveedor", proveedor)}
                   />
                 </div>
@@ -229,7 +243,6 @@ export function CrearProducto({
                       inputMode="decimal"
                       value={compra.unidadesPorPaquete}
                       onChange={(evento) => actualizarCompra(indice, "unidadesPorPaquete", evento.target.value)}
-                      required
                     />
                   </label>
                   <label>
@@ -238,7 +251,6 @@ export function CrearProducto({
                       inputMode="decimal"
                       value={compra.cantidadPaquetes}
                       onChange={(evento) => actualizarCompra(indice, "cantidadPaquetes", evento.target.value)}
-                      required
                     />
                   </label>
                   <label>
@@ -247,7 +259,6 @@ export function CrearProducto({
                       inputMode="decimal"
                       value={compra.costoPorPaquete}
                       onChange={(evento) => actualizarCompra(indice, "costoPorPaquete", evento.target.value)}
-                      required
                     />
                   </label>
                 </div>
@@ -344,8 +355,8 @@ export function CrearProducto({
         <div>
           <h1>Crear producto</h1>
           <p>
-            Los productos de compra llevan proveedor en cada compra. Los de fabricación propia no llevan compras.
-            Si son discos abrasivos, cargan grano, diámetro y envase. El costo se detalla después en la pantalla del producto.
+            Los productos de compra pueden crearse sin compras y sin publicaciones. La compra se carga después, cuando exista.
+            Los de fabricación propia no llevan compras. Si son discos abrasivos, cargan grano, diámetro y envase. El costo se detalla después en la pantalla del producto.
           </p>
         </div>
       </header>

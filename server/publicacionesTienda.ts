@@ -265,6 +265,9 @@ export async function leerTableroTienda(): Promise<TableroTienda> {
   const vinculos = await sql<{ productoId: string; productId: string; variantId: string; pack: number }[]>`
     SELECT producto_id, product_id, variant_id, unidades_por_pack AS pack
     FROM tiendanube_vinculo`;
+  const compras = await sql<{ productoId: string }[]>`
+    SELECT DISTINCT producto_id FROM compras`;
+  const conCompra = new Set(compras.map((fila) => fila.productoId));
   const porProducto = new Map(vinculos.map((fila) => [fila.productoId, fila]));
   const porFicha = new Map(fichas.map((ficha) => [`${ficha.productId}:${ficha.variantId}`, ficha]));
   const publicados: PublicadoTienda[] = [];
@@ -285,7 +288,9 @@ export async function leerTableroTienda(): Promise<TableroTienda> {
       });
       continue;
     }
-    const principal = publicacionPrincipal(publicaciones.get(producto.id) ?? []);
+    const pubs = publicaciones.get(producto.id) ?? [];
+    if (producto.origen !== "fabricacion" && !conCompra.has(producto.id) && pubs.length === 0) continue;
+    const principal = publicacionPrincipal(pubs);
     const aviso = principal?.numeroPublicacion
       ? avisos.get(claveAviso(normalizarCuenta(principal.cuenta), principal.numeroPublicacion))
       : undefined;

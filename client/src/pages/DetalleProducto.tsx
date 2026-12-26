@@ -439,6 +439,11 @@ export function DetalleProducto({ id }: { id: string }) {
             </tr>
           </thead>
           <tbody>
+            {comprasOrdenadas.length === 0 && (
+              <tr>
+                <td colSpan={9}>Todavía no hay compras. Cargalas con + Compra cuando existan.</td>
+              </tr>
+            )}
             {comprasOrdenadas.map((fila) => (
               <tr key={fila.id}>
                 <td>{dia(fila.fecha)}</td>
@@ -477,6 +482,7 @@ export function DetalleProducto({ id }: { id: string }) {
         </table>
       </div>
       <div className="tarjetas-registros">
+        {comprasOrdenadas.length === 0 && <p>Todavía no hay compras. Cargalas con + Compra cuando existan.</p>}
         {comprasOrdenadas.map((fila) => (
           <article key={fila.id} className="tarjeta-registro">
             <div className="tarjeta-columnas">

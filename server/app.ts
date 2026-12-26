@@ -310,7 +310,7 @@ function leerProductoCompra(body: Record<string, unknown>): NuevoProducto {
   let publicaciones: PublicacionInput[];
   try {
     const crudo = JSON.parse(String(body.compras ?? "[]")) as CompraInput[];
-    if (!Array.isArray(crudo) || crudo.length === 0) throw new Error("Cargá al menos una compra.");
+    if (!Array.isArray(crudo)) throw new Error("Las compras no tienen un formato válido.");
     compras = crudo.map((item, indice) => {
       const proveedor = String(item.proveedor ?? "").trim();
       if (!proveedor) throw new Error(`Elegí el proveedor de la compra ${indice + 1}.`);

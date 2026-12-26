@@ -621,7 +621,7 @@ export async function crearProducto(input: NuevoProducto, imagen: string | null)
     await tx`
       INSERT INTO productos (id, nombre, detalle, imagen, origen)
       VALUES (${productoId}, ${input.nombre.trim()}, ${input.detalle.trim()}, ${imagen}, 'compra')`;
-    await tx`INSERT INTO compras ${tx(compras)}`;
+    if (compras.length > 0) await tx`INSERT INTO compras ${tx(compras)}`;
     if (publicaciones.length > 0) await tx`INSERT INTO publicaciones ${tx(publicaciones)}`;
   });
   const dias = new Set(compras.map((compra) => `${compra.proveedorId}|${compra.fecha}`));

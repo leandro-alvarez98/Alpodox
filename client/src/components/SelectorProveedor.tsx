@@ -6,9 +6,10 @@ type Props = {
   onChange: (nombre: string) => void;
   etiqueta?: string;
   permitirAlta?: boolean;
+  requerido?: boolean;
 };
 
-export function SelectorProveedor({ value, onChange, etiqueta = "Proveedor", permitirAlta = true }: Props) {
+export function SelectorProveedor({ value, onChange, etiqueta = "Proveedor", permitirAlta = true, requerido = true }: Props) {
   const [lista, setLista] = useState<Proveedor[]>([]);
   const [cargando, setCargando] = useState(true);
   const [mostrarAlta, setMostrarAlta] = useState(false);
@@ -25,7 +26,7 @@ export function SelectorProveedor({ value, onChange, etiqueta = "Proveedor", per
   useEffect(() => {
     recargar()
       .then((proveedores) => {
-        if (!value && proveedores.length > 0) onChange(proveedores[0].nombre);
+        if (requerido && !value && proveedores.length > 0) onChange(proveedores[0].nombre);
       })
       .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudieron cargar los proveedores."))
       .finally(() => setCargando(false));
@@ -52,9 +53,10 @@ export function SelectorProveedor({ value, onChange, etiqueta = "Proveedor", per
     <div className="selector-proveedor">
       <label>
         {etiqueta}
-        <select value={value} onChange={(evento) => onChange(evento.target.value)} required disabled={cargando}>
+        <select value={value} onChange={(evento) => onChange(evento.target.value)} required={requerido} disabled={cargando}>
           {cargando && <option value="">Cargando…</option>}
           {!cargando && lista.length === 0 && <option value="">No hay proveedores</option>}
+          {!cargando && lista.length > 0 && !requerido && <option value="">Elegí un proveedor</option>}
           {lista.map((item) => (
             <option key={item.id} value={item.nombre}>
               {item.nombre}

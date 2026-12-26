@@ -96,6 +96,7 @@ export async function listarVerificacion(): Promise<FilaVerificacion[]> {
     const unidades = compradoPorProducto.get(producto.productoId) ?? 0;
     const pubs = (pubsPorProducto.get(producto.productoId) ?? []).filter((fila) => fila.numeroPublicacion);
     const vinculo = vinculoPorProducto.get(producto.productoId);
+    if (unidades === 0 && pubs.length === 0 && !vinculo) continue;
     const pack = packPrincipal(pubs);
     const faltaPack = !(pack > 0);
     const comprado = faltaPack ? unidades : unidades / pack;

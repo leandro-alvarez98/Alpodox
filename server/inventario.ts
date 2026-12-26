@@ -204,8 +204,11 @@ export async function listarInventario(): Promise<FilaInventario[]> {
     proveedoresPorProducto.set(fila.productoId, lista);
   }
 
-  return productos.map((producto) => {
+  return productos.flatMap((producto) => {
     const pubs = pubsPorProducto.get(producto.productoId) ?? [];
+    const tieneCompra = (proveedoresPorProducto.get(producto.productoId) ?? []).length > 0;
+    const vinculoPrevio = vinculoPorProducto.get(producto.productoId);
+    if (producto.origen !== "fabricacion" && !tieneCompra && pubs.length === 0 && !vinculoPrevio) return [];
     const numeros = (cuenta: CuentaMl) =>
       pubs
         .filter((fila) => fila.cuenta === cuenta && fila.numeroPublicacion)
