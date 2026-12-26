@@ -1345,6 +1345,18 @@ export async function obtenerPublicacionesMl(cuenta: CuentaMl): Promise<LecturaP
   return cuerpo;
 }
 
+export type CanalInventario = CuentaMl | "Tienda Nube";
+
+export type PublicacionInventario = {
+  id: string;
+  canal: CanalInventario;
+  numeroPublicacion: string | null;
+  titulo: string;
+  estado: string | null;
+  stock: number | null;
+  faltaLeer: boolean;
+};
+
 export type FilaInventario = {
   productoId: string;
   nombre: string;
@@ -1362,6 +1374,7 @@ export type FilaInventario = {
   faltaLeerTienda: boolean;
   faltaLeerMercadoLibre: boolean;
   stockTotal: number | null;
+  publicaciones: PublicacionInventario[];
 };
 
 export type LecturaInventario = {

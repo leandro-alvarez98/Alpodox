@@ -86,7 +86,7 @@ export async function listarVerificacion(): Promise<FilaVerificacion[]> {
     pubsPorProducto.set(fila.productoId, lista);
   }
   const vinculoPorProducto = new Map(vinculos.map((fila) => [fila.productoId, fila]));
-  const lecturas: Record<CuentaMl, Map<string, { stock: number | null; vendidos: number | null; estado: string | null }> | null> = {
+  const lecturas: Record<CuentaMl, Map<string, { stock: number | null; vendidos: number | null; estado: string | null; titulo: string | null }> | null> = {
     Alpodox: alpodox,
     ALP: alp,
   };

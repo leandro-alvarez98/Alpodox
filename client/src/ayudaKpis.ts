@@ -25,6 +25,7 @@ function estadoStock(): string {
 
 export const ayudaKpi = {
   productos: "Cuenta los productos que siguen en la lista. Un producto dado de baja no entra.",
+  productosStock: "Cuenta los productos de la lista actual. Un filtro de nombre o proveedor achica ese número.",
   publicacionesAlpodox:
     "Cuenta los avisos cargados en Alpodox de los productos que siguen en la lista. Entran también los pausados o inactivos: no se filtra por el estado de Mercado Libre.",
   publicacionesAlp:

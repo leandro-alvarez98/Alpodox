@@ -702,6 +702,211 @@ thead th:last-child { border-top-right-radius: 11px; }
 
 .fila-click { cursor: pointer; }
 
+.stock-titulo-producto {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.stock-titulo-producto strong {
+  font-weight: 700;
+}
+
+.stock-titulo-producto span {
+  color: var(--texto-suave, var(--texto));
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.stock-titulo-producto:hover strong,
+.stock-titulo-producto:focus-visible strong {
+  text-decoration: underline;
+}
+
+.stock-desplegable.abierto td,
+.tarjeta-registro.stock-desplegable.abierto {
+  border-color: var(--dorado);
+}
+
+.fila-publicacion-stock td {
+  background: var(--fondo);
+  font-size: 0.9rem;
+  padding-top: 14px;
+  padding-bottom: 14px;
+  border-top: 1px solid var(--borde);
+  border-bottom: 1px solid var(--borde);
+}
+
+.fila-publicacion-stock td:first-child {
+  border-left: 3px solid var(--dorado);
+}
+
+.tabla-stock table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.tabla-stock .col-foto { width: 64px; }
+.tabla-stock .col-producto { width: 14%; }
+.tabla-stock .col-cuenta { width: 7.5rem; }
+.tabla-stock .col-numero { width: 7.5rem; }
+.tabla-stock .col-titulo { width: 20%; }
+.tabla-stock .col-estado { width: 6.5rem; }
+.tabla-stock .col-stock { width: 4.75rem; }
+.tabla-stock .col-total { width: 6.5rem; }
+
+.stock-tarjeta-cabeza {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.stock-tarjeta-cabeza .foto,
+.stock-tarjeta-cabeza .sin-foto,
+.stock-tarjeta-total {
+  width: 72px;
+  height: 72px;
+  flex: none;
+}
+
+.stock-tarjeta-cabeza .tarjeta-titulo {
+  flex: 1;
+  min-width: 0;
+  padding-right: 0;
+}
+
+.stock-tarjeta-total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.stock-tarjeta-total > span {
+  color: var(--muted);
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.stock-tarjeta-total strong {
+  font-size: 1.35rem;
+  line-height: 1;
+  font-weight: 700;
+}
+
+.stock-tarjeta-total strong.falta {
+  max-width: 68px;
+  font-size: 0.62rem;
+  line-height: 1.15;
+}
+
+.stock-tarjeta-cuentas {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+
+.stock-tarjeta-cuentas div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  font-size: 1.1rem;
+}
+
+.stock-tarjeta-cuentas span {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.stock-tarjeta-cuentas .pastilla-positiva,
+.stock-tarjeta-cuentas .pastilla-neutra,
+.stock-tarjeta-cuentas .pastilla-negativa,
+.stock-tarjeta-cuentas .pastilla-dorado {
+  font-size: 1.1rem;
+}
+
+.tabla-stock th,
+.tabla-stock td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.tabla-stock th:nth-child(4),
+.tabla-stock td:nth-child(4) {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.stock-publicacion-titulo {
+  overflow-wrap: anywhere;
+}
+
+.stock-publicacion-campos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+  margin: 0;
+}
+
+.stock-publicacion-campos div {
+  min-width: 0;
+}
+
+.stock-publicacion-campos dt {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.stock-publicacion-campos dd {
+  margin: 0;
+}
+
+.stock-publicacion-campos div:nth-child(3) {
+  grid-column: 1 / -1;
+}
+
+.stock-publicaciones-movil {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--borde);
+}
+
+.stock-publicacion-tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-left: 3px solid var(--dorado);
+  border-radius: 10px;
+}
+
+.stock-publicacion-tarjeta p {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.tarjeta-titulo .stock-titulo-producto strong {
+  font-size: 0.92rem;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .tabla-wrap tbody tr:hover td,
   .fila-click:hover td {

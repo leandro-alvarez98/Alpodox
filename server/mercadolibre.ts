@@ -549,19 +549,20 @@ export async function leerStocksCuenta(cuenta: CuentaMl): Promise<Map<string, nu
 
 export async function leerStockYVendidosCuenta(
   cuenta: CuentaMl,
-): Promise<Map<string, { stock: number | null; vendidos: number | null; estado: string | null }> | null> {
+): Promise<Map<string, { stock: number | null; vendidos: number | null; estado: string | null; titulo: string | null }> | null> {
   const conexion = await conexionDeCuenta(cuenta);
   if (!conexion) return null;
   try {
     const vigente = await renovarSiHaceFalta(conexion);
     const ids = await idsDeCuenta(vigente.userId, vigente.accessToken);
     const items = await itemsPorIds(vigente.accessToken, ids);
-    const leidos = new Map<string, { stock: number | null; vendidos: number | null; estado: string | null }>();
+    const leidos = new Map<string, { stock: number | null; vendidos: number | null; estado: string | null; titulo: string | null }>();
     const guardar = (item: ItemMl) => {
       const id = normalizarIdPublicacion(String(item.id ?? ""));
       if (!id) return;
       const estado = typeof item.status === "string" && item.status.trim() ? item.status.trim() : null;
-      leidos.set(id, { stock: stockDeItem(item), vendidos: vendidosDeItem(item), estado });
+      const titulo = typeof item.title === "string" && item.title.trim() ? item.title.trim() : null;
+      leidos.set(id, { stock: stockDeItem(item), vendidos: vendidosDeItem(item), estado, titulo });
     };
     for (const item of items) guardar(item);
     try {

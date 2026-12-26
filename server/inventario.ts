@@ -3,6 +3,18 @@ import { leerStockYVendidosCuenta } from "./mercadolibre.js";
 import { conexionActual, listarVariantesTienda } from "./tiendanube.js";
 import type { CuentaMl } from "./types.js";
 
+export type CanalInventario = CuentaMl | "Tienda Nube";
+
+export type PublicacionInventario = {
+  id: string;
+  canal: CanalInventario;
+  numeroPublicacion: string | null;
+  titulo: string;
+  estado: string | null;
+  stock: number | null;
+  faltaLeer: boolean;
+};
+
 export type FilaInventario = {
   productoId: string;
   nombre: string;
@@ -20,23 +32,33 @@ export type FilaInventario = {
   faltaLeerTienda: boolean;
   faltaLeerMercadoLibre: boolean;
   stockTotal: number | null;
+  publicaciones: PublicacionInventario[];
 };
 
 type PublicacionStock = {
+  id: string;
   productoId: string;
   cuenta: CuentaMl;
   numeroPublicacion: string | null;
+  titulo: string;
 };
 
 type LecturaAviso = {
   stock: number | null;
   estado: string | null;
+  titulo: string | null;
 };
 
 type CanalLeido = {
   publicaciones: number;
   stock: number | null;
   faltaLeer: boolean;
+};
+
+type FichaTiendaLeida = {
+  stock: number | null;
+  publicada: boolean;
+  nombre: string;
 };
 
 function normalizarIdPublicacion(valor: string): string {
@@ -57,12 +79,12 @@ function leerCanal(numeros: string[], lecturas: Map<string, LecturaAviso> | null
   return { publicaciones: numeros.length, stock: stockActivo, faltaLeer: false };
 }
 
-async function stocksTienda(): Promise<Map<string, { stock: number | null; publicada: boolean }> | null> {
+async function stocksTienda(): Promise<Map<string, FichaTiendaLeida> | null> {
   const conexion = await conexionActual();
   if (!conexion) return null;
   try {
     const variantes = await listarVariantesTienda();
-    return new Map(variantes.map((fila) => [`${fila.productId}:${fila.variantId}`, { stock: fila.stock, publicada: fila.publicada }]));
+    return new Map(variantes.map((fila) => [`${fila.productId}:${fila.variantId}`, { stock: fila.stock, publicada: fila.publicada, nombre: fila.nombre }]));
   } catch {
     return null;
   }
@@ -70,12 +92,80 @@ async function stocksTienda(): Promise<Map<string, { stock: number | null; publi
 
 const PROVEEDOR_SIN_ASIGNAR = "Sin asignar";
 const ETIQUETA_FABRICACION_PROPIA = "Fabricación propia";
+const ORDEN_CANAL: Record<CanalInventario, number> = { Alpodox: 0, ALP: 1, "Tienda Nube": 2 };
 
 function proveedorDeProducto(origen: string, nombres: string[]): string {
   if (origen === "fabricacion") return ETIQUETA_FABRICACION_PROPIA;
   const set = new Set(nombres.map((nombre) => nombre.trim()).filter((nombre) => nombre && nombre !== PROVEEDOR_SIN_ASIGNAR));
   if (set.size === 0) return PROVEEDOR_SIN_ASIGNAR;
   return [...set].sort((a, b) => a.localeCompare(b, "es")).join(", ");
+}
+
+function rangoEstado(fila: PublicacionInventario): number {
+  if (fila.estado === "active") return 0;
+  if (fila.estado === "paused") return 1;
+  return 2;
+}
+
+function ordenarPublicaciones(filas: PublicacionInventario[]): PublicacionInventario[] {
+  return [...filas].sort((a, b) => {
+    const porEstado = rangoEstado(a) - rangoEstado(b);
+    if (porEstado !== 0) return porEstado;
+    const porCanal = ORDEN_CANAL[a.canal] - ORDEN_CANAL[b.canal];
+    if (porCanal !== 0) return porCanal;
+    return a.titulo.localeCompare(b.titulo, "es");
+  });
+}
+
+function publicacionMl(
+  fila: PublicacionStock,
+  lecturas: Map<string, LecturaAviso> | null,
+): PublicacionInventario {
+  const numero = fila.numeroPublicacion?.trim() || null;
+  const tituloLocal = fila.titulo.trim();
+  if (!numero) {
+    return {
+      id: fila.id,
+      canal: fila.cuenta,
+      numeroPublicacion: null,
+      titulo: tituloLocal || "Sin número",
+      estado: null,
+      stock: null,
+      faltaLeer: false,
+    };
+  }
+  if (!lecturas) {
+    return {
+      id: fila.id,
+      canal: fila.cuenta,
+      numeroPublicacion: numero,
+      titulo: tituloLocal || "Falta leer",
+      estado: null,
+      stock: null,
+      faltaLeer: true,
+    };
+  }
+  const aviso = lecturas.get(normalizarIdPublicacion(numero));
+  if (!aviso || aviso.stock == null || !aviso.estado) {
+    return {
+      id: fila.id,
+      canal: fila.cuenta,
+      numeroPublicacion: numero,
+      titulo: aviso?.titulo || tituloLocal || "Falta leer",
+      estado: aviso?.estado ?? null,
+      stock: aviso?.stock ?? null,
+      faltaLeer: true,
+    };
+  }
+  return {
+    id: fila.id,
+    canal: fila.cuenta,
+    numeroPublicacion: numero,
+    titulo: aviso.titulo || tituloLocal || "Falta leer",
+    estado: aviso.estado,
+    stock: aviso.stock,
+    faltaLeer: false,
+  };
 }
 
 export async function listarInventario(): Promise<FilaInventario[]> {
@@ -86,7 +176,7 @@ export async function listarInventario(): Promise<FilaInventario[]> {
       WHERE eliminado = false
       ORDER BY nombre`,
     sql<PublicacionStock[]>`
-      SELECT producto_id, cuenta, numero_publicacion
+      SELECT id, producto_id, cuenta, numero_publicacion, titulo
       FROM publicaciones`,
     sql<{ productoId: string; productId: string; variantId: string }[]>`
       SELECT producto_id, product_id, variant_id
@@ -126,13 +216,14 @@ export async function listarInventario(): Promise<FilaInventario[]> {
     const vinculadoTienda = Boolean(vinculo);
     let stockTienda: number | null = null;
     let faltaLeerTienda = false;
+    let fichaTienda: FichaTiendaLeida | undefined;
     if (vinculo) {
       if (!stocksDeTienda) {
         faltaLeerTienda = true;
       } else {
-        const ficha = stocksDeTienda.get(`${vinculo.productId}:${vinculo.variantId}`);
-        if (!ficha || ficha.stock == null) faltaLeerTienda = true;
-        else stockTienda = ficha.publicada ? ficha.stock : 0;
+        fichaTienda = stocksDeTienda.get(`${vinculo.productId}:${vinculo.variantId}`);
+        if (!fichaTienda || fichaTienda.stock == null) faltaLeerTienda = true;
+        else stockTienda = fichaTienda.publicada ? fichaTienda.stock : 0;
       }
     }
     const faltaLeerMercadoLibre = alpodox.faltaLeer || alp.faltaLeer;
@@ -154,6 +245,20 @@ export async function listarInventario(): Promise<FilaInventario[]> {
       }
       stockTotal = hay ? suma : null;
     }
+    const detalle: PublicacionInventario[] = pubs.map((fila) =>
+      publicacionMl(fila, fila.cuenta === "Alpodox" ? stocksAlpodox : stocksAlp),
+    );
+    if (vinculo) {
+      detalle.push({
+        id: `tienda-${producto.productoId}`,
+        canal: "Tienda Nube",
+        numeroPublicacion: null,
+        titulo: fichaTienda?.nombre || producto.nombre,
+        estado: faltaLeerTienda ? null : fichaTienda?.publicada ? "active" : "unpublished",
+        stock: faltaLeerTienda ? null : fichaTienda?.stock ?? null,
+        faltaLeer: faltaLeerTienda,
+      });
+    }
     return {
       productoId: producto.productoId,
       nombre: producto.nombre,
@@ -171,6 +276,7 @@ export async function listarInventario(): Promise<FilaInventario[]> {
       faltaLeerTienda,
       faltaLeerMercadoLibre,
       stockTotal,
+      publicaciones: ordenarPublicaciones(detalle),
     };
   });
 }

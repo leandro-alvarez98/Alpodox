@@ -63,7 +63,7 @@ type ProductoFila = {
   origen: string;
 };
 
-type LecturaAviso = { stock: number | null; vendidos: number | null; estado: string | null };
+type LecturaAviso = { stock: number | null; vendidos: number | null; estado: string | null; titulo: string | null };
 
 export type ResultadoCargaTienda = {
   creados: { productoId: string; nombre: string; productId: string }[];
@@ -152,7 +152,7 @@ async function lecturaDePublicacion(
   if (actual && actual.stock != null) return actual;
   const ficha = await leerFichaAvisoMl(cuenta, publicacion.numeroPublicacion);
   if (!ficha) return actual ?? null;
-  return { stock: ficha.stock, vendidos: null, estado: ficha.estado };
+  return { stock: ficha.stock, vendidos: null, estado: ficha.estado, titulo: ficha.titulo };
 }
 
 async function publicacionesActivas(
