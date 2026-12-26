@@ -256,6 +256,23 @@ main {
   flex: 1 1 22rem;
 }
 
+.pantalla-stock .encabezado {
+  align-items: flex-start;
+}
+
+.pantalla-stock .encabezado .resumen {
+  flex: none;
+}
+
+@media (min-width: 801px) {
+  .pantalla-stock .encabezado .resumen {
+    order: 1;
+  }
+  .pantalla-stock .encabezado > .boton {
+    order: 2;
+  }
+}
+
 @media (min-width: 801px) {
   .lista-gastos .encabezado {
     flex-wrap: nowrap;
@@ -659,10 +676,10 @@ table { width: max-content; min-width: 100%; border-collapse: separate; border-s
 }
 
 .tabla-dashboard table {
-  width: max-content;
-  min-width: 100%;
-  max-width: none;
-  table-layout: auto;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  table-layout: fixed;
 }
 
 .tabla-dashboard th,
@@ -678,11 +695,21 @@ table { width: max-content; min-width: 100%; border-collapse: separate; border-s
 
 .tabla-dashboard .col-foto,
 .tabla-ajusta .col-foto { width: 72px; }
-.tabla-dashboard .col-texto { min-width: 9rem; }
-.tabla-dashboard .col-proveedor { width: 11%; min-width: 7rem; }
-.tabla-dashboard .col-monto { width: 7.5rem; }
-.tabla-dashboard .col-relacion { width: 7.5rem; }
+.tabla-dashboard .col-texto { width: auto; }
+.tabla-dashboard .col-proveedor { width: 11%; }
+.tabla-dashboard .col-monto { width: 8.25rem; }
+.tabla-dashboard .col-paquete { width: 11.5rem; }
+.tabla-dashboard .col-relacion { width: 8rem; }
 .tabla-dashboard .col-acciones { width: 5.75rem; }
+
+.tabla-dashboard .texto-dos-renglones {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
 
 .tabla-dashboard td:nth-child(n + 5) {
   white-space: nowrap;

@@ -294,7 +294,7 @@ export function Stock() {
   }
 
   return (
-    <section className="pantalla">
+    <section className="pantalla pantalla-stock">
       <header className="encabezado">
         <div>
           <h1>Stock</h1>

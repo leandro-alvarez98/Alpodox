@@ -248,7 +248,7 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
               <col className="col-proveedor" />
               <col className="col-texto" />
               <col className="col-monto" />
-              <col className="col-monto col-oculta-angosta" />
+              <col className="col-paquete col-oculta-angosta" />
               <col className="col-monto" />
               <col className="col-relacion col-oculta-angosta" />
               <col className="col-acciones" />
@@ -416,11 +416,15 @@ function Fila({
         {fila.imagen ? <img className="foto" src={`/imagenes/${fila.imagen}`} alt="" /> : <span className="sin-foto">Sin foto</span>}
       </td>
       <td>
-        <strong>{fila.nombre}</strong>
-        <div className="detalle">{fila.detalle}</div>
+        <strong className="texto-dos-renglones">{fila.nombre}</strong>
+        {fila.detalle ? <div className="detalle texto-dos-renglones">{fila.detalle}</div> : null}
       </td>
-      <td>{fila.proveedor || "Sin asignar"}</td>
-      <td>{fila.titulo}</td>
+      <td>
+        <span className="texto-dos-renglones">{fila.proveedor || "Sin asignar"}</span>
+      </td>
+      <td>
+        <span className="texto-dos-renglones">{fila.titulo}</span>
+      </td>
       <td>{moneda(fila.costoPorUnidad)}</td>
       <td className="col-oculta-angosta">{moneda(fila.costoPaqueteVenta)}</td>
       <td>{fila.titulo === "—" ? "—" : fila.faltaPack ? MENSAJE_FALTAN_UNIDADES : fila.faltaLeerAviso ? "Falta leer" : moneda(fila.ganancia)}</td>
