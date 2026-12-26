@@ -548,7 +548,7 @@ export function FabricacionProducto({ id }: { id: string }) {
         </div>
       </header>
 
-      <div className="cuerpo">
+      <div className="cuerpo cuerpo-detalle">
         {error && <p className="error">{error}</p>}
 
         <section>
@@ -569,7 +569,7 @@ export function FabricacionProducto({ id }: { id: string }) {
             En cada fila se puede adjuntar la factura.
           </p>
           {facturaOk && <p className="ok">{facturaOk}</p>}
-          <div className="tabla-wrap acotada solo-escritorio">
+          <div className="tabla-wrap acotada tabla-compras tabla-ajusta solo-escritorio">
             <table>
               <thead>
                 <tr>

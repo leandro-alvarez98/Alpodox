@@ -576,6 +576,44 @@ select.nombre-factura { min-width: 9rem; width: 9rem; }
   min-height: 0;
 }
 
+@media (min-width: 801px) {
+  .cuerpo-detalle > .solo-escritorio {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .cuerpo-detalle > .solo-escritorio > .barra-grilla,
+  .cuerpo-detalle > .publicaciones-cuentas.solo-escritorio > .barra-grilla,
+  .cuerpo-detalle > .publicaciones-cuentas.solo-escritorio > .pestanas-cuenta {
+    flex: none;
+  }
+
+  .cuerpo-detalle .publicaciones-cuentas {
+    flex: 1 1 12rem;
+    min-height: 12rem;
+    overflow: hidden;
+  }
+
+  .cuerpo-detalle > section:not(.publicaciones-cuentas) {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .cuerpo-detalle > section:not(.publicaciones-cuentas) .tabla-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 33vh;
+    overflow: auto;
+  }
+}
+
 .tabla-ajusta {
   overflow: auto;
 }
