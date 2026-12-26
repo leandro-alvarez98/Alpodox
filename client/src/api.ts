@@ -226,9 +226,10 @@ export type DetalleFabricacion = {
   detalle: string;
   imagen: string | null;
   origen: "fabricacion";
-  grano: number;
-  diametroMm: number;
-  presentacion: Presentacion;
+  disco: boolean;
+  grano: number | null;
+  diametroMm: number | null;
+  presentacion: Presentacion | null;
   costoFabricacion: number;
   costoPorUnidad: number;
   costos: CostoFabricacion[];
@@ -804,6 +805,7 @@ export type GastoFabricacionForm = {
   cantidad: string;
   costoTotal: string;
   presentacionId: string;
+  productoId?: string;
   baseEnvase: boolean;
 };
 
@@ -848,7 +850,10 @@ async function guardarGastoFabricacion(ruta: string, method: "POST" | "PATCH", d
   const respuesta = await pedir(ruta, {
     method,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...datos, reparto: datos.presentacionId ? "unidad" : "prorrateo" }),
+    body: JSON.stringify({
+      ...datos,
+      reparto: datos.productoId || datos.presentacionId ? "unidad" : "prorrateo",
+    }),
   });
   if (respuesta.status === 204) return;
   const cuerpo = (await respuesta.json()) as { error?: string };

@@ -395,19 +395,19 @@ export function FabricacionProducto({ id }: { id: string }) {
     setGastoConcepto("");
     setGastoCantidad("");
     setGastoTotal("");
-    setGastoEnvase(datos.presentacion.id);
-    cargarListasGasto();
+    setGastoEnvase(datos.presentacion?.id ?? "");
+    if (datos.disco) cargarListasGasto();
     abrirCuadro(dialogGasto.current);
   }
 
   function abrirEditarGasto(fila: GastoFabricacion) {
     setEditandoGastoId(fila.id);
     setGastoFecha(fila.fecha);
-    setGastoConcepto(fila.conceptoId);
+    setGastoConcepto(datos?.disco ? fila.conceptoId : fila.concepto);
     setGastoCantidad(String(fila.cantidad));
     setGastoTotal(String(fila.costoTotal));
-    setGastoEnvase(fila.presentacionId ?? datos?.presentacion.id ?? "");
-    cargarListasGasto();
+    setGastoEnvase(fila.presentacionId ?? datos?.presentacion?.id ?? "");
+    if (datos?.disco) cargarListasGasto();
     abrirCuadro(dialogGasto.current);
   }
 
@@ -417,22 +417,33 @@ export function FabricacionProducto({ id }: { id: string }) {
     setGuardandoCosto(true);
     const concepto = conceptos.find((item) => item.id === gastoConcepto);
     const pideEnvase = concepto?.modo !== "prorrateo";
-    const payload = {
-      fecha: gastoFecha,
-      proveedor: "",
-      nombre: concepto?.nombre ?? "",
-      conceptoId: gastoConcepto,
-      cantidad: gastoCantidad,
-      costoTotal: gastoTotal,
-      presentacionId: pideEnvase ? gastoEnvase : "",
-      baseEnvase: concepto?.modo === "pote",
-    };
+    const payload = datos?.disco
+      ? {
+          fecha: gastoFecha,
+          proveedor: "",
+          nombre: concepto?.nombre ?? "",
+          conceptoId: gastoConcepto,
+          cantidad: gastoCantidad,
+          costoTotal: gastoTotal,
+          presentacionId: pideEnvase ? gastoEnvase : "",
+          baseEnvase: concepto?.modo === "pote",
+        }
+      : {
+          fecha: gastoFecha,
+          proveedor: "",
+          nombre: gastoConcepto,
+          cantidad: gastoCantidad,
+          costoTotal: gastoTotal,
+          presentacionId: "",
+          productoId: datos?.id ?? id,
+          baseEnvase: false,
+        };
     try {
       if (editandoGastoId) await actualizarGastoFabricacion(editandoGastoId, payload);
       else await crearGastoFabricacion(payload);
       setEditandoGastoId(null);
       dialogGasto.current?.close();
-      recargar();
+      setDatos(await obtenerFabricacion(id));
     } catch (causa: unknown) {
       setError(causa instanceof Error ? causa.message : "No se pudo guardar el gasto.");
     } finally {
@@ -473,7 +484,7 @@ export function FabricacionProducto({ id }: { id: string }) {
     setError("");
     try {
       await eliminarGastoFabricacion(fila.id);
-      recargar();
+      setDatos(await obtenerFabricacion(id));
     } catch (causa: unknown) {
       setError(causa instanceof Error ? causa.message : "No se pudo eliminar el gasto.");
     }
@@ -518,8 +529,9 @@ export function FabricacionProducto({ id }: { id: string }) {
           <div>
           <h1>{datos.nombre}</h1>
           <p>
-            Fabricación propia · grano {datos.grano} · {datos.diametroMm} mm · {datos.presentacion.nombre} (
-            {datos.presentacion.cantidadDiscos} discos).
+            {datos.disco && datos.presentacion
+              ? `Fabricación propia · grano ${datos.grano} · ${datos.diametroMm} mm · ${datos.presentacion.nombre} (${datos.presentacion.cantidadDiscos} discos).`
+              : "Fabricación propia."}
           </p>
           <p className="detalle">{datos.detalle}</p>
           </div>
@@ -534,7 +546,7 @@ export function FabricacionProducto({ id }: { id: string }) {
         </div>
         <div className="resumen">
           <article>
-            <EtiquetaKpi nombre="Costo de su fabricación" ayuda={ayudaKpi.costoFabricacion} />
+            <EtiquetaKpi nombre="Costo de su fabricación" ayuda={datos.disco ? ayudaKpi.costoFabricacion : ayudaKpi.costoFabricacionProducto} />
             <strong>{moneda(datos.costoFabricacion)}</strong>
           </article>
           <article>
@@ -564,9 +576,9 @@ export function FabricacionProducto({ id }: { id: string }) {
             </div>
           </div>
           <p className="ayuda">
-            Compras hechas para fabricar este envase, y las que se reparten entre todos los potes. El concepto se elige
-            del catálogo. En Gastos, el afilado queda como Afilado; etiquetas y envases dicen también de cuántas unidades son.
-            En cada fila se puede adjuntar la factura.
+            {datos.disco
+              ? "Compras hechas para fabricar este envase, y las que se reparten entre todos los potes. El concepto se elige del catálogo. En Gastos, el afilado queda como Afilado; etiquetas y envases dicen también de cuántas unidades son. En cada fila se puede adjuntar la factura."
+              : "Insumos de este producto: concepto, cantidad y costo total. El costo de una unidad es, por cada concepto, el total dividido por la cantidad. Cada fila queda también en Gastos, como Insumos. En cada fila se puede adjuntar la factura."}
           </p>
           {facturaOk && <p className="ok">{facturaOk}</p>}
           <div className="tabla-wrap acotada tabla-compras tabla-ajusta solo-escritorio">
@@ -584,7 +596,7 @@ export function FabricacionProducto({ id }: { id: string }) {
               <tbody>
                 {datos.gastos.length === 0 && (
                   <tr>
-                    <td colSpan={6}>No hay gastos de fabricación para este envase.</td>
+                    <td colSpan={6}>{datos.disco ? "No hay gastos de fabricación para este envase." : "No hay gastos de fabricación para este producto."}</td>
                   </tr>
                 )}
                 {gastosOrdenados.map((fila) => (
@@ -611,7 +623,7 @@ export function FabricacionProducto({ id }: { id: string }) {
             </table>
           </div>
           <div className="tarjetas-registros">
-            {gastosOrdenados.length === 0 && <p>No hay gastos de fabricación para este envase.</p>}
+            {gastosOrdenados.length === 0 && <p>{datos.disco ? "No hay gastos de fabricación para este envase." : "No hay gastos de fabricación para este producto."}</p>}
             {gastosOrdenados.map((fila) => (
               <article key={fila.id} className="tarjeta-registro">
                 <div className="tarjeta-columnas">
@@ -782,12 +794,16 @@ export function FabricacionProducto({ id }: { id: string }) {
             </label>
             <label>
               Concepto
-              <select value={gastoConcepto} onChange={(evento) => setGastoConcepto(evento.target.value)} required>
-                <option value="">Elegí un concepto</option>
-                {conceptos.map((item) => (
-                  <option key={item.id} value={item.id}>{item.nombre}</option>
-                ))}
-              </select>
+              {datos?.disco ? (
+                <select value={gastoConcepto} onChange={(evento) => setGastoConcepto(evento.target.value)} required>
+                  <option value="">Elegí un concepto</option>
+                  {conceptos.map((item) => (
+                    <option key={item.id} value={item.id}>{item.nombre}</option>
+                  ))}
+                </select>
+              ) : (
+                <input value={gastoConcepto} onChange={(evento) => setGastoConcepto(evento.target.value)} required />
+              )}
             </label>
             <label>
               Cantidad
@@ -797,7 +813,7 @@ export function FabricacionProducto({ id }: { id: string }) {
               Costo total
               <input inputMode="decimal" value={gastoTotal} onChange={(evento) => setGastoTotal(evento.target.value)} required />
             </label>
-            {conceptos.find((item) => item.id === gastoConcepto)?.modo !== "prorrateo" && gastoConcepto !== "" && (
+            {datos?.disco && conceptos.find((item) => item.id === gastoConcepto)?.modo !== "prorrateo" && gastoConcepto !== "" && (
               <label>
                 Envase
                 <select value={gastoEnvase} onChange={(evento) => setGastoEnvase(evento.target.value)} required>

@@ -58,7 +58,8 @@ async function listarLineasInsumo(): Promise<LineaInsumo[]> {
   const filas = await sql<LineaInsumo[]>`
     SELECT g.concepto AS producto_id, g.concepto AS nombre, g.presentacion_id, g.reparto, g.base_envase,
            g.cantidad AS unidades, g.costo_total AS total
-    FROM gastos_fabricacion g`;
+    FROM gastos_fabricacion g
+    WHERE g.producto_id IS NULL`;
   return filas.map((fila) => ({
     productoId: fila.nombre,
     nombre: fila.nombre,
@@ -77,7 +78,8 @@ async function gastosFabricacionDe(presentacionId: string, lineas: LineaInsumo[]
     FROM gastos_fabricacion g
     LEFT JOIN proveedores v ON v.id = g.proveedor_id
     LEFT JOIN presentaciones pr ON pr.id = g.presentacion_id
-    WHERE g.presentacion_id = ${presentacionId} OR g.presentacion_id IS NULL
+    WHERE g.producto_id IS NULL
+      AND (g.presentacion_id = ${presentacionId} OR g.presentacion_id IS NULL)
     ORDER BY g.fecha DESC, g.orden DESC`;
   const potesGlobales = lineas.filter((linea) => linea.baseEnvase).reduce((suma, linea) => suma + linea.unidades, 0);
   const potesAqui = lineas
@@ -150,22 +152,84 @@ export function costosInsumoDe(lineas: LineaInsumo[], presentacionId: string): C
   return resultado;
 }
 
+function costosDeGastosProducto(gastos: { concepto: string; cantidad: number; costoTotal: number }[]): CostoFabricacion[] {
+  const porConcepto = new Map<string, { nombre: string; unidades: number; total: number }>();
+  for (const gasto of gastos) {
+    const clave = gasto.concepto.trim().toLocaleLowerCase("es");
+    const grupo = porConcepto.get(clave) ?? { nombre: gasto.concepto, unidades: 0, total: 0 };
+    grupo.unidades += gasto.cantidad;
+    grupo.total += gasto.costoTotal;
+    porConcepto.set(clave, grupo);
+  }
+  const resultado: CostoFabricacion[] = [];
+  for (const [clave, grupo] of porConcepto) {
+    if (grupo.unidades <= 0) continue;
+    resultado.push({
+      id: `gasto-${clave}`,
+      presentacionId: "",
+      concepto: grupo.nombre,
+      costo: grupo.total / grupo.unidades,
+      calculado: true,
+    });
+  }
+  return resultado;
+}
+
+async function gastosFabricacionDeProducto(productoId: string): Promise<GastoFabricacion[]> {
+  const filas = await sql<(GastoFabricacion & { facturaPath: string | null })[]>`
+    SELECT g.id, g.fecha, COALESCE(v.nombre, '') AS proveedor, COALESCE(g.concepto_id, '') AS concepto_id, g.concepto, g.cantidad, g.costo_total,
+           g.presentacion_id, pr.nombre AS presentacion_nombre, g.reparto, g.base_envase, g.factura_path
+    FROM gastos_fabricacion g
+    LEFT JOIN proveedores v ON v.id = g.proveedor_id
+    LEFT JOIN presentaciones pr ON pr.id = g.presentacion_id
+    WHERE g.producto_id = ${productoId}
+    ORDER BY g.fecha DESC, g.orden DESC`;
+  return filas.map((fila) => {
+    const cantidad = Number(fila.cantidad);
+    const costoTotal = Number(fila.costoTotal);
+    return {
+      ...fila,
+      cantidad,
+      costoTotal,
+      baseEnvase: Boolean(fila.baseEnvase),
+      reparto: fila.reparto === "prorrateo" ? "prorrateo" : "unidad",
+      costoPorUnidad: cantidad > 0 ? costoTotal / cantidad : 0,
+      tieneFactura: Boolean(fila.facturaPath),
+      nombreFactura: fila.facturaPath ? path.basename(fila.facturaPath).replace(/^[0-9a-f-]{36}-/i, "") : null,
+    };
+  });
+}
+
 /** Costo por disco de cada producto de fabricación: total del envase dividido por la cantidad de discos. */
 async function costoPorUnidadFabricacion(): Promise<Map<string, number>> {
-  const [filas, manuales, lineas] = await Promise.all([
+  const [filas, manuales, lineas, propios] = await Promise.all([
     sql<{ productoId: string; presentacionId: string; cantidadDiscos: number }[]>`
       SELECT d.producto_id, pr.id AS presentacion_id, pr.cantidad_discos
       FROM discos d JOIN presentaciones pr ON pr.id = d.presentacion_id`,
     sql<{ presentacionId: string; total: number }[]>`
       SELECT presentacion_id, COALESCE(SUM(costo), 0) AS total FROM costos_fabricacion GROUP BY presentacion_id`,
     listarLineasInsumo(),
+    sql<{ productoId: string; concepto: string; cantidad: number; costoTotal: number }[]>`
+      SELECT producto_id, concepto, cantidad, costo_total
+      FROM gastos_fabricacion
+      WHERE producto_id IS NOT NULL`,
   ]);
   const manualPorEnvase = new Map(manuales.map((fila) => [fila.presentacionId, Number(fila.total)]));
-  return new Map(filas.map((fila) => {
+  const mapa = new Map(filas.map((fila) => {
     const insumos = costosInsumoDe(lineas, fila.presentacionId).reduce((suma, item) => suma + item.costo, 0);
     const total = (manualPorEnvase.get(fila.presentacionId) ?? 0) + insumos;
     return [fila.productoId, fila.cantidadDiscos > 0 ? total / fila.cantidadDiscos : 0] as const;
   }));
+  const porProducto = new Map<string, { concepto: string; cantidad: number; costoTotal: number }[]>();
+  for (const fila of propios) {
+    const lista = porProducto.get(fila.productoId) ?? [];
+    lista.push({ concepto: fila.concepto, cantidad: Number(fila.cantidad), costoTotal: Number(fila.costoTotal) });
+    porProducto.set(fila.productoId, lista);
+  }
+  for (const [productoId, gastos] of porProducto) {
+    mapa.set(productoId, costosDeGastosProducto(gastos).reduce((suma, item) => suma + item.costo, 0));
+  }
+  return mapa;
 }
 
 export async function costosUnitariosPorProducto(): Promise<Map<string, { nombre: string; origen: OrigenProducto; costoPorUnidad: number }>> {
@@ -570,8 +634,8 @@ export async function crearProducto(input: NuevoProducto, imagen: string | null)
 
 export async function crearProductoFabricacion(input: NuevoProductoFabricacion, imagen: string | null): Promise<string> {
   await validarNumerosPublicacion(input.publicaciones);
-  const presentacion = await presentacionPorId(input.presentacionId);
-  if (!presentacion) throw new Error("Elegí un envase válido.");
+  const presentacion = input.disco ? await presentacionPorId(input.presentacionId) : null;
+  if (input.disco && !presentacion) throw new Error("Elegí un envase válido.");
   const productoId = crypto.randomUUID();
   const publicaciones = filasNuevasPublicacion(productoId, input.publicaciones);
 
@@ -579,9 +643,11 @@ export async function crearProductoFabricacion(input: NuevoProductoFabricacion, 
     await tx`
       INSERT INTO productos (id, nombre, detalle, imagen, origen)
       VALUES (${productoId}, ${input.nombre.trim()}, ${input.detalle.trim()}, ${imagen}, 'fabricacion')`;
-    await tx`
-      INSERT INTO discos (producto_id, grano, diametro_mm, presentacion_id)
-      VALUES (${productoId}, ${input.grano}, ${input.diametroMm}, ${presentacion.id})`;
+    if (presentacion) {
+      await tx`
+        INSERT INTO discos (producto_id, grano, diametro_mm, presentacion_id)
+        VALUES (${productoId}, ${input.grano}, ${input.diametroMm}, ${presentacion.id})`;
+    }
     if (publicaciones.length > 0) await tx`INSERT INTO publicaciones ${tx(publicaciones)}`;
   });
   return productoId;
@@ -659,7 +725,13 @@ export async function detalleProducto(id: string): Promise<DetalleProducto | nul
   };
 }
 
-type FilaFabricacion = FilaProducto & { grano: number; diametroMm: number; presentacionId: string; presentacionNombre: string; cantidadDiscos: number };
+type FilaFabricacion = FilaProducto & {
+  grano: number | null;
+  diametroMm: number | null;
+  presentacionId: string | null;
+  presentacionNombre: string | null;
+  cantidadDiscos: number | null;
+};
 
 export async function detalleFabricacion(id: string): Promise<DetalleFabricacion | null> {
   const [[fila], publicaciones] = await Promise.all([
@@ -667,28 +739,50 @@ export async function detalleFabricacion(id: string): Promise<DetalleFabricacion
       SELECT p.id, p.nombre, p.detalle, p.imagen, p.origen, d.grano, d.diametro_mm, d.presentacion_id,
              pr.nombre AS presentacion_nombre, pr.cantidad_discos
       FROM productos p
-      JOIN discos d ON d.producto_id = p.id
-      JOIN presentaciones pr ON pr.id = d.presentacion_id
+      LEFT JOIN discos d ON d.producto_id = p.id
+      LEFT JOIN presentaciones pr ON pr.id = d.presentacion_id
       WHERE p.id = ${id} AND NOT p.eliminado`,
     publicacionesDeProducto(id),
   ]);
   if (!fila || normalizarOrigen(fila.origen) !== "fabricacion") return null;
-  const presentacion: Presentacion = { id: fila.presentacionId, nombre: fila.presentacionNombre, cantidadDiscos: fila.cantidadDiscos };
-  const [manuales, lineas] = await Promise.all([costosDePresentacion(presentacion.id), listarLineasInsumo()]);
-  const costos = [...costosInsumoDe(lineas, presentacion.id), ...manuales];
-  const gastos = await gastosFabricacionDe(presentacion.id, lineas);
-  const costoFabricacion = costos.reduce((suma, item) => suma + item.costo, 0);
-  const costoPorUnidad = presentacion.cantidadDiscos > 0 ? costoFabricacion / presentacion.cantidadDiscos : 0;
+  if (fila.presentacionId && fila.presentacionNombre && fila.cantidadDiscos != null && fila.grano != null && fila.diametroMm != null) {
+    const presentacion: Presentacion = { id: fila.presentacionId, nombre: fila.presentacionNombre, cantidadDiscos: fila.cantidadDiscos };
+    const [manuales, lineas] = await Promise.all([costosDePresentacion(presentacion.id), listarLineasInsumo()]);
+    const costos = [...costosInsumoDe(lineas, presentacion.id), ...manuales];
+    const gastos = await gastosFabricacionDe(presentacion.id, lineas);
+    const costoFabricacion = costos.reduce((suma, item) => suma + item.costo, 0);
+    const costoPorUnidad = presentacion.cantidadDiscos > 0 ? costoFabricacion / presentacion.cantidadDiscos : 0;
+    return {
+      id: fila.id,
+      nombre: fila.nombre,
+      detalle: fila.detalle,
+      imagen: fila.imagen,
+      origen: "fabricacion",
+      disco: true,
+      grano: fila.grano,
+      diametroMm: fila.diametroMm,
+      presentacion,
+      costoFabricacion,
+      costoPorUnidad,
+      costos,
+      gastos,
+      publicaciones: filasPublicacion(publicaciones, costoPorUnidad),
+    };
+  }
+  const gastos = await gastosFabricacionDeProducto(id);
+  const costos = costosDeGastosProducto(gastos);
+  const costoPorUnidad = costos.reduce((suma, item) => suma + item.costo, 0);
   return {
     id: fila.id,
     nombre: fila.nombre,
     detalle: fila.detalle,
     imagen: fila.imagen,
     origen: "fabricacion",
-    grano: fila.grano,
-    diametroMm: fila.diametroMm,
-    presentacion,
-    costoFabricacion,
+    disco: false,
+    grano: null,
+    diametroMm: null,
+    presentacion: null,
+    costoFabricacion: costoPorUnidad,
     costoPorUnidad,
     costos,
     gastos,
@@ -756,7 +850,16 @@ export async function eliminarProducto(id: string): Promise<string | null> {
     return null;
   }
 
+  const gastosPropios = await sql<{ id: string; gastoId: string | null; facturaPath: string | null }[]>`
+    SELECT id, gasto_id, factura_path FROM gastos_fabricacion WHERE producto_id = ${id}`;
+  for (const gasto of gastosPropios) {
+    await sql`UPDATE gastos_fabricacion SET gasto_id = NULL WHERE id = ${gasto.id}`;
+    if (gasto.gastoId) await sql`DELETE FROM gastos WHERE id = ${gasto.gastoId}`;
+    if (gasto.facturaPath) await borrarFacturaArchivo(gasto.facturaPath);
+  }
+
   await sql.begin(async (tx) => {
+    await tx`DELETE FROM gastos_fabricacion WHERE producto_id = ${id}`;
     await tx`DELETE FROM publicaciones WHERE producto_id = ${id}`;
     const resultado = await tx`DELETE FROM productos WHERE id = ${id} AND NOT eliminado`;
     if (resultado.count === 0) throw new Error("No se encontró el producto.");
@@ -1003,11 +1106,12 @@ export async function agregarCompra(productoId: string, compra: CompraInput): Pr
 }
 
 async function datosGastoFabricacion(input: InsumoCompraInput): Promise<{
-  conceptoId: string;
+  conceptoId: string | null;
   concepto: string;
   cantidad: number;
   costoTotal: number;
   presentacionId: string | null;
+  productoId: string | null;
   reparto: "unidad" | "prorrateo";
   baseEnvase: boolean;
   proveedorId: string | null;
@@ -1015,6 +1119,31 @@ async function datosGastoFabricacion(input: InsumoCompraInput): Promise<{
 }> {
   if (!Number.isFinite(input.cantidad) || input.cantidad <= 0) throw new Error("La cantidad tiene que ser mayor a 0.");
   if (!Number.isFinite(input.costoTotal) || input.costoTotal < 0) throw new Error("El costo total tiene que ser un número mayor o igual a 0.");
+  const productoId = String(input.productoId ?? "").trim() || null;
+  if (productoId) {
+    const [producto] = await sql<{ origen: string; disco: boolean }[]>`
+      SELECT p.origen, (d.producto_id IS NOT NULL) AS disco
+      FROM productos p
+      LEFT JOIN discos d ON d.producto_id = p.id
+      WHERE p.id = ${productoId} AND NOT p.eliminado`;
+    if (!producto || normalizarOrigen(producto.origen) !== "fabricacion" || producto.disco) {
+      throw new Error("Este gasto es de un producto de fabricación que no es disco.");
+    }
+    const concepto = input.nombre.trim();
+    if (!concepto) throw new Error("Escribí el concepto.");
+    return {
+      conceptoId: null,
+      concepto,
+      cantidad: input.cantidad,
+      costoTotal: input.costoTotal,
+      presentacionId: null,
+      productoId,
+      reparto: "unidad",
+      baseEnvase: false,
+      proveedorId: input.proveedor.trim() ? await resolverProveedorIdParaCompra(input.proveedor) : null,
+      fecha: input.fecha,
+    };
+  }
   const conceptoId = String(input.conceptoId ?? "").trim();
   const nombre = input.nombre.trim();
   const [concepto] = conceptoId
@@ -1034,6 +1163,7 @@ async function datosGastoFabricacion(input: InsumoCompraInput): Promise<{
     cantidad: input.cantidad,
     costoTotal: input.costoTotal,
     presentacionId,
+    productoId: null,
     reparto: pideEnvase ? "unidad" as const : "prorrateo" as const,
     baseEnvase: concepto.modo === "pote",
     proveedorId: input.proveedor.trim() ? await resolverProveedorIdParaCompra(input.proveedor) : null,
@@ -1048,9 +1178,10 @@ function textoGastoFabricacion(nombre: string, modo: string, cantidadDiscos: num
 
 async function reflejarGastoInsumo(fabricacionId: string): Promise<void> {
   const [fila] = await sql<{ gastoId: string | null; fecha: string; concepto: string; modo: string; cantidadDiscos: number | null; cantidad: number; costoTotal: number }[]>`
-    SELECT gf.gasto_id, gf.fecha, c.nombre AS concepto, c.modo, pr.cantidad_discos, gf.cantidad, gf.costo_total
+    SELECT gf.gasto_id, gf.fecha, COALESCE(c.nombre, gf.concepto) AS concepto, COALESCE(c.modo, gf.reparto) AS modo,
+           pr.cantidad_discos, gf.cantidad, gf.costo_total
     FROM gastos_fabricacion gf
-    JOIN conceptos_fabricacion c ON c.id = gf.concepto_id
+    LEFT JOIN conceptos_fabricacion c ON c.id = gf.concepto_id
     LEFT JOIN presentaciones pr ON pr.id = gf.presentacion_id
     WHERE gf.id = ${fabricacionId}`;
   if (!fila) return;
@@ -1077,23 +1208,24 @@ export async function crearGastoFabricacion(input: InsumoCompraInput): Promise<v
   const datos = await datosGastoFabricacion(input);
   const id = crypto.randomUUID();
   await sql`
-    INSERT INTO gastos_fabricacion (id, proveedor_id, fecha, concepto_id, concepto, cantidad, costo_total, presentacion_id, reparto, base_envase)
+    INSERT INTO gastos_fabricacion (id, proveedor_id, fecha, concepto_id, concepto, cantidad, costo_total, presentacion_id, producto_id, reparto, base_envase)
     VALUES (${id}, ${datos.proveedorId}, ${datos.fecha}, ${datos.conceptoId}, ${datos.concepto}, ${datos.cantidad}, ${datos.costoTotal},
-      ${datos.presentacionId}, ${datos.reparto}, ${datos.baseEnvase})`;
+      ${datos.presentacionId}, ${datos.productoId}, ${datos.reparto}, ${datos.baseEnvase})`;
   await reflejarGastoInsumo(id);
   if (datos.proveedorId) await reflejarGastoDelDia(datos.proveedorId, datos.fecha);
 }
 
 export async function actualizarGastoFabricacion(id: string, input: InsumoCompraInput): Promise<void> {
-  const [anterior] = await sql<{ proveedorId: string | null; fecha: string }[]>`
-    SELECT proveedor_id, fecha FROM gastos_fabricacion WHERE id = ${id}`;
+  const [anterior] = await sql<{ proveedorId: string | null; fecha: string; productoId: string | null }[]>`
+    SELECT proveedor_id, fecha, producto_id FROM gastos_fabricacion WHERE id = ${id}`;
   if (!anterior) throw new Error("No se encontró el gasto.");
-  const datos = await datosGastoFabricacion(input);
+  const datos = await datosGastoFabricacion({ ...input, productoId: anterior.productoId });
   const proveedorId = datos.proveedorId ?? anterior.proveedorId;
   await sql`
     UPDATE gastos_fabricacion
     SET proveedor_id = ${proveedorId}, fecha = ${datos.fecha}, concepto_id = ${datos.conceptoId}, concepto = ${datos.concepto}, cantidad = ${datos.cantidad},
-        costo_total = ${datos.costoTotal}, presentacion_id = ${datos.presentacionId}, reparto = ${datos.reparto}, base_envase = ${datos.baseEnvase}
+        costo_total = ${datos.costoTotal}, presentacion_id = ${datos.presentacionId}, producto_id = ${datos.productoId},
+        reparto = ${datos.reparto}, base_envase = ${datos.baseEnvase}
     WHERE id = ${id}`;
   await reflejarGastoInsumo(id);
   if (anterior.proveedorId && (anterior.proveedorId !== proveedorId || anterior.fecha !== datos.fecha)) {

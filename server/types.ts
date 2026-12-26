@@ -96,6 +96,7 @@ export type InsumoCompraInput = {
   cantidad: number;
   costoTotal: number;
   presentacionId: string | null;
+  productoId?: string | null;
   reparto: RepartoInsumo;
   baseEnvase: boolean;
 };
@@ -119,6 +120,7 @@ export type NuevoProducto = {
 export type NuevoProductoFabricacion = {
   nombre: string;
   detalle: string;
+  disco: boolean;
   grano: number;
   diametroMm: number;
   presentacionId: string;
@@ -184,9 +186,10 @@ export type DetalleFabricacion = {
   detalle: string;
   imagen: string | null;
   origen: "fabricacion";
-  grano: number;
-  diametroMm: number;
-  presentacion: Presentacion;
+  disco: boolean;
+  grano: number | null;
+  diametroMm: number | null;
+  presentacion: Presentacion | null;
   costoFabricacion: number;
   costoPorUnidad: number;
   costos: CostoFabricacion[];

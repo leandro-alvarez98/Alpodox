@@ -54,6 +54,7 @@ export const ayudaKpi = {
     "Suma los packs vendidos de todas las publicaciones que tienen número, también las pausadas o inactivas, y los de Tienda Nube. No se filtra por el estado del aviso.",
   totalInvertidoProducto: "Suma el costo de la mercadería de las compras de este producto. No resta el descuento del día ni suma el envío.",
   costoFabricacion: "Es lo que cuesta armar un pote de ese envase: el mismo número que usa la ganancia de las publicaciones.",
+  costoFabricacionProducto: "Es lo que cuesta fabricar una unidad: por cada insumo, el total pagado dividido por la cantidad. Ese número usa la ganancia de las publicaciones.",
   noCoinciden:
     "Cuenta los productos comprados cuyo stock más lo vendido no da lo mismo que los paquetes comprados. El stock y lo vendido siguen las mismas reglas que el detalle.",
   hayDeMas: "Cuenta los productos donde stock más vendido es mayor que lo comprado: hay más cantidad de la que entró.",

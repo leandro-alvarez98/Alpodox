@@ -342,10 +342,7 @@ function leerProductoFabricacion(body: Record<string, unknown>): NuevoProductoFa
   const detalle = String(body.detalle ?? "").trim();
   if (!nombre) throw new Error("El nombre del producto es obligatorio.");
   if (!detalle) throw new Error("El detalle es obligatorio.");
-  const presentacionId = String(body.presentacionId ?? "").trim();
-  if (!presentacionId) throw new Error("Elegí el envase.");
-  const grano = numero(body.grano, "Grano");
-  const diametroMm = numero(body.diametroMm, "Diámetro");
+  const disco = String(body.disco ?? "1").trim() !== "0";
   let publicaciones: PublicacionInput[];
   try {
     publicaciones = leerPublicaciones(body);
@@ -353,7 +350,14 @@ function leerProductoFabricacion(body: Record<string, unknown>): NuevoProductoFa
     if (error instanceof SyntaxError) throw new Error("Las publicaciones no tienen un formato válido.");
     throw error;
   }
-  return { nombre, detalle, grano, diametroMm, presentacionId, publicaciones };
+  if (!disco) {
+    return { nombre, detalle, disco: false, grano: 0, diametroMm: 0, presentacionId: "", publicaciones };
+  }
+  const presentacionId = String(body.presentacionId ?? "").trim();
+  if (!presentacionId) throw new Error("Elegí el envase.");
+  const grano = numero(body.grano, "Grano");
+  const diametroMm = numero(body.diametroMm, "Diámetro");
+  return { nombre, detalle, disco: true, grano, diametroMm, presentacionId, publicaciones };
 }
 
 function costoFabricacionDesdeCuerpo(cuerpo: CostoFabricacionInput): CostoFabricacionInput {
@@ -1051,6 +1055,7 @@ function gastoFabricacionDesdeCuerpo(cuerpo: InsumoCompraInput): InsumoCompraInp
     cantidad: numero(cuerpo.cantidad, "Cantidad"),
     costoTotal: numeroNoNegativo(cuerpo.costoTotal, "Costo total"),
     presentacionId: reparto === "unidad" ? String(cuerpo.presentacionId ?? "").trim() : null,
+    productoId: String(cuerpo.productoId ?? "").trim() || null,
     reparto,
     baseEnvase: Boolean(cuerpo.baseEnvase),
   };

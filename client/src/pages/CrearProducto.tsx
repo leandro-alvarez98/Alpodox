@@ -21,6 +21,7 @@ export function CrearProducto({
   alCerrar?: () => void;
 } = {}) {
   const [fabricacion, setFabricacion] = useState(false);
+  const [disco, setDisco] = useState(true);
   const [nombre, setNombre] = useState("");
   const [detalle, setDetalle] = useState("");
   const [imagen, setImagen] = useState<File | null>(null);
@@ -78,9 +79,12 @@ export function CrearProducto({
     form.set("detalle", detalle);
     form.set("origen", fabricacion ? "fabricacion" : "compra");
     if (fabricacion) {
-      form.set("grano", grano);
-      form.set("diametroMm", diametroMm);
-      form.set("presentacionId", presentacionId);
+      form.set("disco", disco ? "1" : "0");
+      if (disco) {
+        form.set("grano", grano);
+        form.set("diametroMm", diametroMm);
+        form.set("presentacionId", presentacionId);
+      }
     } else {
       form.set(
         "compras",
@@ -109,6 +113,7 @@ export function CrearProducto({
       setImagen(null);
       setClaveFoto((valor) => valor + 1);
       setFabricacion(false);
+      setDisco(true);
       setGrano("");
       setDiametroMm("");
       setPresentacionId("");
@@ -154,10 +159,20 @@ export function CrearProducto({
               />
               Fabricación propia
             </label>
+            {fabricacion && (
+              <label className="checkbox-fila">
+                <input
+                  type="checkbox"
+                  checked={disco}
+                  onChange={(evento) => setDisco(evento.target.checked)}
+                />
+                Discos abrasivos
+              </label>
+            )}
           </div>
         </fieldset>
 
-        {productoCompleto && fabricacion ? (
+        {productoCompleto && fabricacion && disco ? (
           <fieldset>
             <legend>Discos abrasivos</legend>
             <div className="grilla tres">
@@ -186,7 +201,7 @@ export function CrearProducto({
               </label>
             </div>
           </fieldset>
-        ) : productoCompleto ? (
+        ) : productoCompleto && !fabricacion ? (
           <fieldset>
             <legend>Compras</legend>
             {compras.map((compra, indice) => (
@@ -329,8 +344,8 @@ export function CrearProducto({
         <div>
           <h1>Crear producto</h1>
           <p>
-            Los productos de compra llevan proveedor en cada compra. Los de fabricación propia cargan grano, diámetro y
-            envase; el costo se detalla después en la pantalla del producto.
+            Los productos de compra llevan proveedor en cada compra. Los de fabricación propia no llevan compras.
+            Si son discos abrasivos, cargan grano, diámetro y envase. El costo se detalla después en la pantalla del producto.
           </p>
         </div>
       </header>
