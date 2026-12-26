@@ -895,6 +895,127 @@ button.icono[aria-label="Eliminar"] svg, button.tacho svg { fill: var(--negativo
 
 .tarjetas-devoluciones .tarjeta-fecha.pagada .tarjeta-monto strong { font-size: 1.25rem; }
 
+.gasto-desplegable {
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+}
+
+.gasto-desplegable-cabeza {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 96px;
+  padding: 22px 20px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gasto-desplegable.abierto {
+  border-color: var(--dorado);
+}
+
+.panel-devoluciones {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 20px 20px;
+  border-top: 1px solid var(--borde);
+}
+
+.panel-devoluciones .tabla-wrap { margin-top: 12px; }
+
+.panel-devoluciones .formulario { margin-top: 4px; }
+
+.tarjeta-devolucion-editar {
+  margin-left: auto;
+  align-self: center;
+  flex: none;
+}
+
+.tarjeta-devolucion-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 12px;
+}
+
+.tarjeta-devolucion-fila > div {
+  flex: 0 0 auto;
+}
+
+.tarjeta-devolucion-fila > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: max-content;
+}
+
+.tarjeta-devolucion-fila span {
+  color: var(--texto);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.tarjeta-devolucion-fila strong,
+.tarjetas-devoluciones .tarjeta-fecha .tarjeta-devolucion-fila strong,
+.tarjetas-devoluciones .tarjeta-fecha.pagada .tarjeta-devolucion-fila strong {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--texto);
+}
+
+.tarjetas-devoluciones .tarjeta-fecha .tarjeta-devolucion .fecha-celeste,
+.tarjetas-devoluciones .tarjeta-fecha.pagada .tarjeta-devolucion .fecha-celeste {
+  color: var(--fecha-texto);
+}
+
+.tarjetas-devoluciones .tarjeta-fecha .tarjeta-devolucion .pastilla-positiva,
+.tarjetas-devoluciones .tarjeta-fecha.pagada .tarjeta-devolucion .pastilla-positiva {
+  color: var(--pastilla-positiva-texto);
+}
+
+.tarjeta-devolucion-monto {
+  margin-left: 0;
+}
+
+.tarjeta-devolucion-monto strong {
+  white-space: nowrap;
+}
+
+@media (max-width: 800px) {
+  .panel-devoluciones { padding: 0 12px 16px; }
+  .gasto-desplegable-cabeza { padding: 18px 14px; }
+}
+
+.campo-monto {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.92rem;
+}
+
+.campo-monto-titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+}
+
+.campo-monto-titulo label { display: inline; }
+
+.completar-gasto {
+  padding: 0;
+  font-size: 0.82rem;
+  text-align: left;
+}
+
 .volver-personas { align-self: flex-start; }
 
 button.tarjeta-fecha {

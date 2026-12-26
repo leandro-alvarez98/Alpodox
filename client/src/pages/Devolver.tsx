@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { CabeceraOrden } from "../components/CabeceraOrden";
-import { ModalDevoluciones } from "../components/ModalDevoluciones";
+import { PanelDevoluciones } from "../components/PanelDevoluciones";
 import { OrdenMovil } from "../components/OrdenMovil";
 import { ordenarFilas } from "../ordenar";
 import { useOrden } from "../useOrden";
@@ -59,7 +59,7 @@ export function Devolver() {
   const [historial, setHistorial] = useState<DevolucionConsulta[]>([]);
   const [vista, setVista] = useState<Vista>("pendiente");
   const [persona, setPersona] = useState<string | null>(personaDeUrl);
-  const [abierto, setAbierto] = useState<Gasto | null>(null);
+  const [abiertoId, setAbiertoId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const { orden, setOrden, alternar } = useOrden();
 
@@ -80,6 +80,7 @@ export function Devolver() {
     const alVolver = () => {
       setPersona(personaDeUrl());
       setVista("pendiente");
+      setAbiertoId(null);
     };
     window.addEventListener("popstate", alVolver);
     return () => window.removeEventListener("popstate", alVolver);
@@ -116,11 +117,13 @@ export function Devolver() {
     [historialDeLaPersona, orden],
   );
 
-  const gastoAbierto = abierto ? gastos.find((gasto) => gasto.id === abierto.id) ?? abierto : null;
-
   function abrirGasto(gastoId: string) {
-    const gasto = gastos.find((item) => item.id === gastoId);
-    if (gasto) setAbierto(gasto);
+    setVista("pendiente");
+    setAbiertoId(gastoId);
+  }
+
+  function alternarGasto(gastoId: string) {
+    setAbiertoId((actual) => (actual === gastoId ? null : gastoId));
   }
 
   function abrirPersona(nombre: string) {
@@ -130,6 +133,7 @@ export function Devolver() {
     }
     setPersona(nombre);
     setVista("pendiente");
+    setAbiertoId(null);
   }
 
   function volverAPersonas() {
@@ -139,6 +143,7 @@ export function Devolver() {
     }
     setPersona(null);
     setVista("pendiente");
+    setAbiertoId(null);
   }
 
   return (
@@ -238,17 +243,35 @@ export function Devolver() {
               <div className="tarjetas-devoluciones">
                 {deLaPersona.map((gasto) => {
                   const pagado = yaPagado(gasto);
+                  const abierto = abiertoId === gasto.id;
                   return (
-                    <button key={gasto.id} type="button" className={pagado ? "tarjeta-fecha pagada" : "tarjeta-fecha"} onClick={() => setAbierto(gasto)}>
-                      <span className="tarjeta-cabeza">
-                        <strong className="tarjeta-titulo-devolucion">{gasto.descripcion}</strong>
-                        <span className="tarjeta-monto">
-                          <span>{pagado ? "Ya pagado" : "Falta devolver"}</span>
-                          <strong>{moneda(pagado ? gasto.devuelto : pendienteDevolver(gasto))}</strong>
+                    <article key={gasto.id} className={`${pagado ? "tarjeta-fecha pagada" : "tarjeta-fecha"} gasto-desplegable${abierto ? " abierto" : ""}`}>
+                      <button
+                        type="button"
+                        className="gasto-desplegable-cabeza"
+                        aria-expanded={abierto}
+                        onClick={() => alternarGasto(gasto.id)}
+                      >
+                        <span className="tarjeta-cabeza">
+                          <strong className="tarjeta-titulo-devolucion">{gasto.descripcion}</strong>
+                          <span className="tarjeta-monto">
+                            <span>{pagado ? "Ya pagado" : "Falta devolver"}</span>
+                            <strong>{moneda(pagado ? gasto.devuelto : pendienteDevolver(gasto))}</strong>
+                          </span>
                         </span>
-                      </span>
-                      <span className="fecha-celeste">{dia(gasto.fecha)}</span>
-                    </button>
+                        <span className="fecha-celeste">{dia(gasto.fecha)}</span>
+                      </button>
+                      {abierto && (
+                        <PanelDevoluciones
+                          gasto={gasto}
+                          camposAlPedir
+                          onActualizar={(resumen) => {
+                            setGastos(resumen.gastos);
+                            setHistorial(resumen.devoluciones);
+                          }}
+                        />
+                      )}
+                    </article>
                   );
                 })}
               </div>
@@ -276,16 +299,6 @@ export function Devolver() {
           </div>
         )}
       </div>
-      {gastoAbierto && (
-        <ModalDevoluciones
-          gasto={gastoAbierto}
-          onCerrar={() => setAbierto(null)}
-          onActualizar={(resumen) => {
-            setGastos(resumen.gastos);
-            setHistorial(resumen.devoluciones);
-          }}
-        />
-      )}
     </section>
   );
 }
