@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { abrirCuadro } from "../abrirCuadro";
 import { achicarImagen } from "../achicarImagen";
+import { ayudaKpi } from "../ayudaKpis";
 import { AccionesFila } from "../components/AccionesFila";
+import { EtiquetaKpi } from "../components/EtiquetaKpi";
 import { CabeceraOrden } from "../components/CabeceraOrden";
 import { NumeroCopiable } from "../components/NumeroCopiable";
 import { OrdenMovil } from "../components/OrdenMovil";
@@ -541,15 +543,15 @@ export function FabricacionProducto({ id }: { id: string }) {
         </div>
         <div className="resumen">
           <article>
-            <span>Costo de su fabricación</span>
+            <EtiquetaKpi nombre="Costo de su fabricación" ayuda={ayudaKpi.costoFabricacion} />
             <strong>{moneda(datos.costoFabricacion)}</strong>
           </article>
           <article>
-            <span>Stock total unificado</span>
+            <EtiquetaKpi nombre="Stock total unificado" ayuda={ayudaKpi.stockUnificado} />
             <strong>{errorTienda ? "No se pudo leer Tienda Nube" : stockTotalUnificado(publicaciones, tienda, tiendaLista)}</strong>
           </article>
           <article>
-            <span>Total vendido</span>
+            <EtiquetaKpi nombre="Total vendido" ayuda={ayudaKpi.totalVendido} />
             <strong>{errorTienda ? "No se pudo leer Tienda Nube" : totalVendidoUnificado(publicaciones, tienda, tiendaLista)}</strong>
           </article>
         </div>

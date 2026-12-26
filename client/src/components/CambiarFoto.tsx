@@ -1,3 +1,5 @@
+import { IconoEditar } from "./AccionesFila";
+
 type Props = {
   imagen: string | null;
   ocupado?: boolean;
@@ -12,8 +14,8 @@ export function CambiarFoto({ imagen, ocupado = false, onArchivo }: Props) {
       ) : (
         <span className="sin-foto sin-foto-grande">Sin foto</span>
       )}
-      <label className="boton boton-archivo">
-        {ocupado ? "Subiendo…" : "Cambiar foto"}
+      <label className="texto icono boton-archivo" aria-label="Cambiar foto" title={ocupado ? "Subiendo…" : "Cambiar foto"}>
+        {ocupado ? "…" : <IconoEditar />}
         <input
           type="file"
           accept="image/*"

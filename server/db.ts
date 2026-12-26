@@ -349,6 +349,24 @@ async function listarPublicaciones(): Promise<Publicacion[]> {
     FROM publicaciones ORDER BY orden`)];
 }
 
+async function nombresProveedoresDashboard(): Promise<string[]> {
+  const filas = await sql<{ nombre: string }[]>`
+    SELECT nombre FROM proveedores
+    WHERE NOT eliminado AND lower(nombre) <> lower(${PROVEEDOR_SIN_ASIGNAR})
+    ORDER BY lower(nombre) COLLATE "C"`;
+  return filas.map((fila) => fila.nombre);
+}
+
+function agruparPorProducto<T extends { productoId: string }>(lista: T[]): Map<string, T[]> {
+  const mapa = new Map<string, T[]>();
+  for (const item of lista) {
+    const grupo = mapa.get(item.productoId);
+    if (grupo) grupo.push(item);
+    else mapa.set(item.productoId, [item]);
+  }
+  return mapa;
+}
+
 export function publicacionPrincipal(lista: Publicacion[]): Publicacion | undefined {
   if (lista.length === 0) return undefined;
   const alpodox = lista.filter((item) => normalizarCuenta(item.cuenta) === "Alpodox");
@@ -364,14 +382,16 @@ export async function resumen(): Promise<ResumenDashboard> {
     listarPublicaciones(),
     listarCompras(),
     costoPorUnidadFabricacion(),
-    listarProveedoresResumen(),
+    nombresProveedoresDashboard(),
   ]);
+  const pubsPorProducto = agruparPorProducto(listaPublicaciones);
+  const comprasPorProducto = agruparPorProducto(listaCompras);
   const filas: FilaDashboard[] = [];
 
   for (const producto of listaProductos) {
     const origen = normalizarOrigen(producto.origen);
-    const pubs = listaPublicaciones.filter((item) => item.productoId === producto.id);
-    const comprasProducto = listaCompras.filter((compra) => compra.productoId === producto.id);
+    const pubs = pubsPorProducto.get(producto.id) ?? [];
+    const comprasProducto = comprasPorProducto.get(producto.id) ?? [];
     const costoPorUnidad =
       origen === "fabricacion" ? (costoFabricacion.get(producto.id) ?? 0) : costoUnitarioPromedio(comprasProducto);
     const principal = publicacionPrincipal(pubs);
@@ -410,7 +430,7 @@ export async function resumen(): Promise<ResumenDashboard> {
     cantidadPublicacionesAlp: publicacionesActivas.filter((p) => normalizarCuenta(p.cuenta) === "ALP").length,
     totalInvertido: totalInvertido(listaCompras.filter((c) => idsActivos.has(c.productoId))),
     filas,
-    proveedores: proveedores.map((item) => item.nombre),
+    proveedores,
   };
 }
 
@@ -1209,7 +1229,11 @@ export function crearPagador(nombre: string): Promise<ItemCatalogo> {
   return crearItemCatalogo("pagadores", nombre, "el pagador");
 }
 
-const PAGADOR_FIJO = "Alpodox";
+const CAJAS_PAGADORAS = ["Alpodox", "ALP", "Tienda Nube"] as const;
+
+function esPagadorFijo(nombre: string): boolean {
+  return CAJAS_PAGADORAS.some((caja) => caja === nombre);
+}
 
 async function itemCatalogoPorId(tabla: "categorias_gasto" | "pagadores", id: string): Promise<ItemCatalogo | undefined> {
   const filas = tabla === "categorias_gasto"
@@ -1224,7 +1248,7 @@ export async function actualizarCategoriaGasto(id: string, nombre: string): Prom
 
 export async function actualizarPagador(id: string, nombre: string): Promise<ItemCatalogo> {
   const actual = await itemCatalogoPorId("pagadores", id);
-  if (actual?.nombre === PAGADOR_FIJO) throw new Error(`${PAGADOR_FIJO} no se puede renombrar.`);
+  if (actual && esPagadorFijo(actual.nombre)) throw new Error(`${actual.nombre} no se puede renombrar.`);
   return renombrarItemCatalogo("pagadores", id, nombre, "el pagador");
 }
 
@@ -1263,9 +1287,11 @@ export async function eliminarCategoriaGasto(id: string): Promise<void> {
 export async function eliminarPagador(id: string): Promise<void> {
   const actual = await itemCatalogoPorId("pagadores", id);
   if (!actual) throw new Error("No se encontró el pagador.");
-  if (actual.nombre === PAGADOR_FIJO) throw new Error(`${PAGADOR_FIJO} no se puede borrar.`);
+  if (esPagadorFijo(actual.nombre)) throw new Error(`${actual.nombre} no se puede borrar.`);
   const [{ n }] = await sql<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM gastos WHERE pagado_por = ${actual.nombre}`;
   if (n > 0) throw new Error(`"${actual.nombre}" está en ${n} gasto${n === 1 ? "" : "s"}. No se puede borrar.`);
+  const [{ usadas }] = await sql<{ usadas: number }[]>`SELECT COUNT(*)::int AS usadas FROM devoluciones WHERE cuenta = ${actual.nombre}`;
+  if (usadas > 0) throw new Error(`"${actual.nombre}" está en ${usadas} devolución${usadas === 1 ? "" : "es"}. No se puede borrar.`);
   await sql`DELETE FROM pagadores WHERE id = ${id}`;
 }
 
@@ -1473,7 +1499,13 @@ export async function crearGasto(gasto: GastoInput): Promise<void> {
 const DESDE_DEVOLUCION = "2026-12-10";
 
 function esCajaPagadora(nombre: string): boolean {
-  return nombre === "Alpodox" || nombre === "ALP";
+  return CAJAS_PAGADORAS.some((caja) => caja === nombre);
+}
+
+function cuentaDeCaja(valor: string): string {
+  const cuenta = valor.trim();
+  if (!esCajaPagadora(cuenta)) throw new Error("La cuenta tiene que ser Alpodox, ALP o Tienda Nube.");
+  return cuenta;
 }
 
 function generaDeuda(fecha: string, pagadoPor: string): boolean {
@@ -1506,45 +1538,47 @@ export async function listarDevoluciones(gastoId: string): Promise<Devolucion[]>
   const [gasto] = await sql`SELECT id FROM gastos WHERE id = ${gastoId}`;
   if (!gasto) throw new Error("No se encontró el gasto.");
   return [...(await sql<Devolucion[]>`
-    SELECT id, fecha, monto::float8 AS monto, nota
+    SELECT id, fecha, monto::float8 AS monto, nota, cuenta
     FROM devoluciones WHERE gasto_id = ${gastoId}
     ORDER BY fecha, orden`)];
 }
 
 export async function listarTodasDevoluciones(): Promise<DevolucionConsulta[]> {
   return [...(await sql<DevolucionConsulta[]>`
-    SELECT d.id, d.gasto_id, d.fecha, d.monto::float8 AS monto, d.nota,
+    SELECT d.id, d.gasto_id, d.fecha, d.monto::float8 AS monto, d.nota, d.cuenta,
       g.fecha AS fecha_gasto, g.descripcion, g.pagado_por, g.total::float8 AS total
     FROM devoluciones d
     JOIN gastos g ON g.id = d.gasto_id
     ORDER BY d.fecha DESC, d.orden DESC`)];
 }
 
-export async function crearDevolucion(gastoId: string, fecha: string, monto: number, nota: string): Promise<void> {
+export async function crearDevolucion(gastoId: string, fecha: string, monto: number, nota: string, cuenta: string): Promise<void> {
   const [gasto] = await sql<{ pagadoPor: string; total: number; fecha: string }[]>`
     SELECT pagado_por, total::float8 AS total, fecha FROM gastos WHERE id = ${gastoId}`;
   if (!gasto) throw new Error("No se encontró el gasto.");
   if (!generaDeuda(gasto.fecha, gasto.pagadoPor)) throw new Error("Este gasto no tiene plata para devolver.");
   if (monto < 0) throw new Error("El monto tiene que ser un número mayor o igual a 0.");
+  const caja = cuentaDeCaja(cuenta);
   const devuelto = await devueltoDe(gastoId);
   if (devuelto + monto - Number(gasto.total) > 0.009) throw new Error("La suma de las devoluciones no puede pasar el total del gasto.");
   await sql`
-    INSERT INTO devoluciones (id, gasto_id, fecha, monto, nota)
-    VALUES (${crypto.randomUUID()}, ${gastoId}, ${fecha}, ${monto}, ${nota.trim()})`;
+    INSERT INTO devoluciones (id, gasto_id, fecha, monto, nota, cuenta)
+    VALUES (${crypto.randomUUID()}, ${gastoId}, ${fecha}, ${monto}, ${nota.trim()}, ${caja})`;
 }
 
-export async function actualizarDevolucion(gastoId: string, devolucionId: string, fecha: string, monto: number, nota: string): Promise<void> {
+export async function actualizarDevolucion(gastoId: string, devolucionId: string, fecha: string, monto: number, nota: string, cuenta: string): Promise<void> {
   const [actual] = await sql<{ monto: number }[]>`
     SELECT monto::float8 AS monto FROM devoluciones WHERE id = ${devolucionId} AND gasto_id = ${gastoId}`;
   if (!actual) throw new Error("No se encontró la devolución.");
   const [gasto] = await sql<{ total: number }[]>`SELECT total::float8 AS total FROM gastos WHERE id = ${gastoId}`;
   if (!gasto) throw new Error("No se encontró el gasto.");
   if (monto < 0) throw new Error("El monto tiene que ser un número mayor o igual a 0.");
+  const caja = cuentaDeCaja(cuenta);
   const devuelto = await devueltoDe(gastoId);
   const suma = devuelto - Number(actual.monto) + monto;
   if (suma - Number(gasto.total) > 0.009) throw new Error("La suma de las devoluciones no puede pasar el total del gasto.");
   await sql`
-    UPDATE devoluciones SET fecha = ${fecha}, monto = ${monto}, nota = ${nota.trim()}
+    UPDATE devoluciones SET fecha = ${fecha}, monto = ${monto}, nota = ${nota.trim()}, cuenta = ${caja}
     WHERE id = ${devolucionId}`;
 }
 

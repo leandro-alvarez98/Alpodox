@@ -256,6 +256,7 @@ export type Devolucion = {
   fecha: string;
   monto: number;
   nota: string;
+  cuenta: string | null;
 };
 
 export type DevolucionConsulta = Devolucion & {
@@ -268,8 +269,11 @@ export type DevolucionConsulta = Devolucion & {
 
 export const DESDE_DEVOLUCION = "2026-12-10";
 
+export const CAJAS_PAGADORAS = ["Alpodox", "ALP", "Tienda Nube"] as const;
+
 export function esCajaPagadora(nombre: string): boolean {
-  return nombre.trim() === "Alpodox" || nombre.trim() === "ALP";
+  const clave = nombre.trim();
+  return CAJAS_PAGADORAS.some((caja) => caja === clave);
 }
 
 export function generaDeuda(gasto: Pick<Gasto, "fecha" | "pagadoPor">): boolean {
@@ -1054,6 +1058,7 @@ export async function agregarCompra(id: string, compra: CompraForm): Promise<Det
 export type ResumenGastos = {
   gastos: Gasto[];
   recuperadoVentas: number;
+  devoluciones: DevolucionConsulta[];
 };
 
 export async function obtenerGastos(): Promise<ResumenGastos> {
@@ -1070,7 +1075,7 @@ export async function crearGasto(gasto: Pick<Gasto, "fecha" | "categoria" | "des
   });
   const cuerpo = (await respuesta.json()) as ResumenGastos & { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el gasto.");
-  return { gastos: cuerpo.gastos ?? [], recuperadoVentas: cuerpo.recuperadoVentas ?? 0 };
+  return { gastos: cuerpo.gastos ?? [], recuperadoVentas: cuerpo.recuperadoVentas ?? 0, devoluciones: cuerpo.devoluciones ?? [] };
 }
 
 export async function actualizarGasto(id: string, gasto: Pick<Gasto, "fecha" | "categoria" | "descripcion" | "cantidad" | "precio" | "pagadoPor">): Promise<ResumenGastos> {
@@ -1081,10 +1086,10 @@ export async function actualizarGasto(id: string, gasto: Pick<Gasto, "fecha" | "
   });
   const cuerpo = (await respuesta.json()) as ResumenGastos & { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar el gasto.");
-  return { gastos: cuerpo.gastos ?? [], recuperadoVentas: cuerpo.recuperadoVentas ?? 0 };
+  return { gastos: cuerpo.gastos ?? [], recuperadoVentas: cuerpo.recuperadoVentas ?? 0, devoluciones: cuerpo.devoluciones ?? [] };
 }
 
-export type RespuestaDevoluciones = ResumenGastos & { devoluciones: Devolucion[] };
+export type RespuestaDevoluciones = ResumenGastos & { devolucionesDelGasto: Devolucion[] };
 
 export async function listarDevoluciones(gastoId: string): Promise<Devolucion[]> {
   const respuesta = await pedir(`/api/gastos/${encodeURIComponent(gastoId)}/devoluciones`);
@@ -1100,7 +1105,7 @@ export async function listarTodasDevoluciones(): Promise<DevolucionConsulta[]> {
   return cuerpo.devoluciones ?? [];
 }
 
-export async function crearDevolucion(gastoId: string, datos: { fecha: string; monto: string; nota: string }): Promise<RespuestaDevoluciones> {
+export async function crearDevolucion(gastoId: string, datos: { fecha: string; monto: string; nota: string; cuenta: string }): Promise<RespuestaDevoluciones> {
   const respuesta = await pedir(`/api/gastos/${encodeURIComponent(gastoId)}/devoluciones`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -1108,13 +1113,18 @@ export async function crearDevolucion(gastoId: string, datos: { fecha: string; m
   });
   const cuerpo = (await respuesta.json()) as RespuestaDevoluciones & { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar la devolución.");
-  return { gastos: cuerpo.gastos ?? [], recuperadoVentas: cuerpo.recuperadoVentas ?? 0, devoluciones: cuerpo.devoluciones ?? [] };
+  return {
+    gastos: cuerpo.gastos ?? [],
+    recuperadoVentas: cuerpo.recuperadoVentas ?? 0,
+    devoluciones: cuerpo.devoluciones ?? [],
+    devolucionesDelGasto: cuerpo.devolucionesDelGasto ?? [],
+  };
 }
 
 export async function actualizarDevolucion(
   gastoId: string,
   devolucionId: string,
-  datos: { fecha: string; monto: string; nota: string },
+  datos: { fecha: string; monto: string; nota: string; cuenta: string },
 ): Promise<RespuestaDevoluciones> {
   const respuesta = await pedir(`/api/gastos/${encodeURIComponent(gastoId)}/devoluciones/${encodeURIComponent(devolucionId)}`, {
     method: "PATCH",
@@ -1123,14 +1133,19 @@ export async function actualizarDevolucion(
   });
   const cuerpo = (await respuesta.json()) as RespuestaDevoluciones & { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar la devolución.");
-  return { gastos: cuerpo.gastos ?? [], recuperadoVentas: cuerpo.recuperadoVentas ?? 0, devoluciones: cuerpo.devoluciones ?? [] };
+  return {
+    gastos: cuerpo.gastos ?? [],
+    recuperadoVentas: cuerpo.recuperadoVentas ?? 0,
+    devoluciones: cuerpo.devoluciones ?? [],
+    devolucionesDelGasto: cuerpo.devolucionesDelGasto ?? [],
+  };
 }
 
 export async function eliminarGasto(id: string): Promise<ResumenGastos> {
   const respuesta = await pedir(`/api/gastos/${id}`, { method: "DELETE" });
   const cuerpo = (await respuesta.json()) as ResumenGastos & { error?: string };
   if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo eliminar el gasto.");
-  return { gastos: cuerpo.gastos ?? [], recuperadoVentas: cuerpo.recuperadoVentas ?? 0 };
+  return { gastos: cuerpo.gastos ?? [], recuperadoVentas: cuerpo.recuperadoVentas ?? 0, devoluciones: cuerpo.devoluciones ?? [] };
 }
 
 export async function crearProducto(form: FormData): Promise<string> {
@@ -1244,6 +1259,7 @@ export type PublicacionTiendaDetalle = {
   stock: number | null;
   packsVendidos: number | null;
   publicada: boolean;
+  permalink: string | null;
 };
 
 export async function obtenerTableroTienda(): Promise<TableroTienda> {
@@ -1334,6 +1350,7 @@ export type FilaInventario = {
   nombre: string;
   imagen: string | null;
   origen: string;
+  proveedor: string;
   publicacionesAlpodox: number;
   publicacionesAlp: number;
   stockAlpodox: number | null;

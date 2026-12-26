@@ -27,13 +27,13 @@ const DESTINOS_NAV: { href: string; etiqueta: string; pantalla: PantallaNav; act
   { href: "/productos", etiqueta: "Productos", pantalla: "productos", actual: (ruta) => ruta === "/productos" },
   { href: "/proveedores", etiqueta: "Proveedores", pantalla: "proveedores", actual: (ruta) => ruta.startsWith("/proveedor") },
   { href: "/gastos", etiqueta: "Gastos", pantalla: "gastos", actual: (ruta) => ruta === "/gastos" },
+  { href: "/stock", etiqueta: "Stock", pantalla: "stock", actual: (ruta) => ruta === "/stock" },
   { href: "/devolver", etiqueta: "Devoluciones", pantalla: "devolver", actual: (ruta) => ruta === "/devolver" },
   { href: "/facturas", etiqueta: "Facturas", pantalla: "facturas", actual: (ruta) => ruta === "/facturas" },
   { href: "/estadisticas", etiqueta: "Estadísticas", pantalla: "estadisticas", actual: (ruta) => ruta === "/estadisticas" },
   { href: "/parametrias", etiqueta: "Parametrías", pantalla: "parametrias", actual: (ruta) => ruta === "/parametrias" },
   { href: "/tiendanube", etiqueta: "Tienda Nube", pantalla: "tiendanube", actual: (ruta) => ruta === "/tiendanube" },
   { href: "/mercadolibre", etiqueta: "Mercado Libre", pantalla: "mercadolibre", actual: (ruta) => ruta === "/mercadolibre" },
-  { href: "/stock", etiqueta: "Stock", pantalla: "stock", actual: (ruta) => ruta === "/stock" },
   { href: "/verificar", etiqueta: "Verificar", pantalla: "verificar", actual: (ruta) => ruta === "/verificar" },
   { href: "/etiquetas", etiqueta: "Recortar etiquetas", pantalla: "etiquetas", actual: (ruta) => ruta === "/etiquetas" },
   { href: "/videos", etiqueta: "Corregir videos", pantalla: "videos", actual: (ruta) => ruta === "/videos" },
@@ -170,7 +170,7 @@ export function App() {
 
   return (
     <div className="app">
-      <nav>
+      <nav className="barra-app">
         <a
           className="marca"
           href="/productos"
@@ -205,19 +205,14 @@ export function App() {
             </div>
           </nav>
         </div>
-        <a className="nav-pc" href="/productos" aria-current={ruta === "/productos" ? "page" : undefined}>Productos</a>
-        <a className="nav-pc" href="/proveedores" aria-current={ruta.startsWith("/proveedor") ? "page" : undefined}>Proveedores</a>
-        <a className="nav-pc" href="/gastos" aria-current={ruta === "/gastos" ? "page" : undefined}>Gastos</a>
-        <a className="nav-pc" href="/devolver" aria-current={ruta === "/devolver" ? "page" : undefined}>Devoluciones</a>
-        <a className="nav-pc" href="/facturas" aria-current={ruta === "/facturas" ? "page" : undefined}>Facturas</a>
-        <a className="nav-pc" href="/estadisticas" aria-current={ruta === "/estadisticas" ? "page" : undefined}>Estadísticas</a>
-        <a className="nav-pc" href="/parametrias" aria-current={ruta === "/parametrias" ? "page" : undefined}>Parametrías</a>
-        <a className="nav-pc" href="/tiendanube" aria-current={ruta === "/tiendanube" ? "page" : undefined}>Tienda Nube</a>
-        <a className="nav-pc" href="/mercadolibre" aria-current={ruta === "/mercadolibre" ? "page" : undefined}>Mercado Libre</a>
-        <a className="nav-pc" href="/stock" aria-current={ruta === "/stock" ? "page" : undefined}>Stock</a>
-        <a className="nav-pc" href="/verificar" aria-current={ruta === "/verificar" ? "page" : undefined}>Verificar</a>
-        <a className="nav-pc" href="/etiquetas" aria-current={ruta === "/etiquetas" ? "page" : undefined}>Recortar etiquetas</a>
-        <a className="nav-pc" href="/videos" aria-current={ruta === "/videos" ? "page" : undefined}>Corregir videos</a>
+        <div className="nav-pc-lista">
+          {DESTINOS_NAV.map((destino) => (
+            <a key={destino.href} href={destino.href} aria-current={destino.actual(ruta) ? "page" : undefined}>
+              <IconoNav pantalla={destino.pantalla} />
+              {destino.etiqueta}
+            </a>
+          ))}
+        </div>
         <div className="acciones-barra">
           <div className="menu-tema" ref={menuTemaRef}>
             <button

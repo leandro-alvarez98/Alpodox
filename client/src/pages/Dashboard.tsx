@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { ayudaKpi } from "../ayudaKpis";
 import { AccionesFila } from "../components/AccionesFila";
+import { EtiquetaKpi } from "../components/EtiquetaKpi";
 import { CabeceraOrden } from "../components/CabeceraOrden";
 import { OrdenMovil } from "../components/OrdenMovil";
 import { CrearProducto } from "./CrearProducto";
@@ -155,6 +157,37 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
     <section className="pantalla">
       {error && <p className="error">{error}</p>}
 
+      <header className="encabezado">
+        <div>
+          <h1>Productos</h1>
+          <p>Cada fila es un producto. Las publicaciones de cada cuenta se ven en el detalle.</p>
+        </div>
+        {datos && (
+          <div className="resumen">
+            <article>
+              <EtiquetaKpi nombre="Productos" ayuda={ayudaKpi.productos} />
+              <strong>{datos.cantidadProductos}</strong>
+            </article>
+            <article>
+              <EtiquetaKpi nombre="Publicaciones Alpodox" ayuda={ayudaKpi.publicacionesAlpodox} />
+              <strong>{datos.cantidadPublicacionesAlpodox}</strong>
+            </article>
+            <article>
+              <EtiquetaKpi nombre="Publicaciones ALP" ayuda={ayudaKpi.publicacionesAlp} />
+              <strong>{datos.cantidadPublicacionesAlp}</strong>
+            </article>
+            <article>
+              <EtiquetaKpi nombre="Publicaciones" ayuda={ayudaKpi.publicaciones} />
+              <strong>{datos.cantidadPublicaciones}</strong>
+            </article>
+            <article className="ancho">
+              <EtiquetaKpi nombre="Total invertido" ayuda={ayudaKpi.totalInvertidoProductos} />
+              <strong>{moneda(datos.totalInvertido)}</strong>
+            </article>
+          </div>
+        )}
+      </header>
+
       <form className="filtros" onSubmit={aplicarFiltros}>
         <label>
           Nombre
@@ -204,37 +237,6 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
       </form>
 
       <div className="lista-dashboard">
-      <header className="encabezado">
-        <div>
-          <h1>Productos</h1>
-          <p>Cada fila es un producto. Las publicaciones de cada cuenta se ven en el detalle.</p>
-        </div>
-        {datos && (
-          <div className="resumen">
-            <article>
-              <span>Productos</span>
-              <strong>{datos.cantidadProductos}</strong>
-            </article>
-            <article>
-              <span>Publicaciones Alpodox</span>
-              <strong>{datos.cantidadPublicacionesAlpodox}</strong>
-            </article>
-            <article>
-              <span>Publicaciones ALP</span>
-              <strong>{datos.cantidadPublicacionesAlp}</strong>
-            </article>
-            <article>
-              <span>Publicaciones</span>
-              <strong>{datos.cantidadPublicaciones}</strong>
-            </article>
-            <article className="ancho">
-              <span>Total invertido</span>
-              <strong>{moneda(datos.totalInvertido)}</strong>
-            </article>
-          </div>
-        )}
-      </header>
-
       {!datos && !error && <p>Cargando…</p>}
 
       {sinProductos && <p className="vacio">No hay productos para mostrar.</p>}

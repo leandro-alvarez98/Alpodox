@@ -68,7 +68,7 @@ export function Parametrias() {
     if (cual === "categorias") {
       listarCategoriasGasto().then((items) => listo(items)).catch(fallo);
     } else if (cual === "pagadores") {
-      listarPagadores().then((items) => listo(items.map((item) => ({ ...item, fijo: item.nombre === "Alpodox" })))).catch(fallo);
+      listarPagadores().then((items) => listo(items.map((item) => ({ ...item, fijo: item.nombre === "Alpodox" || item.nombre === "ALP" || item.nombre === "Tienda Nube" })))).catch(fallo);
     } else if (cual === "proveedores") {
       listarProveedores().then((items) => listo(items.map((item) => ({ id: item.id, nombre: item.nombre })))).catch(fallo);
     } else if (cual === "conceptos") {
@@ -94,7 +94,7 @@ export function Parametrias() {
 
   function abrirEditar(fila: Fila) {
     if (fila.fijo) {
-      setError("Alpodox no se puede renombrar.");
+      setError(`${fila.nombre} no se puede renombrar.`);
       return;
     }
     setEditandoId(fila.id);
@@ -143,7 +143,7 @@ export function Parametrias() {
 
   function borrar(fila: Fila) {
     if (fila.fijo) {
-      setError("Alpodox no se puede borrar.");
+      setError(`${fila.nombre} no se puede borrar.`);
       return;
     }
     const pregunta = catalogo === "proveedores"

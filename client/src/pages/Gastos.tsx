@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { abrirCuadro } from "../abrirCuadro";
+import { ayudaKpi } from "../ayudaKpis";
 import { IconoEditar, IconoEliminar } from "../components/AccionesFila";
+import { EtiquetaKpi } from "../components/EtiquetaKpi";
 import { CabeceraOrden } from "../components/CabeceraOrden";
 import { ModalDevoluciones } from "../components/ModalDevoluciones";
 import { OrdenMovil } from "../components/OrdenMovil";
@@ -9,6 +11,7 @@ import { ordenarFilas } from "../ordenar";
 import { useOrden } from "../useOrden";
 import {
   actualizarGasto,
+  CAJAS_PAGADORAS,
   crearGasto,
   eliminarGasto,
   hoy,
@@ -20,8 +23,10 @@ import {
   pendienteDevolver,
   textoADevolver,
   yaPagado,
+  type DevolucionConsulta,
   type Gasto,
   type ItemCatalogo,
+  type ResumenGastos,
 } from "../api";
 
 function Campos({ filas }: { filas: { etiqueta: string; valor: string; clase?: string }[] }) {
@@ -73,6 +78,15 @@ function totalPorPagador(lista: Gasto[], pagador: string): number {
   return lista.filter((gasto) => gasto.pagadoPor.trim().toLowerCase() === clave).reduce((suma, gasto) => suma + gasto.total, 0);
 }
 
+function reinversionDeCaja(gastos: Gasto[], devoluciones: DevolucionConsulta[], caja: string): number {
+  const ids = new Set(gastos.map((gasto) => gasto.id));
+  const pagado = totalPorPagador(gastos, caja);
+  const devuelto = devoluciones
+    .filter((fila) => ids.has(fila.gastoId) && fila.cuenta === caja)
+    .reduce((suma, fila) => suma + fila.monto, 0);
+  return pagado + devuelto;
+}
+
 function pendientePorPersona(lista: Gasto[], persona: string): number {
   const clave = persona.trim().toLowerCase();
   return lista
@@ -93,6 +107,7 @@ function gastoAForm(gasto: Gasto) {
 
 export function Gastos() {
   const [gastos, setGastos] = useState<Gasto[]>([]);
+  const [devoluciones, setDevoluciones] = useState<DevolucionConsulta[]>([]);
   const [categorias, setCategorias] = useState<ItemCatalogo[]>([]);
   const [form, setForm] = useState(vacio);
   const [editandoId, setEditandoId] = useState<string | null>(null);
@@ -105,8 +120,9 @@ export function Gastos() {
   const [devolucion, setDevolucion] = useState<Gasto | null>(null);
   const { orden, setOrden, alternar } = useOrden();
 
-  function aplicarResumen(res: { gastos: Gasto[]; recuperadoVentas: number }) {
+  function aplicarResumen(res: ResumenGastos) {
     setGastos(res.gastos);
+    setDevoluciones(res.devoluciones ?? []);
   }
 
   useEffect(() => {
@@ -181,8 +197,9 @@ export function Gastos() {
   }
 
   const gastado = useMemo(() => visibles.reduce((suma, gasto) => suma + gasto.total, 0), [visibles]);
-  const reinversion = useMemo(() => totalPorPagador(visibles, "Alpodox"), [visibles]);
-  const reinversionAlp = useMemo(() => totalPorPagador(visibles, "ALP"), [visibles]);
+  const reinversion = useMemo(() => reinversionDeCaja(visibles, devoluciones, CAJAS_PAGADORAS[0]), [visibles, devoluciones]);
+  const reinversionAlp = useMemo(() => reinversionDeCaja(visibles, devoluciones, CAJAS_PAGADORAS[1]), [visibles, devoluciones]);
+  const reinversionTienda = useMemo(() => reinversionDeCaja(visibles, devoluciones, CAJAS_PAGADORAS[2]), [visibles, devoluciones]);
   const pendiente = useMemo(
     () => gastos.reduce((suma, gasto) => suma + pendienteDevolver(gasto), 0),
     [gastos],
@@ -199,34 +216,38 @@ export function Gastos() {
           <div>
             <h1>Gastos</h1>
             <p className="solo-escritorio">
-              El total de cada fila es cantidad por precio unidad. La reinversión separa lo pagado por Alpodox y por ALP.
+              El total de cada fila es cantidad por precio unidad. La reinversión separa lo que salió de Alpodox, ALP y Tienda Nube.
             </p>
           </div>
           <button type="button" className="boton solo-celular" onClick={abrirNuevo}>+ Gasto</button>
         </div>
         <div className="resumen">
           <article>
-            <span>Total gastado</span>
+            <EtiquetaKpi nombre="Total gastado" ayuda={ayudaKpi.totalGastado} />
             <strong>{moneda(gastado)}</strong>
           </article>
           <article>
-            <span>Reinversión (Alpodox)</span>
+            <EtiquetaKpi nombre={`Reinversión (${CAJAS_PAGADORAS[0]})`} ayuda={ayudaKpi.reinversion(CAJAS_PAGADORAS[0])} />
             <strong>{moneda(reinversion)}</strong>
           </article>
           <article className="solo-escritorio">
-            <span>Reinversión (ALP)</span>
+            <EtiquetaKpi nombre={`Reinversión (${CAJAS_PAGADORAS[1]})`} ayuda={ayudaKpi.reinversion(CAJAS_PAGADORAS[1])} />
             <strong>{moneda(reinversionAlp)}</strong>
           </article>
           <article className="solo-escritorio">
-            <span>Pendiente de devolver</span>
+            <EtiquetaKpi nombre={`Reinversión (${CAJAS_PAGADORAS[2]})`} ayuda={ayudaKpi.reinversion(CAJAS_PAGADORAS[2])} />
+            <strong>{moneda(reinversionTienda)}</strong>
+          </article>
+          <article className="solo-escritorio">
+            <EtiquetaKpi nombre="Pendiente de devolver" ayuda={ayudaKpi.pendienteDevolver} />
             <strong>{moneda(pendiente)}</strong>
           </article>
           <article>
-            <span>A devolver (Leandro)</span>
+            <EtiquetaKpi nombre="A devolver (Leandro)" ayuda={ayudaKpi.aDevolverPersona("Leandro")} />
             <strong>{moneda(devolverLeandro)}</strong>
           </article>
           <article>
-            <span>A devolver (Cecilia)</span>
+            <EtiquetaKpi nombre="A devolver (Cecilia)" ayuda={ayudaKpi.aDevolverPersona("Cecilia")} />
             <strong>{moneda(devolverCecilia)}</strong>
           </article>
         </div>
@@ -289,7 +310,7 @@ export function Gastos() {
         </p>
       ) : (
         <>
-        <div className="tabla-wrap solo-escritorio">
+        <div className="tabla-wrap tabla-gastos solo-escritorio">
           <table>
             <thead>
               <tr>
@@ -320,7 +341,13 @@ export function Gastos() {
                   <td>{moneda(gasto.precio)}</td>
                   <td>{gasto.pagadoPor}</td>
                   <td>{moneda(gasto.total)}</td>
-                  <td className="solo-escritorio">{personal ? textoADevolver(gasto) : ""}</td>
+                  <td className="solo-escritorio">
+                    {personal ? (
+                      <span className={yaPagado(gasto) ? "pastilla-positiva" : "pastilla-neutra"}>
+                        {textoADevolver(gasto)}
+                      </span>
+                    ) : ""}
+                  </td>
                   <td>
                     <span className="acciones-fila" onClick={(evento) => evento.stopPropagation()}>
                       <button

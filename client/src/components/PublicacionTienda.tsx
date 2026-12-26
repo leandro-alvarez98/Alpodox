@@ -1,6 +1,17 @@
 import { cantidad, moneda, type PublicacionTiendaDetalle } from "../api";
 import { vendidoDeTienda } from "../stockPublicaciones";
 
+function TituloTienda({ publicacion }: { publicacion: PublicacionTiendaDetalle }) {
+  const titulo = publicacion.titulo || "—";
+  const href = publicacion.permalink?.trim();
+  if (!href) return titulo;
+  return (
+    <a href={href} target="_blank" rel="noreferrer">
+      {titulo}
+    </a>
+  );
+}
+
 export function PublicacionTienda({
   publicacion,
   cargando,
@@ -18,7 +29,7 @@ export function PublicacionTienda({
       {publicacion && (
         <>
           <div className="tabla-wrap tabla-ajusta solo-escritorio">
-            <table>
+            <table className="tabla-publicaciones">
               <thead>
                 <tr>
                   <th>Título</th>
@@ -30,7 +41,7 @@ export function PublicacionTienda({
               </thead>
               <tbody>
                 <tr>
-                  <td>{publicacion.titulo || "—"}</td>
+                  <td className="celda-titulo"><TituloTienda publicacion={publicacion} /></td>
                   <td>{cantidad(publicacion.pack)}</td>
                   <td>{publicacion.precio == null ? "—" : moneda(publicacion.precio)}</td>
                   <td>{publicacion.stock == null ? "—" : cantidad(publicacion.stock)}</td>
@@ -43,7 +54,7 @@ export function PublicacionTienda({
             <article className="tarjeta-registro con-titulo">
               <div className="tarjeta-titulo">
                 <span>Título</span>
-                <strong>{publicacion.titulo || "—"}</strong>
+                <strong><TituloTienda publicacion={publicacion} /></strong>
               </div>
               <dl>
                 <div>

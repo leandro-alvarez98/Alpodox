@@ -217,8 +217,14 @@ type ProductoApi = {
   id?: unknown;
   name?: unknown;
   published?: unknown;
+  canonical_url?: unknown;
   variants?: { id?: unknown; price?: unknown; stock?: unknown; values?: unknown }[];
 };
+
+function permalinkDeProducto(valor: unknown): string | null {
+  const url = typeof valor === "string" ? valor.trim() : "";
+  return url || null;
+}
 
 async function listarProductosApi(): Promise<ProductoApi[]> {
   const conexion = await conexionActual();
@@ -317,6 +323,7 @@ export type FichaTiendanube = {
   precio: number | null;
   stock: number | null;
   publicada: boolean;
+  permalink: string | null;
 };
 
 export async function listarFichasTienda(): Promise<FichaTiendanube[]> {
@@ -335,6 +342,7 @@ export async function listarFichasTienda(): Promise<FichaTiendanube[]> {
       precio: precio != null && Number.isFinite(precio) ? precio : null,
       stock: typeof variante?.stock === "number" ? variante.stock : null,
       publicada: producto.published === true,
+      permalink: permalinkDeProducto(producto.canonical_url),
     });
   }
   return fichas;
@@ -354,6 +362,7 @@ export async function leerFichaTienda(productId: string, variantId: string): Pro
     precio: precio != null && Number.isFinite(precio) ? precio : null,
     stock: typeof variante?.stock === "number" ? variante.stock : null,
     publicada: producto.published === true,
+    permalink: permalinkDeProducto(producto.canonical_url),
   };
 }
 

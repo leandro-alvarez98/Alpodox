@@ -107,6 +107,8 @@ export function Stock() {
   const [cargando, setCargando] = useState(true);
   const [nombreBorrador, setNombreBorrador] = useState("");
   const [nombreAplicado, setNombreAplicado] = useState("");
+  const [proveedorBorrador, setProveedorBorrador] = useState("");
+  const [proveedorAplicado, setProveedorAplicado] = useState("");
   const { orden, setOrden, alternar } = useOrden();
 
   function cargar() {
@@ -122,25 +124,43 @@ export function Stock() {
     void cargar();
   }, []);
 
+  const proveedores = useMemo(() => {
+    const nombres = new Set<string>();
+    for (const fila of productos) {
+      for (const nombre of (fila.proveedor || "Sin asignar").split(",")) {
+        const limpio = nombre.trim();
+        if (limpio) nombres.add(limpio);
+      }
+    }
+    return [...nombres].sort((a, b) => a.localeCompare(b, "es"));
+  }, [productos]);
+
   const filas = useMemo(() => {
     const filtro = nombreAplicado.trim().toLowerCase();
-    if (!filtro) return productos;
-    return productos.filter((fila) => fila.nombre.toLowerCase().includes(filtro));
-  }, [productos, nombreAplicado]);
+    return productos.filter((fila) => {
+      const coincideNombre = !filtro || fila.nombre.toLowerCase().includes(filtro);
+      const proveedoresFila = (fila.proveedor || "Sin asignar").split(",").map((item) => item.trim());
+      const coincideProveedor = !proveedorAplicado || proveedoresFila.includes(proveedorAplicado);
+      return coincideNombre && coincideProveedor;
+    });
+  }, [productos, nombreAplicado, proveedorAplicado]);
   const filasOrdenadas = useMemo(() => ordenarFilas(filas, orden, valorStock), [filas, orden]);
 
-  const hayFiltroActivo = Boolean(nombreAplicado.trim());
-  const hayAlgoParaLimpiar = hayFiltroActivo || Boolean(nombreBorrador.trim());
+  const hayFiltroActivo = Boolean(nombreAplicado.trim() || proveedorAplicado);
+  const hayAlgoParaLimpiar = hayFiltroActivo || Boolean(nombreBorrador.trim() || proveedorBorrador);
   const sinCoincidencias = !cargando && productos.length > 0 && filas.length === 0 && hayFiltroActivo;
 
   function aplicarFiltros(evento: FormEvent) {
     evento.preventDefault();
     setNombreAplicado(nombreBorrador);
+    setProveedorAplicado(proveedorBorrador);
   }
 
   function limpiarFiltros() {
     setNombreBorrador("");
     setNombreAplicado("");
+    setProveedorBorrador("");
+    setProveedorAplicado("");
   }
 
   return (
@@ -148,13 +168,13 @@ export function Stock() {
       <header className="encabezado">
         <div>
           <h1>Stock</h1>
-          <p>Stock leído de las publicaciones de Alpodox, ALP y Tienda Nube. Una venta descuenta esa publicación. Al abrir o recargar, se ve el número actual.</p>
+          <p>Stock ofrecido al público: solo las publicaciones activas de Alpodox y ALP, y la ficha publicada de Tienda Nube. Una pausada no vende. Una venta descuenta esa publicación. Al abrir o recargar, se ve el número actual.</p>
         </div>
         <button type="button" className="boton" disabled={cargando} onClick={() => void cargar()}>
           {cargando ? "Leyendo…" : "Recargar"}
         </button>
       </header>
-      <form className="filtros filtros-stock" onSubmit={aplicarFiltros}>
+      <form className="filtros" onSubmit={aplicarFiltros}>
         <label>
           Nombre
           <input
@@ -162,6 +182,15 @@ export function Stock() {
             onChange={(evento) => setNombreBorrador(evento.target.value)}
             placeholder="Dedales, Disco Grano…"
           />
+        </label>
+        <label>
+          Proveedor
+          <select value={proveedorBorrador} onChange={(evento) => setProveedorBorrador(evento.target.value)}>
+            <option value="">Todos</option>
+            {proveedores.map((nombre) => (
+              <option key={nombre} value={nombre}>{nombre}</option>
+            ))}
+          </select>
         </label>
         <div className="filtros-acciones">
           <button type="submit" className="secundario">Buscar</button>
@@ -186,8 +215,17 @@ export function Stock() {
           <>
             <div className="tabla-wrap tabla-ajusta solo-escritorio">
               <table>
+                <colgroup>
+                  <col className="col-foto" />
+                  <col />
+                  <col />
+                  <col />
+                  <col />
+                  <col />
+                </colgroup>
                 <thead>
                   <tr>
+                    <th>Foto</th>
                     <CabeceraOrden campo="nombre" orden={orden} onOrden={alternar}>Producto</CabeceraOrden>
                     <CabeceraOrden campo="alpodox" orden={orden} onOrden={alternar}>Alpodox</CabeceraOrden>
                     <CabeceraOrden campo="alp" orden={orden} onOrden={alternar}>ALP</CabeceraOrden>
@@ -202,6 +240,9 @@ export function Stock() {
                       className="fila-click"
                       onClick={() => { window.location.href = hrefProducto(fila); }}
                     >
+                      <td>
+                        {fila.imagen ? <img className="foto" src={`/imagenes/${fila.imagen}`} alt="" /> : <span className="sin-foto">Sin foto</span>}
+                      </td>
                       <td>{fila.nombre}</td>
                       <td><CeldaStock texto={textoCanal(fila.publicacionesAlpodox, fila.faltaLeerAlpodox, fila.stockAlpodox)} stock={stockCanal(fila.publicacionesAlpodox, fila.faltaLeerAlpodox, fila.stockAlpodox)} /></td>
                       <td><CeldaStock texto={textoCanal(fila.publicacionesAlp, fila.faltaLeerAlp, fila.stockAlp)} stock={stockCanal(fila.publicacionesAlp, fila.faltaLeerAlp, fila.stockAlp)} /></td>

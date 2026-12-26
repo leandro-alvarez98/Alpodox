@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { abrirCuadro } from "../abrirCuadro";
 import { achicarImagen } from "../achicarImagen";
+import { ayudaKpi } from "../ayudaKpis";
 import { AccionesFila } from "../components/AccionesFila";
+import { EtiquetaKpi } from "../components/EtiquetaKpi";
 import { CabeceraOrden } from "../components/CabeceraOrden";
 import { NumeroCopiable } from "../components/NumeroCopiable";
 import { OrdenMovil } from "../components/OrdenMovil";
@@ -383,27 +385,27 @@ export function DetalleProducto({ id }: { id: string }) {
         </div>
         <div className="resumen">
           <article>
-            <span>Unidades totales</span>
+            <EtiquetaKpi nombre="Unidades totales" ayuda={ayudaKpi.unidadesTotales} />
             <strong>{Number.isFinite(datos.unidadesTotales) ? cantidad(datos.unidadesTotales) : "—"}</strong>
           </article>
           <article>
-            <span>Costo del paquete</span>
+            <EtiquetaKpi nombre="Costo del paquete" ayuda={ayudaKpi.costoPaquete} />
             <strong>{Number.isFinite(datos.costoPaqueteVenta) && datos.costoPaqueteVenta > 0 ? moneda(datos.costoPaqueteVenta) : "—"}</strong>
           </article>
           <article>
-            <span>Total de paquetes comprados</span>
+            <EtiquetaKpi nombre="Total de paquetes comprados" ayuda={ayudaKpi.paquetesComprados} />
             <strong>{datos.paquetesAVender != null && Number.isFinite(datos.paquetesAVender) ? cantidad(datos.paquetesAVender) : "—"}</strong>
           </article>
           <article>
-            <span>Stock total unificado</span>
+            <EtiquetaKpi nombre="Stock total unificado" ayuda={ayudaKpi.stockUnificado} />
             <strong>{errorTienda ? "No se pudo leer Tienda Nube" : stockTotalUnificado(publicaciones, tienda, tiendaLista)}</strong>
           </article>
           <article>
-            <span>Total vendido</span>
+            <EtiquetaKpi nombre="Total vendido" ayuda={ayudaKpi.totalVendido} />
             <strong>{errorTienda ? "No se pudo leer Tienda Nube" : totalVendidoUnificado(publicaciones, tienda, tiendaLista)}</strong>
           </article>
           <article>
-            <span>Total invertido</span>
+            <EtiquetaKpi nombre="Total invertido" ayuda={ayudaKpi.totalInvertidoProducto} />
             <strong>{Number.isFinite(datos.totalInvertido) ? moneda(datos.totalInvertido) : "—"}</strong>
           </article>
         </div>

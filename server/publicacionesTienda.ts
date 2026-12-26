@@ -52,6 +52,7 @@ export type PublicacionTiendaDetalle = {
   stock: number | null;
   packsVendidos: number | null;
   publicada: boolean;
+  permalink: string | null;
 };
 
 type ProductoFila = {
@@ -333,6 +334,7 @@ export async function publicarProductoTienda(productoId: string): Promise<Public
     stock: ficha.stock,
     packsVendidos: 0,
     publicada: ficha.publicada,
+    permalink: ficha.permalink,
   };
 }
 
@@ -470,6 +472,7 @@ export async function publicacionTiendaDeProducto(productoId: string): Promise<P
       stock: ficha.stock,
       packsVendidos,
       publicada: ficha.publicada,
+      permalink: ficha.permalink,
     };
   } catch {
     return {
@@ -481,6 +484,7 @@ export async function publicacionTiendaDeProducto(productoId: string): Promise<P
       stock: null,
       packsVendidos,
       publicada: false,
+      permalink: null,
     };
   }
 }

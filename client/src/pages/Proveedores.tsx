@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { cantidad, guardarContactoProveedor, listarProveedores, moneda, type ContactoProveedor, type ProveedorResumen } from "../api";
+import { ayudaKpi } from "../ayudaKpis";
+import { EtiquetaKpi } from "../components/EtiquetaKpi";
 
 const contactoVacio: ContactoProveedor = {
   mail: "",
@@ -46,6 +48,8 @@ function IconoOjo() {
 export function Proveedores() {
   const [lista, setLista] = useState<ProveedorResumen[]>([]);
   const [error, setError] = useState("");
+  const [nombreBorrador, setNombreBorrador] = useState("");
+  const [nombreAplicado, setNombreAplicado] = useState("");
   const [abierto, setAbierto] = useState<ProveedorResumen | null>(null);
   const [editando, setEditando] = useState(false);
   const [form, setForm] = useState<ContactoProveedor>(contactoVacio);
@@ -79,6 +83,24 @@ export function Proveedores() {
       { compras: 0, invertido: 0 },
     );
   }, [lista]);
+
+  const visibles = useMemo(() => {
+    const filtro = nombreAplicado.trim().toLowerCase();
+    if (!filtro) return lista;
+    return lista.filter((item) => item.nombre.toLowerCase().includes(filtro));
+  }, [lista, nombreAplicado]);
+
+  const hayFiltro = Boolean(nombreAplicado.trim() || nombreBorrador.trim());
+
+  function aplicarBusqueda(evento: FormEvent) {
+    evento.preventDefault();
+    setNombreAplicado(nombreBorrador);
+  }
+
+  function limpiarBusqueda() {
+    setNombreBorrador("");
+    setNombreAplicado("");
+  }
 
   function abrirContacto(item: ProveedorResumen) {
     setError("");
@@ -142,25 +164,42 @@ export function Proveedores() {
           <h1>Proveedores</h1>
           <p>Cada proveedor tiene su propia grilla de compras. Compras es la cantidad de fechas. El total invertido suma la mercadería, resta el descuento del día y suma el envío. El alta y el ocultar están en Parametrías. El ojo abre el contacto.</p>
         </div>
+        <div className="resumen">
+          <article>
+            <EtiquetaKpi nombre="Compras registradas" ayuda={ayudaKpi.comprasRegistradas} />
+            <strong>{cantidad(totales.compras)}</strong>
+          </article>
+          <article>
+            <EtiquetaKpi nombre="Total invertido" ayuda={ayudaKpi.totalInvertidoProveedores} />
+            <strong>{moneda(totales.invertido)}</strong>
+          </article>
+        </div>
       </header>
 
       {error && !abierto && <p className="error">{error}</p>}
 
-      <div className="resumen resumen-chico">
-        <article>
-          <span>Compras registradas</span>
-          <strong>{cantidad(totales.compras)}</strong>
-        </article>
-        <article>
-          <span>Total invertido</span>
-          <strong>{moneda(totales.invertido)}</strong>
-        </article>
-      </div>
+      <form className="filtros filtros-proveedores" onSubmit={aplicarBusqueda}>
+        <label>
+          Nombre
+          <input
+            value={nombreBorrador}
+            onChange={(evento) => setNombreBorrador(evento.target.value)}
+            placeholder="Proveedor"
+          />
+        </label>
+        <div className="filtros-acciones">
+          <button type="submit" className="secundario">Buscar</button>
+          <button type="button" className="secundario" onClick={limpiarBusqueda} disabled={!hayFiltro}>
+            Limpiar
+          </button>
+        </div>
+      </form>
 
       <div className="cuerpo">
         {lista.length === 0 && <p className="vacio">No hay proveedores cargados.</p>}
+        {lista.length > 0 && visibles.length === 0 && <p className="vacio">No hay proveedores con ese nombre.</p>}
         <div className="tarjetas-fechas">
-          {lista.map((item) => (
+          {visibles.map((item) => (
             <article key={item.id} className="tarjeta-fecha tarjeta-proveedor">
               <a href={`/proveedor/${encodeURIComponent(item.nombre)}`}>
                 <span className="tarjeta-cabeza">

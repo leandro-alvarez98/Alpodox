@@ -8,7 +8,9 @@ import {
   type OrigenProducto,
   type VentaResultado,
 } from "../api";
+import { ayudaKpi } from "../ayudaKpis";
 import { CabeceraOrden } from "../components/CabeceraOrden";
+import { EtiquetaKpi } from "../components/EtiquetaKpi";
 import { ordenarFilas } from "../ordenar";
 import { useOrden } from "../useOrden";
 
@@ -172,31 +174,31 @@ export function Estadisticas() {
           <>
             <div className="resumen resumen-resultado">
               <article>
-                <span>Vendido</span>
+                <EtiquetaKpi nombre="Vendido" ayuda={ayudaKpi.vendidoPeriodo} />
                 <strong>{plata(datos.vendido)}</strong>
               </article>
               <article>
-                <span>Comisión</span>
+                <EtiquetaKpi nombre="Comisión" ayuda={ayudaKpi.comision} />
                 <strong>{plata(datos.comision)}</strong>
               </article>
               <article>
-                <span>Envío a cargo nuestro</span>
+                <EtiquetaKpi nombre="Envío a cargo nuestro" ayuda={ayudaKpi.envioNuestro} />
                 <strong>{plata(datos.envio)}</strong>
               </article>
               <article>
-                <span>Publicidad y otros cargos</span>
+                <EtiquetaKpi nombre="Publicidad y otros cargos" ayuda={ayudaKpi.publicidad} />
                 <strong>{plata(datos.publicidadYOtros)}</strong>
               </article>
               <article>
-                <span>Costo de la mercadería</span>
+                <EtiquetaKpi nombre="Costo de la mercadería" ayuda={ayudaKpi.costoMercaderia} />
                 <strong>{plata(datos.costoMercaderia)}</strong>
               </article>
               <article>
-                <span>Gastos del negocio</span>
+                <EtiquetaKpi nombre="Gastos del negocio" ayuda={ayudaKpi.gastosNegocio} />
                 <strong>{moneda(datos.gastosNegocio)}</strong>
               </article>
               <article>
-                <span>Queda</span>
+                <EtiquetaKpi nombre="Queda" ayuda={ayudaKpi.queda} />
                 <strong>{plata(datos.queda)}</strong>
               </article>
             </div>

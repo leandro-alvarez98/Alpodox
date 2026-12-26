@@ -175,6 +175,17 @@ async function filasConexion(): Promise<ConexionMl[]> {
   return filas;
 }
 
+const cacheConexion = new Map<CuentaMl, ConexionMl>();
+const lecturaConexion = new Map<CuentaMl, Promise<ConexionMl | null>>();
+
+function tokenSigueVigente(conexion: ConexionMl): boolean {
+  return comoFecha(conexion.tokenVenceEn).getTime() > Date.now() + 60_000;
+}
+
+function recordarConexion(conexion: ConexionMl): void {
+  cacheConexion.set(conexion.cuenta, conexion);
+}
+
 async function guardarConexion(cuenta: CuentaMl, datos: {
   userId: string;
   nickname: string;
@@ -199,10 +210,20 @@ async function guardarConexion(cuenta: CuentaMl, datos: {
       token_vence_en = EXCLUDED.token_vence_en,
       scope = EXCLUDED.scope,
       conectado_en = now()`;
+  recordarConexion({
+    cuenta,
+    userId: datos.userId,
+    nickname: datos.nickname,
+    accessToken: datos.accessToken,
+    refreshToken: datos.refreshToken,
+    tokenVenceEn: vence,
+    scope: datos.scope,
+    conectadoEn: new Date(),
+  });
 }
 
 async function renovarSiHaceFalta(conexion: ConexionMl): Promise<ConexionMl> {
-  if (comoFecha(conexion.tokenVenceEn).getTime() > Date.now() + 60_000) return conexion;
+  if (tokenSigueVigente(conexion)) return conexion;
   const secreto = secretoApp();
   if (!secreto) throw new Error("Falta el secreto de la aplicación de Mercado Libre.");
   const cuerpo = new URLSearchParams({
@@ -244,17 +265,36 @@ async function renovarSiHaceFalta(conexion: ConexionMl): Promise<ConexionMl> {
   };
 }
 
-export async function conexionDeCuenta(cuenta: CuentaMl): Promise<ConexionMl | null> {
+async function leerYRecordarConexion(cuenta: CuentaMl): Promise<ConexionMl | null> {
   const [fila] = await sql<ConexionMl[]>`
     SELECT cuenta, user_id, nickname, access_token, refresh_token, token_vence_en, scope, conectado_en
     FROM mercadolibre_conexion
     WHERE cuenta = ${cuenta}`;
-  if (!fila) return null;
+  if (!fila) {
+    cacheConexion.delete(cuenta);
+    return null;
+  }
   try {
-    return await renovarSiHaceFalta(fila);
+    const vigente = await renovarSiHaceFalta(fila);
+    recordarConexion(vigente);
+    return vigente;
   } catch {
     return fila;
   }
+}
+
+export async function conexionDeCuenta(cuenta: CuentaMl): Promise<ConexionMl | null> {
+  const cached = cacheConexion.get(cuenta);
+  if (cached && tokenSigueVigente(cached)) return cached;
+  const enCurso = lecturaConexion.get(cuenta);
+  if (enCurso) return enCurso;
+  const lectura = Promise.resolve()
+    .then(() => leerYRecordarConexion(cuenta))
+    .finally(() => {
+      lecturaConexion.delete(cuenta);
+    });
+  lecturaConexion.set(cuenta, lectura);
+  return lectura;
 }
 
 export async function conexionPorUserId(userId: string): Promise<ConexionMl | null> {
@@ -263,11 +303,7 @@ export async function conexionPorUserId(userId: string): Promise<ConexionMl | nu
     FROM mercadolibre_conexion
     WHERE user_id = ${userId}`;
   if (!fila) return null;
-  try {
-    return await renovarSiHaceFalta(fila);
-  } catch {
-    return fila;
-  }
+  return conexionDeCuenta(fila.cuenta);
 }
 
 export async function tokenDeCuenta(cuenta: CuentaMl): Promise<{ token: string; userId: string } | null> {
@@ -521,11 +557,31 @@ export async function leerStockYVendidosCuenta(
     const ids = await idsDeCuenta(vigente.userId, vigente.accessToken);
     const items = await itemsPorIds(vigente.accessToken, ids);
     const leidos = new Map<string, { stock: number | null; vendidos: number | null; estado: string | null }>();
-    for (const item of items) {
+    const guardar = (item: ItemMl) => {
       const id = normalizarIdPublicacion(String(item.id ?? ""));
-      if (!id) continue;
+      if (!id) return;
       const estado = typeof item.status === "string" && item.status.trim() ? item.status.trim() : null;
       leidos.set(id, { stock: stockDeItem(item), vendidos: vendidosDeItem(item), estado });
+    };
+    for (const item of items) guardar(item);
+    try {
+      const locales = await sql<{ numeroPublicacion: string | null }[]>`
+        SELECT numero_publicacion
+        FROM publicaciones
+        WHERE cuenta = ${cuenta}
+          AND numero_publicacion IS NOT NULL
+          AND btrim(numero_publicacion) <> ''`;
+      const faltan = [...new Set(
+        locales
+          .map((fila) => normalizarIdPublicacion(fila.numeroPublicacion ?? ""))
+          .filter((numero) => numero && !leidos.has(numero) && idAvisoValido(idAviso(numero))),
+      )];
+      if (faltan.length > 0) {
+        const extra = await itemsPorIds(vigente.accessToken, faltan.map((numero) => idAviso(numero)));
+        for (const item of extra) guardar(item);
+      }
+    } catch {
+      // Un número que no vino en la búsqueda y tampoco se pudo pedir por ID queda como falta leer.
     }
     return leidos;
   } catch {

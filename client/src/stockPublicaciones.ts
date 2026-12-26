@@ -47,10 +47,17 @@ export function estadoDeAviso(fila: FilaPublicacionDetalle): string {
   return ESTADO_AVISO[estado] ?? estado;
 }
 
+/** El stock unificado solo suma avisos con este estado leído. */
+export const ESTADO_STOCK_UNIFICADO = "active";
+
+export function nombreEstadoAviso(estado: string): string {
+  return ESTADO_AVISO[estado] ?? estado;
+}
+
 export function claseEstadoAviso(fila: FilaPublicacionDetalle): string | undefined {
   const estado = fila.estadoLeido?.trim();
   if (!fila.numeroPublicacion || !estado) return undefined;
-  if (estado === "active") return "pastilla-positiva";
+  if (estado === ESTADO_STOCK_UNIFICADO) return "pastilla-positiva";
   if (estado === "paused") return "pastilla-dorado";
   if (estado === "closed" || estado === "inactive") return "pastilla-negativa";
   return "pastilla-neutra";
@@ -113,7 +120,7 @@ export function stockTotalUnificado(
   let suma = 0;
   let hay = false;
   for (const fila of publicaciones) {
-    if (fila.stockAviso == null || fila.estadoLeido !== "active") continue;
+    if (fila.stockAviso == null || fila.estadoLeido !== ESTADO_STOCK_UNIFICADO) continue;
     suma += fila.stockAviso;
     hay = true;
   }

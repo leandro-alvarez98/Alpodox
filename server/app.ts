@@ -142,11 +142,19 @@ async function completarPublicacion(publicacion: PublicacionInput): Promise<Publ
 }
 
 async function enriquecerPublicaciones(publicaciones: DetalleProducto["publicaciones"]): Promise<DetalleProducto["publicaciones"]> {
-  return Promise.all(publicaciones.map(async (fila) => {
+  const porCuenta: Record<CuentaMl, string[]> = { Alpodox: [], ALP: [] };
+  for (const fila of publicaciones) {
+    if (fila.numeroPublicacion) porCuenta[fila.cuenta].push(fila.numeroPublicacion);
+  }
+  const [alpodox, alp] = await Promise.all([
+    leerAvisosMl("Alpodox", porCuenta.Alpodox),
+    leerAvisosMl("ALP", porCuenta.ALP),
+  ]);
+  return publicaciones.map((fila) => {
     if (!fila.numeroPublicacion) {
       return { ...fila, titulo: "", precioLeido: null, stockAviso: null, packsVendidos: null, recibidoLeido: null, permalinkLeido: null, estadoLeido: null, ganancia: 0, relacion: 0 };
     }
-    const aviso = await leerAvisoMl(fila.cuenta, fila.numeroPublicacion);
+    const aviso = (fila.cuenta === "ALP" ? alp : alpodox).get(normalizarNumeroAviso(fila.numeroPublicacion)) ?? null;
     const permalinkLeido = permalinkDePublicacion(aviso?.permalink, fila.numeroPublicacion);
     if (!aviso) {
       return { ...fila, titulo: "", precioLeido: null, stockAviso: null, packsVendidos: null, recibidoLeido: null, permalinkLeido, estadoLeido: null, ganancia: 0, relacion: 0 };
@@ -167,7 +175,7 @@ async function enriquecerPublicaciones(publicaciones: DetalleProducto["publicaci
       ganancia: gananciaLeida,
       relacion: recibido == null ? 0 : relacionGanancia(gananciaLeida, base),
     };
-  }));
+  });
 }
 
 const PRODUCTOS_POR_PAGINA = 20;
@@ -1157,8 +1165,8 @@ app.post("/api/productos/:id/compras", async (req, res) => {
 });
 
 async function respuestaGastos() {
-  const [gastos, recuperadoVentas] = await Promise.all([listarGastos(), recuperadoEnVentas()]);
-  return { gastos, recuperadoVentas };
+  const [gastos, recuperadoVentas, devoluciones] = await Promise.all([listarGastos(), recuperadoEnVentas(), listarTodasDevoluciones()]);
+  return { gastos, recuperadoVentas, devoluciones };
 }
 
 function gastoDesdeCuerpo(cuerpo: GastoInput): GastoInput {
@@ -1209,19 +1217,20 @@ app.get("/api/gastos/:id/devoluciones", async (req, res) => {
   }
 });
 
-function devolucionDesdeCuerpo(cuerpo: { fecha?: unknown; monto?: unknown; nota?: unknown }) {
+function devolucionDesdeCuerpo(cuerpo: { fecha?: unknown; monto?: unknown; nota?: unknown; cuenta?: unknown }) {
   return {
     fecha: fechaValida(cuerpo.fecha, "Fecha"),
     monto: numeroNoNegativo(cuerpo.monto, "Monto"),
     nota: String(cuerpo.nota ?? "").trim(),
+    cuenta: String(cuerpo.cuenta ?? "").trim(),
   };
 }
 
 app.post("/api/gastos/:id/devoluciones", async (req, res) => {
   try {
     const datos = devolucionDesdeCuerpo(req.body as { fecha?: unknown; monto?: unknown; nota?: unknown });
-    await crearDevolucion(req.params.id, datos.fecha, datos.monto, datos.nota);
-    res.status(201).json({ ...(await respuestaGastos()), devoluciones: await listarDevoluciones(req.params.id) });
+    await crearDevolucion(req.params.id, datos.fecha, datos.monto, datos.nota, datos.cuenta);
+    res.status(201).json({ ...(await respuestaGastos()), devolucionesDelGasto: await listarDevoluciones(req.params.id) });
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar la devolución.") });
   }
@@ -1230,8 +1239,8 @@ app.post("/api/gastos/:id/devoluciones", async (req, res) => {
 app.patch("/api/gastos/:id/devoluciones/:devolucionId", async (req, res) => {
   try {
     const datos = devolucionDesdeCuerpo(req.body as { fecha?: unknown; monto?: unknown; nota?: unknown });
-    await actualizarDevolucion(req.params.id, req.params.devolucionId, datos.fecha, datos.monto, datos.nota);
-    res.json({ ...(await respuestaGastos()), devoluciones: await listarDevoluciones(req.params.id) });
+    await actualizarDevolucion(req.params.id, req.params.devolucionId, datos.fecha, datos.monto, datos.nota, datos.cuenta);
+    res.json({ ...(await respuestaGastos()), devolucionesDelGasto: await listarDevoluciones(req.params.id) });
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar la devolución.") });
   }

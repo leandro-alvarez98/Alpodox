@@ -21,7 +21,7 @@ import {
 } from "../api";
 
 const PROPIA = "propia";
-const SIN_NOMBRE = new Set(["alpodox", "alp", "entre los 3"]);
+const SIN_NOMBRE = new Set(["alpodox", "alp", "tienda nube", "entre los 3"]);
 
 function dia(fecha: string): string {
   const [anio, mes, diaMes] = fecha.split("-");
@@ -225,8 +225,10 @@ export function Facturas() {
   return (
     <section className="pantalla lista-facturas">
       <header className="encabezado">
-        <h1>Facturas</h1>
-        <p>Cada compra de un proveedor, para adjuntar su factura, y los comprobantes de fabricación.</p>
+        <div>
+          <h1>Facturas</h1>
+          <p>Cada compra de un proveedor, para adjuntar su factura, y los comprobantes de fabricación.</p>
+        </div>
       </header>
       {error && <p className="error">{error}</p>}
       {ok && <p className="ok">{ok}</p>}

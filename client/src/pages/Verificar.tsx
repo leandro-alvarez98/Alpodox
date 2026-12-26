@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { cantidad, obtenerVerificacion, type FilaVerificacion } from "../api";
+import { ayudaKpi } from "../ayudaKpis";
 import { CabeceraOrden } from "../components/CabeceraOrden";
+import { EtiquetaKpi } from "../components/EtiquetaKpi";
 import { OrdenMovil } from "../components/OrdenMovil";
 import { ordenarFilas } from "../ordenar";
 import { useOrden } from "../useOrden";
@@ -102,28 +104,28 @@ export function Verificar() {
       <header className="encabezado">
         <div>
           <h1>Verificar</h1>
-          <p>Compara los paquetes comprados con el stock y lo vendido de las publicaciones, en packs. El stock suma solo las activas y las fichas publicadas. Si la suma es mayor que lo comprado, hay más cantidad de la que entró.</p>
+          <p>Compara los paquetes comprados con el stock y lo vendido de las publicaciones, en packs. El stock suma solo las activas y las fichas publicadas. Una pausada no vende, por eso ese stock no entra. Si la suma es mayor que lo comprado, hay más cantidad de la que entró.</p>
         </div>
         <button type="button" className="boton" disabled={cargando} onClick={() => void cargar()}>
           {cargando ? "Leyendo…" : "Recargar"}
         </button>
+        {!cargando && !error && (
+          <div className="resumen">
+            <article>
+              <EtiquetaKpi nombre="No coinciden" ayuda={ayudaKpi.noCoinciden} />
+              <strong>{cantidad(noCoinciden)}</strong>
+            </article>
+            <article>
+              <EtiquetaKpi nombre="Hay de más" ayuda={ayudaKpi.hayDeMas} />
+              <strong>{cantidad(deMas)}</strong>
+            </article>
+            <article>
+              <EtiquetaKpi nombre="Hay de menos" ayuda={ayudaKpi.hayDeMenos} />
+              <strong>{cantidad(deMenos)}</strong>
+            </article>
+          </div>
+        )}
       </header>
-      {!cargando && !error && (
-        <div className="resumen">
-          <article>
-            <span>No coinciden</span>
-            <strong>{cantidad(noCoinciden)}</strong>
-          </article>
-          <article>
-            <span>Hay de más</span>
-            <strong>{cantidad(deMas)}</strong>
-          </article>
-          <article>
-            <span>Hay de menos</span>
-            <strong>{cantidad(deMenos)}</strong>
-          </article>
-        </div>
-      )}
       <form className="filtros filtros-stock" onSubmit={aplicarFiltros}>
         <label>
           Nombre

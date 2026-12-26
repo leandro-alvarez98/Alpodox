@@ -258,6 +258,7 @@ export type Devolucion = {
   fecha: string;
   monto: number;
   nota: string;
+  cuenta: string | null;
 };
 
 export type DevolucionConsulta = Devolucion & {

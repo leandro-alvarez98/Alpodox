@@ -5,6 +5,7 @@ import { ordenarFilas } from "../ordenar";
 import { useOrden } from "../useOrden";
 import {
   actualizarDevolucion,
+  CAJAS_PAGADORAS,
   crearDevolucion,
   hoy,
   listarDevoluciones,
@@ -23,19 +24,25 @@ function dia(fecha: string): string {
   return `${diaMes}/${mes}/${anio}`;
 }
 
-const vacio = { fecha: "", monto: "", nota: "" };
+const vacio = { fecha: "", monto: "", nota: "", cuenta: "" };
 
 const CAMPOS_DEVOLUCION = [
   { id: "fecha", etiqueta: "Fecha" },
+  { id: "cuenta", etiqueta: "Cuenta" },
   { id: "monto", etiqueta: "Monto" },
   { id: "nota", etiqueta: "Nota" },
 ];
 
 function valorDevolucion(fila: Devolucion, campo: string): unknown {
   if (campo === "fecha") return fila.fecha;
+  if (campo === "cuenta") return fila.cuenta;
   if (campo === "monto") return fila.monto;
   if (campo === "nota") return fila.nota;
   return null;
+}
+
+function textoCuenta(cuenta: string | null): string {
+  return cuenta?.trim() || "Falta cuenta";
 }
 
 export function ModalDevoluciones({
@@ -75,12 +82,13 @@ export function ModalDevoluciones({
       fecha: form.fecha || hoy(),
       monto: form.monto,
       nota: form.nota,
+      cuenta: form.cuenta,
     };
     try {
       const res = editandoId
         ? await actualizarDevolucion(gasto.id, editandoId, datos)
         : await crearDevolucion(gasto.id, datos);
-      setFilas(res.devoluciones);
+      setFilas(res.devolucionesDelGasto);
       onActualizar(res);
       setEditandoId(null);
       setForm({ ...vacio, fecha: hoy() });
@@ -106,6 +114,7 @@ export function ModalDevoluciones({
             <thead>
               <tr>
                 <CabeceraOrden campo="fecha" orden={orden} onOrden={alternar}>Fecha</CabeceraOrden>
+                <CabeceraOrden campo="cuenta" orden={orden} onOrden={alternar}>Cuenta</CabeceraOrden>
                 <CabeceraOrden campo="monto" orden={orden} onOrden={alternar}>Monto</CabeceraOrden>
                 <CabeceraOrden campo="nota" orden={orden} onOrden={alternar}>Nota</CabeceraOrden>
                 <th></th>
@@ -114,11 +123,12 @@ export function ModalDevoluciones({
             <tbody>
               {filas.length === 0 ? (
                 <tr>
-                  <td colSpan={4}>Todavía no hay devoluciones de este gasto.</td>
+                  <td colSpan={5}>Todavía no hay devoluciones de este gasto.</td>
                 </tr>
               ) : filasOrdenadas.map((fila) => (
                 <tr key={fila.id}>
                   <td>{dia(fila.fecha)}</td>
+                  <td>{textoCuenta(fila.cuenta)}</td>
                   <td>{moneda(fila.monto)}</td>
                   <td>{fila.nota}</td>
                   <td>
@@ -128,7 +138,7 @@ export function ModalDevoluciones({
                       aria-label="Editar"
                       onClick={() => {
                         setEditandoId(fila.id);
-                        setForm({ fecha: fila.fecha, monto: String(fila.monto), nota: fila.nota });
+                        setForm({ fecha: fila.fecha, monto: String(fila.monto), nota: fila.nota, cuenta: fila.cuenta ?? "" });
                       }}
                     >
                       <IconoEditar />
@@ -154,6 +164,10 @@ export function ModalDevoluciones({
                 </dl>
                 <dl>
                   <div>
+                    <dt>Cuenta</dt>
+                    <dd>{textoCuenta(fila.cuenta)}</dd>
+                  </div>
+                  <div>
                     <dt>Monto</dt>
                     <dd className="pastilla-positiva">{moneda(fila.monto)}</dd>
                   </div>
@@ -170,7 +184,7 @@ export function ModalDevoluciones({
                   aria-label="Editar"
                   onClick={() => {
                     setEditandoId(fila.id);
-                    setForm({ fecha: fila.fecha, monto: String(fila.monto), nota: fila.nota });
+                    setForm({ fecha: fila.fecha, monto: String(fila.monto), nota: fila.nota, cuenta: fila.cuenta ?? "" });
                   }}
                 >
                   <IconoEditar />
@@ -189,6 +203,15 @@ export function ModalDevoluciones({
             <input inputMode="decimal" value={form.monto} onChange={(evento) => setForm({ ...form, monto: evento.target.value })} required />
           </label>
           <label>
+            Cuenta
+            <select value={form.cuenta} onChange={(evento) => setForm({ ...form, cuenta: evento.target.value })} required>
+              <option value="">Elegí la cuenta</option>
+              {CAJAS_PAGADORAS.map((caja) => (
+                <option key={caja} value={caja}>{caja}</option>
+              ))}
+            </select>
+          </label>
+          <label>
             Nota
             <input value={form.nota} onChange={(evento) => setForm({ ...form, nota: evento.target.value })} />
           </label>
@@ -198,7 +221,7 @@ export function ModalDevoluciones({
             {guardando ? "Guardando…" : editandoId ? "Guardar cambios" : "Agregar devolución"}
           </button>
           {editandoId && (
-            <button type="button" className="secundario" onClick={() => { setEditandoId(null); setForm(vacio); }}>
+            <button type="button" className="secundario" onClick={() => { setEditandoId(null); setForm({ ...vacio, fecha: hoy() }); }}>
               Cancelar edición
             </button>
           )}
