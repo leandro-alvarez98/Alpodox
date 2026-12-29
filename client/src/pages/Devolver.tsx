@@ -9,6 +9,7 @@ import {
   moneda,
   obtenerGastos,
   pendienteDevolver,
+  SOCIOS_GANANCIA,
   yaPagado,
   type DevolucionConsulta,
   type Gasto,
@@ -22,13 +23,19 @@ function dia(fecha: string): string {
 
 type Vista = "pendiente" | "historial";
 
+type PersonaDevolucion = {
+  nombre: string;
+  falta: number;
+  pagado: number;
+  cantidad: number;
+};
+
 function personaDeUrl(): string | null {
   const nombre = new URLSearchParams(window.location.search).get("persona")?.trim();
   return nombre || null;
 }
 
-function urlDePersona(nombre: string | null): string {
-  if (!nombre) return "/devolver";
+function urlDePersona(nombre: string): string {
   return `/devolver?persona=${encodeURIComponent(nombre)}`;
 }
 
@@ -45,6 +52,32 @@ function textoCuenta(cuenta: string | null): string {
   return cuenta?.trim() || "Falta cuenta";
 }
 
+function resumenPersonas(gastos: Gasto[]): PersonaDevolucion[] {
+  const mapa = new Map<string, { falta: number; pagado: number; cantidad: number }>();
+  for (const nombre of SOCIOS_GANANCIA) {
+    mapa.set(nombre, { falta: 0, pagado: 0, cantidad: 0 });
+  }
+  for (const gasto of gastos) {
+    if (!generaDeuda(gasto)) continue;
+    const actual = mapa.get(gasto.pagadoPor) ?? { falta: 0, pagado: 0, cantidad: 0 };
+    actual.falta += pendienteDevolver(gasto);
+    actual.pagado += Number(gasto.devuelto);
+    actual.cantidad += 1;
+    mapa.set(gasto.pagadoPor, actual);
+  }
+  const socios = SOCIOS_GANANCIA.map((nombre) => ({ nombre, ...mapa.get(nombre)! }));
+  const otras = [...mapa.entries()]
+    .filter(([nombre]) => !SOCIOS_GANANCIA.includes(nombre as typeof SOCIOS_GANANCIA[number]))
+    .map(([nombre, datos]) => ({ nombre, ...datos }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  return [...socios, ...otras];
+}
+
+function personaInicial(personas: PersonaDevolucion[], pedida: string | null): string {
+  if (pedida && personas.some((item) => item.nombre === pedida)) return pedida;
+  return personas.find((item) => item.falta > 0.009)?.nombre ?? personas[0]?.nombre ?? SOCIOS_GANANCIA[0];
+}
+
 export function Devolver() {
   const [gastos, setGastos] = useState<Gasto[]>([]);
   const [historial, setHistorial] = useState<DevolucionConsulta[]>([]);
@@ -52,6 +85,7 @@ export function Devolver() {
   const [persona, setPersona] = useState<string | null>(personaDeUrl);
   const [abiertoId, setAbiertoId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [listo, setListo] = useState(false);
   const { orden, alternar } = useOrden();
 
   function cargar() {
@@ -59,6 +93,7 @@ export function Devolver() {
       .then(([res, devoluciones]) => {
         setGastos(res.gastos);
         setHistorial(devoluciones);
+        setListo(true);
       })
       .catch((causa: unknown) => setError(causa instanceof Error ? causa.message : "No se pudieron leer los gastos."));
   }
@@ -66,6 +101,18 @@ export function Devolver() {
   useEffect(() => {
     void cargar();
   }, []);
+
+  const personas = useMemo(() => resumenPersonas(gastos), [gastos]);
+
+  useEffect(() => {
+    if (!listo) return;
+    const elegida = personaInicial(personas, personaDeUrl() ?? persona);
+    if (persona !== elegida) setPersona(elegida);
+    const url = urlDePersona(elegida);
+    if (`${window.location.pathname}${window.location.search}` !== url) {
+      window.history.replaceState(null, "", url);
+    }
+  }, [listo, personas, persona]);
 
   useEffect(() => {
     const alVolver = () => {
@@ -76,21 +123,6 @@ export function Devolver() {
     window.addEventListener("popstate", alVolver);
     return () => window.removeEventListener("popstate", alVolver);
   }, []);
-
-  const personas = useMemo(() => {
-    const mapa = new Map<string, { falta: number; pagado: number; cantidad: number }>();
-    for (const gasto of gastos) {
-      if (!generaDeuda(gasto)) continue;
-      const actual = mapa.get(gasto.pagadoPor) ?? { falta: 0, pagado: 0, cantidad: 0 };
-      actual.falta += pendienteDevolver(gasto);
-      actual.pagado += Number(gasto.devuelto);
-      actual.cantidad += 1;
-      mapa.set(gasto.pagadoPor, actual);
-    }
-    return [...mapa.entries()]
-      .map(([nombre, datos]) => ({ nombre, falta: datos.falta, pagado: datos.pagado, cantidad: datos.cantidad }))
-      .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
-  }, [gastos]);
 
   const deLaPersona = useMemo(() => {
     if (!persona) return [];
@@ -117,22 +149,12 @@ export function Devolver() {
     setAbiertoId((actual) => (actual === gastoId ? null : gastoId));
   }
 
-  function abrirPersona(nombre: string) {
+  function elegirPersona(nombre: string) {
     const url = urlDePersona(nombre);
     if (`${window.location.pathname}${window.location.search}` !== url) {
-      window.history.pushState(null, "", url);
+      window.history.replaceState(null, "", url);
     }
     setPersona(nombre);
-    setVista("pendiente");
-    setAbiertoId(null);
-  }
-
-  function volverAPersonas() {
-    if (personaDeUrl()) {
-      window.history.back();
-      return;
-    }
-    setPersona(null);
     setVista("pendiente");
     setAbiertoId(null);
   }
@@ -141,7 +163,7 @@ export function Devolver() {
     <section className="pantalla">
       <header className="encabezado">
         <div>
-          <h1>{persona ? `Devoluciones ${persona}` : "Devoluciones"}</h1>
+          <h1>Devoluciones</h1>
           <p>
             {persona && vista === "historial"
               ? `Devoluciones anotadas de ${persona}, de la más reciente a la más vieja.`
@@ -153,9 +175,29 @@ export function Devolver() {
       </header>
       {error && <p className="error">{error}</p>}
       <div className="cuerpo">
-        {persona ? (
+        <div className="botones-persona" role="tablist">
+          {personas.map((item) => {
+            const activa = persona === item.nombre;
+            const pagado = item.falta <= 0.009;
+            return (
+              <button
+                key={item.nombre}
+                type="button"
+                role="tab"
+                aria-selected={activa}
+                className={activa ? "activo" : undefined}
+                onClick={() => elegirPersona(item.nombre)}
+              >
+                <span>{item.nombre}</span>
+                <strong className={pagado ? "pagado" : undefined}>
+                  {pagado ? "Ya pagado" : moneda(item.falta)}
+                </strong>
+              </button>
+            );
+          })}
+        </div>
+        {persona && (
           <>
-            <button type="button" className="texto volver-personas" onClick={volverAPersonas}>Volver a las personas</button>
             <div className="vistas-seccion">
               <button type="button" className={vista === "pendiente" ? "activo" : undefined} onClick={() => setVista("pendiente")}>
                 Pendiente
@@ -267,26 +309,6 @@ export function Devolver() {
               </div>
             )}
           </>
-        ) : personas.length === 0 ? (
-          <p className="vacio">No hay gastos de una persona para devolver.</p>
-        ) : (
-          <div className="tarjetas-devoluciones">
-            {personas.map((item) => {
-              const pagado = item.falta <= 0.009;
-              return (
-                <button key={item.nombre} type="button" className={pagado ? "tarjeta-fecha pagada" : "tarjeta-fecha"} onClick={() => abrirPersona(item.nombre)}>
-                  <span className="tarjeta-cabeza">
-                    <strong className="tarjeta-titulo-devolucion">{item.nombre}</strong>
-                    <span className="tarjeta-monto">
-                      <span>{pagado ? "Ya pagado" : "Falta devolver"}</span>
-                      <strong>{moneda(pagado ? item.pagado : item.falta)}</strong>
-                    </span>
-                  </span>
-                  <span>{item.cantidad === 1 ? "1 gasto" : `${item.cantidad} gastos`}</span>
-                </button>
-              );
-            })}
-          </div>
         )}
       </div>
     </section>

@@ -1502,7 +1502,46 @@ button.tacho svg { fill: var(--negativo); }
   text-align: left;
 }
 
-.volver-personas { align-self: flex-start; }
+.botones-persona {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+
+.botones-persona button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  border: 1px solid var(--borde);
+  background: var(--tarjeta);
+  color: var(--texto);
+  border-radius: 12px;
+  padding: 8px 14px;
+  cursor: pointer;
+  min-width: 7.5rem;
+}
+
+.botones-persona button strong {
+  color: var(--dorado);
+  font-size: 0.95rem;
+}
+
+.botones-persona button strong.pagado {
+  color: var(--ok);
+}
+
+.botones-persona button.activo {
+  background: var(--verde-boton);
+  border-color: var(--verde-boton);
+  color: var(--boton-texto);
+}
+
+.botones-persona button.activo strong,
+.botones-persona button.activo strong.pagado {
+  color: var(--boton-texto);
+}
 
 button.tarjeta-fecha {
   width: 100%;
