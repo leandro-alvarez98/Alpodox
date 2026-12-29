@@ -99,8 +99,7 @@ export function Tiendanube() {
           <h1>Tienda Nube</h1>
           <p>
             Tablero de la tienda. Publica una ficha por producto y muestra precio y stock leídos de Tienda Nube. El stock de cada canal se lee en Stock.
-            Los pedidos ya se pueden leer. Para el envío a cargo de la tienda hace falta la lectura de despachos.
-            Ese permiso no entra en la conexión vieja: hay que sumarlo en la app y volver a autorizar la tienda.
+            Los pedidos y los despachos ya se pueden leer. Si falta un permiso, esta pantalla lo dice.
             La comisión del medio de pago no la puede leer esta app.
           </p>
         </div>

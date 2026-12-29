@@ -5,7 +5,7 @@ import multer from "multer";
 import { corregirCarpeta, corregirResolucion } from "./corregirVideo.js";
 import { elegirCarpeta } from "./elegirCarpeta.js";
 import { recortarCarpeta } from "./recortarEtiqueta.js";
-import { actualizarCategoriaGasto, actualizarCompra, actualizarCostoFabricacion, actualizarGasto, actualizarPagador, actualizarPresentacion, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, crearCategoriaGasto, crearCostoFabricacion, crearGasto, crearPagador, crearPresentacion, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCategoriaGasto, eliminarCompra, eliminarCostoFabricacion, eliminarGasto, eliminarPagador, eliminarPresentacion, eliminarProducto, eliminarProveedor, eliminarPublicacion, cambiarFechaCompraDia, catalogoCompraProveedor, crearGastoFabricacion, actualizarGastoFabricacion, eliminarGastoFabricacion, listarConceptosFabricacion, crearConceptoFabricacion, actualizarConceptoFabricacion, eliminarConceptoFabricacion, eliminarDiaCompra, extensionFactura, guardarEnvioCompra, guardarFacturaDia, guardarCarritoDia, guardarFacturaGastoFabricacion, leerFacturaDia, leerCarritoDia, leerFacturaGastoFabricacion, listarFacturas, guardarNombreFacturaCompra, guardarNombreFacturaFabricacion, quitarFacturaGastoFabricacion, listarCategoriasGasto, listarGastos, listarDevoluciones, listarTodasDevoluciones, crearDevolucion, actualizarDevolucion, listarPagadores, listarPresentaciones, guardarContactoProveedor, listarProveedoresResumen, origenDeProducto, quitarFacturaDia, quitarCarritoDia, recuperadoEnVentas, renombrarProveedor, resumen, subirImagen, urlImagen, vistaProveedor } from "./db.js";
+import { actualizarCategoriaGasto, actualizarCompra, actualizarCostoFabricacion, actualizarGanancia, actualizarGasto, actualizarPagador, actualizarPresentacion, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, crearCategoriaGasto, crearCostoFabricacion, crearGanancia, crearGasto, crearPagador, crearPresentacion, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCategoriaGasto, eliminarCompra, eliminarCostoFabricacion, eliminarGasto, eliminarPagador, eliminarPresentacion, eliminarProducto, eliminarProveedor, eliminarPublicacion, cambiarFechaCompraDia, catalogoCompraProveedor, crearGastoFabricacion, actualizarGastoFabricacion, eliminarGastoFabricacion, listarConceptosFabricacion, crearConceptoFabricacion, actualizarConceptoFabricacion, eliminarConceptoFabricacion, eliminarDiaCompra, extensionFactura, guardarEnvioCompra, guardarFacturaDia, guardarCarritoDia, guardarFacturaGastoFabricacion, leerFacturaDia, leerCarritoDia, leerFacturaGastoFabricacion, listarFacturas, guardarNombreFacturaCompra, guardarNombreFacturaFabricacion, quitarFacturaGastoFabricacion, listarCategoriasGasto, listarGanancias, listarGastos, listarDevoluciones, listarTodasDevoluciones, crearDevolucion, actualizarDevolucion, listarPagadores, listarPresentaciones, guardarContactoProveedor, listarProveedoresResumen, origenDeProducto, quitarFacturaDia, quitarCarritoDia, recuperadoEnVentas, renombrarProveedor, resumen, subirImagen, urlImagen, vistaProveedor } from "./db.js";
 import { soltarConexion } from "./conexion.js";
 import { abrirSesion, cerrarSesion, claveCorrecta, exigirSesion, haySesion } from "./sesion.js";
 import { borrarConexion, canjearCodigo, firmaWebhookValida, leerTiendaYProductos, paginaConexion } from "./tiendanube.js";
@@ -15,10 +15,11 @@ import { ganancia, relacionGanancia } from "./calculos.js";
 import { listarInventario, procesarAvisoMl, procesarPedidoTienda } from "./inventario.js";
 import { listarVerificacion } from "./verificar.js";
 import { leerResultadoVentas, type CuentaResultado } from "./resultadoVentas.js";
+import { etiquetasDelDia, leerVentasDia } from "./ventasDia.js";
 import { filtrarFilasDashboard } from "../client/src/filtrarDashboard.js";
 import { ordenPedido } from "../client/src/ordenar.js";
 import { CAMPOS_ORDEN_DASHBOARD_AVISO, esCampoOrdenDashboard, ordenarFilasDashboard } from "../client/src/ordenarDashboard.js";
-import type { CompraInput, ContactoProveedor, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, FilaDashboard, GastoInput, InsumoCompraInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
+import type { CompraInput, ContactoProveedor, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, FilaDashboard, GananciaInput, GastoInput, InsumoCompraInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
 
 export const app = express();
 // Vercel termina HTTPS en su proxy: así req.secure refleja el protocolo real.
@@ -603,6 +604,33 @@ app.get("/api/dashboard", async (req, res) => {
     orden: String(req.query.orden ?? ""),
     dir: String(req.query.dir ?? ""),
   }));
+});
+
+app.get("/api/ventas-dia", async (_req, res) => {
+  try {
+    res.json(await leerVentasDia());
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudieron leer las ventas del día.") });
+  }
+});
+
+app.get("/api/ventas-dia/etiquetas", async (_req, res) => {
+  try {
+    const resultado = await etiquetasDelDia();
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="etiquetas-${resultado.fecha}.pdf"`);
+    res.setHeader("Access-Control-Expose-Headers", "X-Etiquetas-Avisos, X-Etiquetas-Cantidad, X-Etiquetas-Fallos, Content-Disposition");
+    res.setHeader("X-Etiquetas-Avisos", encodeURIComponent(JSON.stringify(resultado.avisos)));
+    res.setHeader("X-Etiquetas-Fallos", encodeURIComponent(JSON.stringify(resultado.fallos)));
+    res.setHeader("X-Etiquetas-Cantidad", String(resultado.cantidad));
+    res.send(Buffer.from(resultado.pdf));
+  } catch (error) {
+    const fallos = error && typeof error === "object" && "fallos" in error ? (error as { fallos?: unknown }).fallos : [];
+    res.status(400).json({
+      error: mensajeDeError(error, "No se pudieron bajar las etiquetas del día."),
+      fallos: Array.isArray(fallos) ? fallos : [],
+    });
+  }
 });
 
 app.get("/api/estadisticas", async (req, res) => {
@@ -1248,6 +1276,42 @@ app.patch("/api/gastos/:id/devoluciones/:devolucionId", async (req, res) => {
     res.json({ ...(await respuestaGastos()), devolucionesDelGasto: await listarDevoluciones(req.params.id) });
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar la devolución.") });
+  }
+});
+
+function gananciaDesdeCuerpo(cuerpo: { fecha?: unknown; persona?: unknown; monto?: unknown; cuenta?: unknown; nota?: unknown }): GananciaInput {
+  return {
+    fecha: fechaValida(cuerpo.fecha, "Fecha"),
+    persona: String(cuerpo.persona ?? "").trim(),
+    monto: numero(cuerpo.monto, "Monto"),
+    cuenta: String(cuerpo.cuenta ?? "").trim(),
+    nota: String(cuerpo.nota ?? "").trim(),
+  };
+}
+
+app.get("/api/ganancias", async (_req, res) => {
+  try {
+    res.json({ ganancias: await listarGanancias() });
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudieron leer las ganancias.") });
+  }
+});
+
+app.post("/api/ganancias", async (req, res) => {
+  try {
+    await crearGanancia(gananciaDesdeCuerpo(req.body as GananciaInput));
+    res.status(201).json({ ganancias: await listarGanancias() });
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar la ganancia.") });
+  }
+});
+
+app.patch("/api/ganancias/:id", async (req, res) => {
+  try {
+    await actualizarGanancia(req.params.id, gananciaDesdeCuerpo(req.body as GananciaInput));
+    res.json({ ganancias: await listarGanancias() });
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar la ganancia.") });
   }
 });
 

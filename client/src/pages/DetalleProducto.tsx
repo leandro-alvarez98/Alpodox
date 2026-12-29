@@ -7,6 +7,7 @@ import { EtiquetaKpi } from "../components/EtiquetaKpi";
 import { CabeceraOrden } from "../components/CabeceraOrden";
 import { NumeroCopiable } from "../components/NumeroCopiable";
 import { PublicacionTienda } from "../components/PublicacionTienda";
+import { TablaPublicacionesDetalle } from "../components/TablaPublicacionesDetalle";
 import { TituloPublicacion } from "../components/TituloPublicacion";
 import { EstadoPublicacion } from "../components/EstadoPublicacion";
 import { gananciaDeAviso, packDeAviso, precioDeAviso, recibidoDeAviso, relacionDeAviso, stockDeAviso, stockTotalUnificado, totalVendidoUnificado, vendidoDeAviso, type PestanaPublicacion } from "../stockPublicaciones";
@@ -21,7 +22,6 @@ import {
   eliminarCompra,
   eliminarPublicacion,
   cantidad,
-  claseRelacion,
   compraVacia,
   moneda,
   obtenerProducto,
@@ -35,8 +35,13 @@ import {
   type FilaCompra,
   type PublicacionTiendaDetalle,
 } from "../api";
-import { ordenarFilas, type EstadoOrden } from "../ordenar";
+import { ordenarFilas } from "../ordenar";
 import { valorOrdenPublicacion } from "../ordenarPublicaciones";
+import {
+  juntarPublicacionesDetalle,
+  ordenarPublicacionesComoStock,
+  valorOrdenPublicacionAgrupada,
+} from "../publicacionesAgrupadas";
 import { useOrden } from "../useOrden";
 
 function valorCompra(fila: FilaCompra, campo: string): unknown {
@@ -67,79 +72,6 @@ function publicacionAForm(fila: FilaPublicacionDetalle): PublicacionForm {
     numeroPublicacion: fila.numeroPublicacion ?? "",
     unidadesPorPaqueteVenta: fila.unidadesPorPaqueteVenta > 0 ? String(fila.unidadesPorPaqueteVenta) : "",
   };
-}
-
-function TablaPublicaciones({
-  filas,
-  orden,
-  onOrden,
-  onEditar,
-  onEliminar,
-}: {
-  filas: FilaPublicacionDetalle[];
-  orden: EstadoOrden;
-  onOrden: (campo: string) => void;
-  onEditar: (fila: FilaPublicacionDetalle) => void;
-  onEliminar: (fila: FilaPublicacionDetalle) => void;
-}) {
-  return (
-    <div className="tabla-wrap tabla-publicaciones-acotada tabla-ajusta">
-      <table className="tabla-publicaciones">
-        <colgroup>
-          <col className="col-numero" />
-          <col className="col-texto col-oculta-800" />
-          <col className="col-estado" />
-          <col className="col-pack" />
-          <col className="col-monto" />
-          <col className="col-pack" />
-          <col className="col-pack" />
-          <col className="col-monto" />
-          <col className="col-monto" />
-          <col className="col-relacion" />
-          <col className="col-acciones" />
-        </colgroup>
-        <thead>
-          <tr>
-            <CabeceraOrden campo="numero" orden={orden} onOrden={onOrden}>Número</CabeceraOrden>
-            <CabeceraOrden campo="titulo" orden={orden} onOrden={onOrden} className="col-oculta-800">Título</CabeceraOrden>
-            <CabeceraOrden campo="estado" orden={orden} onOrden={onOrden}>Estado</CabeceraOrden>
-            <CabeceraOrden campo="pack" orden={orden} onOrden={onOrden}>Pack venta</CabeceraOrden>
-            <CabeceraOrden campo="precio" orden={orden} onOrden={onOrden}>Precio publicado</CabeceraOrden>
-            <CabeceraOrden campo="stock" orden={orden} onOrden={onOrden}>Stock</CabeceraOrden>
-            <CabeceraOrden campo="vendido" orden={orden} onOrden={onOrden}>Vendido</CabeceraOrden>
-            <CabeceraOrden campo="recibido" orden={orden} onOrden={onOrden}>Total recibido</CabeceraOrden>
-            <CabeceraOrden campo="ganancia" orden={orden} onOrden={onOrden}>Ganancia</CabeceraOrden>
-            <CabeceraOrden campo="relacion" orden={orden} onOrden={onOrden}>Ganancia / costo</CabeceraOrden>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {filas.length === 0 && (
-            <tr>
-              <td colSpan={11}>No hay publicaciones en esta cuenta.</td>
-            </tr>
-          )}
-          {filas.map((fila) => (
-            <tr key={fila.id}>
-              <td><NumeroCopiable numero={fila.numeroPublicacion} /></td>
-              <td className="celda-titulo col-oculta-800"><TituloPublicacion fila={fila} /></td>
-              <td><EstadoPublicacion fila={fila} /></td>
-              <td>{packDeAviso(fila)}</td>
-              <td>{precioDeAviso(fila)}</td>
-              <td>{stockDeAviso(fila)}</td>
-              <td>{vendidoDeAviso(fila)}</td>
-              <td>{recibidoDeAviso(fila)}</td>
-              <td>{gananciaDeAviso(fila)}</td>
-              <td className={fila.recibidoLeido == null || !(fila.unidadesPorPaqueteVenta > 0) ? undefined : claseRelacion(fila.relacion)}>{relacionDeAviso(fila)}</td>
-              <td className="celda-acciones">
-                <AccionesFila onEditar={() => onEditar(fila)} onEliminar={() => onEliminar(fila)} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
 }
 
 function clasePastilla(valor: number): string {
@@ -274,6 +206,14 @@ export function DetalleProducto({ id }: { id: string }) {
     () => ordenarFilas(publicacionesVista, ordenPublicaciones.orden, valorOrdenPublicacion),
     [publicacionesVista, ordenPublicaciones.orden],
   );
+  const publicacionesAgrupadas = useMemo(
+    () => ordenarFilas(
+      ordenarPublicacionesComoStock(juntarPublicacionesDetalle(publicaciones, tienda, tiendaLista)),
+      ordenPublicaciones.orden,
+      valorOrdenPublicacionAgrupada,
+    ),
+    [publicaciones, tienda, tiendaLista, ordenPublicaciones.orden],
+  );
 
   async function enviarCompra(evento: FormEvent) {
     evento.preventDefault();
@@ -359,7 +299,7 @@ export function DetalleProducto({ id }: { id: string }) {
   if (!datos) return <p className="error">{error || "No se pudo cargar el producto."}</p>;
 
   return (
-    <section className="pantalla">
+    <section className="pantalla pantalla-detalle">
       <header className="encabezado">
         <div className="producto-cabeza">
           <CambiarFoto imagen={datos.imagen} ocupado={subiendoFoto} onArchivo={(archivo) => void cambiarFoto(archivo)} />
@@ -406,12 +346,11 @@ export function DetalleProducto({ id }: { id: string }) {
           <button type="button" className="boton solo-celular" onClick={() => dialogListaPublicaciones.current?.showModal()}>
             Ver publicaciones
           </button>
-          <button type="button" className="boton" onClick={() => { setEditandoId(null); setCompra(compraVacia()); abrirCuadro(dialogCompra.current); }}>
+          <button type="button" className="boton solo-celular" onClick={() => { setEditandoId(null); setCompra(compraVacia()); abrirCuadro(dialogCompra.current); }}>
             + Compra
           </button>
         </div>
       </div>
-      <p className="nota">El costo por unidad sale del precio del paquete. El envío y el descuento del día se cargan en Compras del proveedor y no entran en este costo ni en la ganancia de la publicación.</p>
       <div className="tabla-wrap tabla-compras tabla-ajusta solo-escritorio">
         <table>
           <colgroup>
@@ -435,7 +374,11 @@ export function DetalleProducto({ id }: { id: string }) {
               <CabeceraOrden campo="costoTotal" orden={ordenCompras.orden} onOrden={ordenCompras.alternar} className="col-oculta-1200">Costo total</CabeceraOrden>
               <CabeceraOrden campo="unidadesTotales" orden={ordenCompras.orden} onOrden={ordenCompras.alternar}>Unidades totales</CabeceraOrden>
               <CabeceraOrden campo="costoPorUnidad" orden={ordenCompras.orden} onOrden={ordenCompras.alternar}>Costo por unidad</CabeceraOrden>
-              <th></th>
+              <th className="th-alta">
+                <button type="button" className="boton-alta-cabecera" onClick={() => { setEditandoId(null); setCompra(compraVacia()); abrirCuadro(dialogCompra.current); }}>
+                  + Compra
+                </button>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -532,27 +475,20 @@ export function DetalleProducto({ id }: { id: string }) {
       <div className="solo-escritorio">
       <div className="barra-grilla">
         <h2>Publicaciones</h2>
-        {cuentaVista !== "Tienda Nube" && (
-          <button type="button" className="boton" onClick={() => abrirNuevaPublicacion(cuentaVista)}>+ Publicación</button>
-        )}
       </div>
       <div className="publicaciones-cuentas">
-        <div className="pestanas-cuenta" role="tablist">
-          <button type="button" role="tab" aria-selected={cuentaVista === "Alpodox"} className={cuentaVista === "Alpodox" ? "boton" : "texto"} onClick={() => setCuentaVista("Alpodox")}>Alpodox</button>
-          <button type="button" role="tab" aria-selected={cuentaVista === "ALP"} className={cuentaVista === "ALP" ? "boton" : "texto"} onClick={() => setCuentaVista("ALP")}>ALP</button>
-          <button type="button" role="tab" aria-selected={cuentaVista === "Tienda Nube"} className={cuentaVista === "Tienda Nube" ? "boton" : "texto"} onClick={() => setCuentaVista("Tienda Nube")}>Tienda Nube</button>
-        </div>
-        {cuentaVista === "Tienda Nube" ? (
-          <PublicacionTienda publicacion={tienda} cargando={!tiendaLista} error={errorTienda} />
-        ) : (
-          <TablaPublicaciones
-            filas={publicacionesOrdenadas}
-            orden={ordenPublicaciones.orden}
-            onOrden={ordenPublicaciones.alternar}
-            onEditar={abrirEditarPublicacion}
-            onEliminar={pedirEliminarPublicacion}
-          />
-        )}
+        <TablaPublicacionesDetalle
+          filas={publicacionesAgrupadas}
+          orden={ordenPublicaciones.orden}
+          onOrden={ordenPublicaciones.alternar}
+          onEditar={abrirEditarPublicacion}
+          onEliminar={pedirEliminarPublicacion}
+          onNueva={() => abrirNuevaPublicacion(cuentaNueva)}
+          cargandoTienda={!tiendaLista}
+          errorTienda={errorTienda}
+          tienda={tienda}
+          tiendaLista={tiendaLista}
+        />
       </div>
       </div>
 

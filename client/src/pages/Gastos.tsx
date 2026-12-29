@@ -47,6 +47,25 @@ function dia(fecha: string): string {
   return `${diaMes}/${mes}/${anio}`;
 }
 
+function hrefCompra(gasto: Gasto): string | null {
+  if (!gasto.proveedorId || !gasto.proveedor) return null;
+  return `/proveedor/${encodeURIComponent(gasto.proveedor)}/compra/${gasto.fecha}`;
+}
+
+function DescripcionGasto({ gasto }: { gasto: Gasto }) {
+  const href = hrefCompra(gasto);
+  if (!href) return gasto.descripcion;
+  return (
+    <a
+      className="enlace"
+      href={href}
+      onClick={(evento) => evento.stopPropagation()}
+    >
+      {gasto.descripcion}
+    </a>
+  );
+}
+
 const vacio = { fecha: hoy(), categoria: "", descripcion: "", cantidad: "1", precio: "", pagadoPor: "Alpodox" };
 
 function valorGasto(gasto: Gasto, campo: string): unknown {
@@ -324,7 +343,7 @@ export function Gastos() {
                 >
                   <td>{dia(gasto.fecha)}</td>
                   <td>{gasto.categoria}</td>
-                  <td>{gasto.descripcion}</td>
+                  <td><DescripcionGasto gasto={gasto} /></td>
                   <td>{gasto.cantidad}</td>
                   <td>{moneda(gasto.precio)}</td>
                   <td>{gasto.pagadoPor}</td>
@@ -385,7 +404,7 @@ export function Gastos() {
               >
                 <div className="tarjeta-titulo">
                   <span>Descripción</span>
-                  <strong>{gasto.descripcion}</strong>
+                  <strong><DescripcionGasto gasto={gasto} /></strong>
                 </div>
                 <div className="tarjeta-columnas">
                   <Campos

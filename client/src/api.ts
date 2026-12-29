@@ -93,6 +93,40 @@ export type FilaCuentaResultado = {
   queda: number | null;
 };
 
+export type EstadoEnvioDia = "Pendiente" | "En camino" | "Entregado";
+export type CuentaVentaDia = CuentaMl | "Tienda Nube";
+
+export type VentaDia = {
+  id: string;
+  fecha: string;
+  hora: string;
+  cuenta: CuentaVentaDia;
+  producto: string;
+  productoId: string | null;
+  origen: OrigenProducto | null;
+  imagen: string | null;
+  cantidad: number;
+  envio: EstadoEnvioDia | null;
+  full: boolean;
+  sinCargar: boolean;
+  etiqueta: string | null;
+  claveEtiqueta: string | null;
+};
+
+export type FalloEtiquetaDia = {
+  clave: string;
+  motivo: string;
+};
+
+export type VentasDia = {
+  fecha: string;
+  avisos: string[];
+  ventas: VentaDia[];
+  cantidad: number;
+  pendientes: number;
+  enCaminoOEntregadas: number;
+};
+
 export type Estadisticas = {
   desde: string;
   hasta: string;
@@ -272,6 +306,25 @@ export const DESDE_DEVOLUCION = "2026-12-10";
 
 export const CAJAS_PAGADORAS = ["Alpodox", "ALP", "Tienda Nube"] as const;
 
+export const SOCIOS_GANANCIA = ["Cecilia", "Ricardo", "Leandro"] as const;
+
+export type Ganancia = {
+  id: string;
+  fecha: string;
+  persona: string;
+  monto: number;
+  cuenta: string;
+  nota: string;
+};
+
+export type GananciaForm = {
+  fecha: string;
+  persona: string;
+  monto: string;
+  cuenta: string;
+  nota: string;
+};
+
 export function esCajaPagadora(nombre: string): boolean {
   const clave = nombre.trim();
   return CAJAS_PAGADORAS.some((caja) => caja === clave);
@@ -436,6 +489,62 @@ function normalizarDetalleFabricacion(cuerpo: DetalleFabricacion): DetalleFabric
       cuenta: fila.cuenta === "ALP" ? "ALP" : "Alpodox",
     })),
   };
+}
+
+export async function obtenerVentasDia(): Promise<VentasDia> {
+  const respuesta = await pedir("/api/ventas-dia");
+  const cuerpo = (await respuesta.json()) as VentasDia & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudieron leer las ventas del día.");
+  return {
+    ...cuerpo,
+    avisos: Array.isArray(cuerpo.avisos) ? cuerpo.avisos : [],
+    ventas: Array.isArray(cuerpo.ventas) ? cuerpo.ventas : [],
+  };
+}
+
+function fallosDe(valor: unknown): FalloEtiquetaDia[] {
+  if (!Array.isArray(valor)) return [];
+  return valor.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const fila = item as { clave?: unknown; motivo?: unknown };
+    const clave = String(fila.clave ?? "");
+    const motivo = String(fila.motivo ?? "");
+    return clave && motivo ? [{ clave, motivo }] : [];
+  });
+}
+
+export async function descargarEtiquetasDia(): Promise<{ avisos: string[]; fallos: FalloEtiquetaDia[]; cantidad: number }> {
+  const respuesta = await pedir("/api/ventas-dia/etiquetas");
+  if (!respuesta.ok) {
+    const cuerpo = (await respuesta.json().catch(() => null)) as { error?: string; fallos?: unknown } | null;
+    const error = new Error(cuerpo?.error ?? "No se pudieron bajar las etiquetas del día.") as Error & { fallos?: FalloEtiquetaDia[] };
+    error.fallos = fallosDe(cuerpo?.fallos);
+    throw error;
+  }
+  const blob = await respuesta.blob();
+  const url = URL.createObjectURL(blob);
+  const enlace = document.createElement("a");
+  const fecha = new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
+  enlace.href = url;
+  enlace.download = `etiquetas-${fecha}.pdf`;
+  enlace.click();
+  URL.revokeObjectURL(url);
+  let avisos: string[] = [];
+  let fallos: FalloEtiquetaDia[] = [];
+  try {
+    const crudo = respuesta.headers.get("X-Etiquetas-Avisos");
+    const leidos = crudo ? JSON.parse(decodeURIComponent(crudo)) as unknown : [];
+    if (Array.isArray(leidos)) avisos = leidos.map(String);
+  } catch {
+    avisos = [];
+  }
+  try {
+    const crudo = respuesta.headers.get("X-Etiquetas-Fallos");
+    fallos = fallosDe(crudo ? JSON.parse(decodeURIComponent(crudo)) as unknown : []);
+  } catch {
+    fallos = [];
+  }
+  return { avisos, fallos, cantidad: Number(respuesta.headers.get("X-Etiquetas-Cantidad") ?? 0) };
 }
 
 export async function obtenerEstadisticas(filtro: { desde: string; hasta: string; cuenta: Estadisticas["cuenta"] }): Promise<Estadisticas> {
@@ -1144,6 +1253,35 @@ export async function actualizarDevolucion(
     devoluciones: cuerpo.devoluciones ?? [],
     devolucionesDelGasto: cuerpo.devolucionesDelGasto ?? [],
   };
+}
+
+export async function obtenerGanancias(): Promise<Ganancia[]> {
+  const respuesta = await pedir("/api/ganancias");
+  const cuerpo = (await respuesta.json()) as { ganancias?: Ganancia[]; error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudieron leer las ganancias.");
+  return cuerpo.ganancias ?? [];
+}
+
+export async function crearGanancia(datos: GananciaForm): Promise<Ganancia[]> {
+  const respuesta = await pedir("/api/ganancias", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(datos),
+  });
+  const cuerpo = (await respuesta.json()) as { ganancias?: Ganancia[]; error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar la ganancia.");
+  return cuerpo.ganancias ?? [];
+}
+
+export async function actualizarGanancia(id: string, datos: GananciaForm): Promise<Ganancia[]> {
+  const respuesta = await pedir(`/api/ganancias/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(datos),
+  });
+  const cuerpo = (await respuesta.json()) as { ganancias?: Ganancia[]; error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo guardar la ganancia.");
+  return cuerpo.ganancias ?? [];
 }
 
 export async function eliminarGasto(id: string): Promise<ResumenGastos> {

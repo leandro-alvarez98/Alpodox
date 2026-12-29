@@ -42,6 +42,13 @@ export const ayudaKpi = {
   aDevolverPersona(persona: string): string {
     return `Suma lo que falta devolverle a ${persona} de todos sus gastos, sin seguir los filtros. Desde el ${fechaCorta(DESDE_DEVOLUCION)}, si pagó esa persona hay que devolverle lo que todavía no se cubrió. ${cajasNegocio()} no entran. Lo anterior a esa fecha fue inversión.`;
   },
+  totalRepartido: "Suma el monto de los retiros que quedan después de los filtros de esta pantalla.",
+  gananciaPersona(persona: string): string {
+    return `Suma lo que se llevó ${persona} en los retiros que quedan después de los filtros.`;
+  },
+  gananciaCuenta(cuenta: string): string {
+    return `Suma los retiros que salieron de ${cuenta}, entre los que quedan después de los filtros.`;
+  },
   comprasRegistradas: "Suma las fechas de compra de todos los proveedores. Cada fecha cuenta una vez, no la cantidad de productos de ese día.",
   totalInvertidoProveedores:
     "Suma, de todos los proveedores, la mercadería de cada fecha, resta el descuento del día y suma el envío.",
@@ -68,4 +75,7 @@ export const ayudaKpi = {
     "Suma los gastos del mismo período, sin volver a contar la mercadería. Si la plataforma ya leyó publicidad y otros cargos, esas filas cargadas a mano tampoco se restan de nuevo. El monto es el total menos lo ya devuelto.",
   queda:
     "Es vendido, menos comisión, menos envío a cargo nuestro, menos publicidad y otros cargos, menos el costo de la mercadería y menos los gastos del negocio. Si falta leer una cuenta, queda en blanco.",
+  ventasDia: "Cuenta las ventas pagadas de hoy y las de días anteriores que siguen pendientes de despacho, en Alpodox, ALP y Tienda Nube. Cada producto de un pedido cuenta aparte.",
+  pendientesDia: "Cuenta las ventas de la lista cuyo envío todavía está pendiente de despacho, de hoy o de días anteriores.",
+  enCaminoDia: "Cuenta las ventas de hoy cuyo envío ya está en camino o entregado.",
 };

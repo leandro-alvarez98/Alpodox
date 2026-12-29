@@ -93,6 +93,30 @@ export async function pedirApiEstado(
   return { ok: respuesta.ok, status: respuesta.status, cuerpo };
 }
 
+export async function pedirApiPostEstado(
+  storeId: string,
+  token: string,
+  ruta: string,
+  intento = 0,
+): Promise<{ ok: boolean; status: number; cuerpo: unknown }> {
+  const respuesta = await fetch(`https://api.tiendanube.com/${API_VERSION}/${storeId}${ruta}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "User-Agent": USER_AGENT,
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+  });
+  if (respuesta.status === 429 && intento < 4) {
+    const reset = Number(respuesta.headers.get("x-rate-limit-reset") ?? 1000);
+    await esperar(Number.isFinite(reset) && reset > 0 ? reset : 1000);
+    return pedirApiPostEstado(storeId, token, ruta, intento + 1);
+  }
+  const cuerpo = await respuesta.json().catch(() => null);
+  return { ok: respuesta.ok, status: respuesta.status, cuerpo };
+}
+
 export function tieneScopeTienda(scope: string, permiso: string): boolean {
   return scope.split(/[,\s]+/).map((item) => item.trim()).filter(Boolean).includes(permiso);
 }

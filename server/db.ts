@@ -1,7 +1,7 @@
 import path from "node:path";
 import { costoBase, costoTotal, costoUnitarioPromedio, ganancia, relacionGanancia, totalInvertido, unidadesDeCompra } from "./calculos.js";
 import { BUCKET_FACTURAS, BUCKET_IMAGENES, sql, storage } from "./conexion.js";
-import type { BloqueProveedor, Compra, CompraInput, ConceptoFabricacion, ContactoProveedor, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, Devolucion, DevolucionConsulta, Estadisticas, FacturaAdjunta, FilaCompraProveedor, FilaDashboard, FilaEstadistica, FilaPublicacionDetalle, Gasto, GastoFabricacion, GastoInput, InsumoCompraInput, ModoConceptoFabricacion, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, ProductoParaCompra, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
+import type { BloqueProveedor, Compra, CompraInput, ConceptoFabricacion, ContactoProveedor, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, Devolucion, DevolucionConsulta, Estadisticas, FacturaAdjunta, FilaCompraProveedor, FilaDashboard, FilaEstadistica, FilaPublicacionDetalle, Ganancia, GananciaInput, Gasto, GastoFabricacion, GastoInput, InsumoCompraInput, ModoConceptoFabricacion, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, ProductoParaCompra, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
 
 const PROVEEDOR_SIN_ASIGNAR = "Sin asignar";
 const ETIQUETA_FABRICACION_PROPIA = "Fabricación propia";
@@ -1712,6 +1712,48 @@ export async function actualizarDevolucion(gastoId: string, devolucionId: string
   await sql`
     UPDATE devoluciones SET fecha = ${fecha}, monto = ${monto}, nota = ${nota.trim()}, cuenta = ${caja}
     WHERE id = ${devolucionId}`;
+}
+
+const SOCIOS_GANANCIA = ["Cecilia", "Ricardo", "Leandro"] as const;
+
+function personaDeSocio(valor: string): string {
+  const persona = valor.trim();
+  if (!SOCIOS_GANANCIA.some((socio) => socio === persona)) {
+    throw new Error("La persona tiene que ser Cecilia, Ricardo o Leandro.");
+  }
+  return persona;
+}
+
+function montoDeGanancia(monto: number): number {
+  if (!Number.isFinite(monto) || monto <= 0) throw new Error("El monto tiene que ser un número mayor a 0.");
+  return monto;
+}
+
+export async function listarGanancias(): Promise<Ganancia[]> {
+  return [...(await sql<Ganancia[]>`
+    SELECT id, fecha, persona, monto::float8 AS monto, cuenta, nota
+    FROM ganancias
+    ORDER BY fecha DESC, orden DESC`)];
+}
+
+export async function crearGanancia(datos: GananciaInput): Promise<void> {
+  const persona = personaDeSocio(datos.persona);
+  const caja = cuentaDeCaja(datos.cuenta);
+  const monto = montoDeGanancia(datos.monto);
+  await sql`
+    INSERT INTO ganancias (id, fecha, persona, monto, cuenta, nota)
+    VALUES (${crypto.randomUUID()}, ${datos.fecha}, ${persona}, ${monto}, ${caja}, ${datos.nota.trim()})`;
+}
+
+export async function actualizarGanancia(id: string, datos: GananciaInput): Promise<void> {
+  const [actual] = await sql<{ id: string }[]>`SELECT id FROM ganancias WHERE id = ${id}`;
+  if (!actual) throw new Error("No se encontró la ganancia.");
+  const persona = personaDeSocio(datos.persona);
+  const caja = cuentaDeCaja(datos.cuenta);
+  const monto = montoDeGanancia(datos.monto);
+  await sql`
+    UPDATE ganancias SET fecha = ${datos.fecha}, persona = ${persona}, monto = ${monto}, cuenta = ${caja}, nota = ${datos.nota.trim()}
+    WHERE id = ${id}`;
 }
 
 export async function actualizarGasto(id: string, gasto: GastoInput): Promise<void> {

@@ -272,6 +272,23 @@ export type DevolucionConsulta = Devolucion & {
   total: number;
 };
 
+export type Ganancia = {
+  id: string;
+  fecha: string;
+  persona: string;
+  monto: number;
+  cuenta: string;
+  nota: string;
+};
+
+export type GananciaInput = {
+  fecha: string;
+  persona: string;
+  monto: number;
+  cuenta: string;
+  nota: string;
+};
+
 export type GastoInput = {
   fecha: string;
   categoria: string;

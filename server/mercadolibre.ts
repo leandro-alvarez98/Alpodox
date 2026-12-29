@@ -133,6 +133,31 @@ export async function pedirMlEstado(
   return { ok: respuesta.ok, status: respuesta.status, cuerpo };
 }
 
+export async function pedirMlArchivo(
+  cuenta: CuentaMl,
+  ruta: string,
+): Promise<{ ok: boolean; status: number; bytes: Buffer | null; detalle: string | null }> {
+  const sesion = await tokenDeCuenta(cuenta);
+  if (!sesion) return { ok: false, status: 0, bytes: null, detalle: `${cuenta} no está conectada.` };
+  const respuesta = await fetch(`${API}${ruta}`, {
+    headers: { Authorization: `Bearer ${sesion.token}`, Accept: "application/pdf" },
+  });
+  const bytes = Buffer.from(await respuesta.arrayBuffer());
+  if (!respuesta.ok) {
+    let detalle = `Mercado Libre respondió ${respuesta.status}.`;
+    try {
+      const json = JSON.parse(bytes.toString("utf8")) as { message?: unknown; failed_shipments?: { message?: unknown }[] };
+      const fallo = json.failed_shipments?.[0]?.message;
+      detalle = String(fallo || json.message || detalle);
+    } catch {
+      const texto = bytes.toString("utf8").trim();
+      if (texto) detalle = texto.slice(0, 240);
+    }
+    return { ok: false, status: respuesta.status, bytes: null, detalle };
+  }
+  return { ok: true, status: respuesta.status, bytes, detalle: null };
+}
+
 export async function pedirMlDeCuenta(
   cuenta: CuentaMl,
   ruta: string,

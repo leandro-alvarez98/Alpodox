@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { abrirCuadro } from "../abrirCuadro";
 import { AccionesFila, IconoEditar, IconoEliminar } from "../components/AccionesFila";
 import { CabeceraOrden } from "../components/CabeceraOrden";
@@ -543,6 +543,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
         <table>
           <thead>
             <tr>
+              <th>Foto</th>
               <CabeceraOrden campo="fecha" orden={orden} onOrden={alternar}>Fecha</CabeceraOrden>
               <CabeceraOrden campo="nombre" orden={orden} onOrden={alternar}>Producto</CabeceraOrden>
               <CabeceraOrden campo="detalle" orden={orden} onOrden={alternar}>Detalle</CabeceraOrden>
@@ -564,7 +565,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
             ))}
             {(!bloque || bloque.filas.length === 0) && (
               <tr>
-                <td colSpan={13}>No hay productos en esta fecha.</td>
+                <td colSpan={14}>No hay productos en esta fecha.</td>
               </tr>
             )}
           </tbody>
@@ -808,27 +809,6 @@ function CarritoDia({
   );
 }
 
-function CeldaFoto({ imagen, children }: { imagen: string | null; children: ReactNode }) {
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
-  if (!imagen) return <td>{children}</td>;
-  return (
-    <td
-      className="celda-foto-hover"
-      onMouseEnter={(evento) => {
-        const caja = evento.currentTarget.getBoundingClientRect();
-        const ancho = 112;
-        const x = caja.right + 8 + ancho > window.innerWidth ? Math.max(8, caja.left - ancho - 8) : caja.right + 8;
-        const y = Math.min(caja.top, window.innerHeight - ancho - 8);
-        setPos({ x, y });
-      }}
-      onMouseLeave={() => setPos(null)}
-    >
-      {children}
-      {pos && <img className="foto-hover" src={`/imagenes/${imagen}`} alt="" style={{ left: pos.x, top: pos.y }} />}
-    </td>
-  );
-}
-
 function Fila({
   fila,
   onEditar,
@@ -844,9 +824,12 @@ function Fila({
       className={abreProducto ? "fila-click" : undefined}
       onClick={abreProducto ? () => { window.location.href = `/producto/${fila.productoId}`; } : undefined}
     >
+      <td>
+        {fila.imagen ? <img className="foto" src={`/imagenes/${fila.imagen}`} alt="" /> : <span className="sin-foto">Sin foto</span>}
+      </td>
       <td>{dia(fila.fecha)}</td>
-      <CeldaFoto imagen={fila.imagen}>{fila.nombre}</CeldaFoto>
-      <CeldaFoto imagen={fila.imagen}>{fila.detalle}</CeldaFoto>
+      <td>{fila.nombre}</td>
+      <td>{fila.detalle}</td>
       <td>{cantidad(fila.unidadesPorPaquete)}</td>
       <td>{cantidad(fila.cantidadPaquetes)}</td>
       <td>{moneda(fila.costoPorPaquete)}</td>

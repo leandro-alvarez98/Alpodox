@@ -20,8 +20,30 @@ function cabeLaEtiqueta(ancho: number, alto: number): boolean {
   return ancho + 1 >= ETIQUETA.x + ETIQUETA.ancho && alto + 1 >= ETIQUETA.y + ETIQUETA.alto;
 }
 
+export async function recortarPdf(bytes: Uint8Array): Promise<Uint8Array> {
+  const pdf = await PDFDocument.load(bytes);
+  const cantidad = pdf.getPageCount();
+  if (cantidad === 0) throw new Error("El PDF no tiene páginas.");
+
+  const primera = pdf.getPage(0);
+  const { width, height } = primera.getSize();
+  const yaAchicada = esEtiqueta(width, height);
+  if (yaAchicada && cantidad === 1) return pdf.save();
+  if (!yaAchicada && !cabeLaEtiqueta(width, height)) {
+    throw new Error("La primera página no es la etiqueta de Mercado Libre en A4.");
+  }
+
+  for (let indice = cantidad - 1; indice >= 1; indice -= 1) pdf.removePage(indice);
+  if (!yaAchicada) {
+    primera.setMediaBox(ETIQUETA.x, ETIQUETA.y, ETIQUETA.ancho, ETIQUETA.alto);
+    primera.setCropBox(ETIQUETA.x, ETIQUETA.y, ETIQUETA.ancho, ETIQUETA.alto);
+  }
+  return pdf.save();
+}
+
 async function recortarArchivo(origen: string): Promise<"corregido" | "ya_servia"> {
-  const pdf = await PDFDocument.load(readFileSync(origen));
+  const original = readFileSync(origen);
+  const pdf = await PDFDocument.load(original);
   const cantidad = pdf.getPageCount();
   if (cantidad === 0) throw new Error("El PDF no tiene páginas.");
 

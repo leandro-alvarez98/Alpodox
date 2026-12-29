@@ -2,14 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { cerrarSesion, EVENTO_SESION_VENCIDA, haySesion } from "./api";
 import { IconoNav, type PantallaNav } from "./components/IconoNav";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { guardarMenuCompacto, leerMenuCompacto } from "./menuCompacto";
 import { guardarPreferencia, leerPreferencia, resolverTema, type PreferenciaTema } from "./tema";
 import { Dashboard } from "./pages/Dashboard";
 import { DetalleProducto } from "./pages/DetalleProducto";
 import { Etiquetas } from "./pages/Etiquetas";
 import { Videos } from "./pages/Videos";
 import { Estadisticas } from "./pages/Estadisticas";
+import { VentasDia } from "./pages/VentasDia";
 import { Facturas } from "./pages/Facturas";
 import { Devolver } from "./pages/Devolver";
+import { Ganancias } from "./pages/Ganancias";
 import { Gastos } from "./pages/Gastos";
 import { Login } from "./pages/Login";
 import { Parametrias } from "./pages/Parametrias";
@@ -27,8 +30,10 @@ const DESTINOS_NAV: { href: string; etiqueta: string; pantalla: PantallaNav; act
   { href: "/productos", etiqueta: "Productos", pantalla: "productos", actual: (ruta) => ruta === "/productos" },
   { href: "/proveedores", etiqueta: "Proveedores", pantalla: "proveedores", actual: (ruta) => ruta.startsWith("/proveedor") },
   { href: "/gastos", etiqueta: "Gastos", pantalla: "gastos", actual: (ruta) => ruta === "/gastos" },
+  { href: "/ventas", etiqueta: "Ventas del día", pantalla: "ventas", actual: (ruta) => ruta === "/ventas" },
   { href: "/stock", etiqueta: "Stock", pantalla: "stock", actual: (ruta) => ruta === "/stock" },
   { href: "/devolver", etiqueta: "Devoluciones", pantalla: "devolver", actual: (ruta) => ruta === "/devolver" },
+  { href: "/ganancias", etiqueta: "Ganancias", pantalla: "ganancias", actual: (ruta) => ruta === "/ganancias" },
   { href: "/facturas", etiqueta: "Facturas", pantalla: "facturas", actual: (ruta) => ruta === "/facturas" },
   { href: "/estadisticas", etiqueta: "Estadísticas", pantalla: "estadisticas", actual: (ruta) => ruta === "/estadisticas" },
   { href: "/parametrias", etiqueta: "Parametrías", pantalla: "parametrias", actual: (ruta) => ruta === "/parametrias" },
@@ -46,9 +51,11 @@ function rutaActual(): string {
 function Contenido({ ruta }: { ruta: string }) {
   if (ruta === "/gastos") return <Gastos />;
   if (ruta === "/devolver") return <Devolver />;
+  if (ruta === "/ganancias") return <Ganancias />;
   if (ruta === "/facturas") return <Facturas />;
   if (ruta === "/parametrias") return <Parametrias />;
   if (ruta === "/estadisticas") return <Estadisticas />;
+  if (ruta === "/ventas") return <VentasDia />;
   if (ruta === "/etiquetas") return <Etiquetas />;
   if (ruta === "/videos") return <Videos />;
   if (ruta === "/proveedores") return <Proveedores />;
@@ -93,6 +100,7 @@ export function App() {
   const [menuSesion, setMenuSesion] = useState(false);
   const [menuTema, setMenuTema] = useState(false);
   const [menuNav, setMenuNav] = useState(false);
+  const [menuCompacto, setMenuCompacto] = useState(() => leerMenuCompacto());
   const [preferenciaTema, setPreferenciaTema] = useState<PreferenciaTema>(() => leerPreferencia());
   const [temaResuelto, setTemaResuelto] = useState(() => resolverTema(leerPreferencia()));
   const menuRef = useRef<HTMLDivElement>(null);
@@ -147,6 +155,16 @@ export function App() {
     setMenuTema(false);
   }
 
+  function alternarMenuCompacto() {
+    setMenuCompacto((compacto) => {
+      const siguiente = !compacto;
+      guardarMenuCompacto(siguiente);
+      return siguiente;
+    });
+    setMenuTema(false);
+    setMenuSesion(false);
+  }
+
   async function salir() {
     await cerrarSesion();
     setSesion("inactiva");
@@ -169,21 +187,42 @@ export function App() {
   if (sesion === "inactiva") return <Login alEntrar={() => setSesion("activa")} />;
 
   return (
-    <div className="app">
+    <div className={`app${menuCompacto ? " menu-compacto" : ""}`}>
       <nav className="barra-app">
-        <a
-          className="marca"
-          href="/productos"
-          onClick={(evento) => {
-            if (!window.matchMedia("(max-width: 800px)").matches) return;
-            evento.preventDefault();
-            setMenuTema(false);
-            setMenuSesion(false);
-            setMenuNav((abierto) => !abierto);
-          }}
-        >
-          Alpodox
-        </a>
+        <div className="marca-fila">
+          <a
+            className="marca"
+            href="/productos"
+            onClick={(evento) => {
+              if (!window.matchMedia("(max-width: 800px)").matches) return;
+              evento.preventDefault();
+              setMenuTema(false);
+              setMenuSesion(false);
+              setMenuNav((abierto) => !abierto);
+            }}
+          >
+            <span className="marca-completa">Alpodox</span>
+            <span className="marca-corta" aria-hidden="true">A</span>
+          </a>
+          <button
+            className="texto icono boton-menu-compacto"
+            type="button"
+            aria-label={menuCompacto ? "Mostrar menú" : "Ocultar menú"}
+            title={menuCompacto ? "Mostrar menú" : "Ocultar menú"}
+            aria-pressed={menuCompacto}
+            onClick={alternarMenuCompacto}
+          >
+            {menuCompacto ? (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8.6 5 7.2 6.4 12.8 12l-5.6 5.6L8.6 19l7-7z" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M15.4 5 8.4 12l7 7 1.4-1.4L11.2 12l5.6-5.6z" />
+              </svg>
+            )}
+          </button>
+        </div>
         <div className={`menu-nav${menuNav ? " abierto" : ""}`}>
           <button type="button" className="velo" aria-label="Cerrar menú" onClick={() => setMenuNav(false)} />
           <nav className="panel-nav" aria-label="Pantallas">
@@ -207,9 +246,15 @@ export function App() {
         </div>
         <div className="nav-pc-lista">
           {DESTINOS_NAV.map((destino) => (
-            <a key={destino.href} href={destino.href} aria-current={destino.actual(ruta) ? "page" : undefined}>
+            <a
+              key={destino.href}
+              href={destino.href}
+              title={destino.etiqueta}
+              aria-label={destino.etiqueta}
+              aria-current={destino.actual(ruta) ? "page" : undefined}
+            >
               <IconoNav pantalla={destino.pantalla} />
-              {destino.etiqueta}
+              <span className="etiqueta-nav">{destino.etiqueta}</span>
             </a>
           ))}
         </div>
