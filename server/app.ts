@@ -25,8 +25,22 @@ import type { CompraInput, ContactoProveedor, CostoFabricacionInput, CuentaMl, D
 export const app = express();
 // Vercel termina HTTPS en su proxy: así req.secure refleja el protocolo real.
 app.set("trust proxy", true);
+let pedidosEnCurso = 0;
 app.use((_req, res, next) => {
-  if (process.env.VERCEL_ENV) res.once("finish", () => { void soltarConexion(); });
+  if (!process.env.VERCEL_ENV) {
+    next();
+    return;
+  }
+  pedidosEnCurso += 1;
+  let cerrado = false;
+  const terminar = () => {
+    if (cerrado) return;
+    cerrado = true;
+    pedidosEnCurso -= 1;
+    if (pedidosEnCurso === 0) void soltarConexion();
+  };
+  res.once("finish", terminar);
+  res.once("close", terminar);
   next();
 });
 app.use(express.json({
@@ -597,14 +611,18 @@ app.get("/imagenes/:archivo", (req, res) => {
 });
 
 app.get("/api/dashboard", async (req, res) => {
-  res.json(await resumenConAvisos({
-    pagina: paginaPedida(req.query.pagina),
-    nombre: String(req.query.nombre ?? ""),
-    numero: String(req.query.numero ?? ""),
-    proveedor: String(req.query.proveedor ?? ""),
-    orden: String(req.query.orden ?? ""),
-    dir: String(req.query.dir ?? ""),
-  }));
+  try {
+    res.json(await resumenConAvisos({
+      pagina: paginaPedida(req.query.pagina),
+      nombre: String(req.query.nombre ?? ""),
+      numero: String(req.query.numero ?? ""),
+      proveedor: String(req.query.proveedor ?? ""),
+      orden: String(req.query.orden ?? ""),
+      dir: String(req.query.dir ?? ""),
+    }));
+  } catch (error) {
+    res.status(500).json({ error: mensajeDeError(error, "No se pudo leer el tablero.") });
+  }
 });
 
 app.get("/api/ventas-dia", async (_req, res) => {

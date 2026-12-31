@@ -22,6 +22,7 @@ import { useOrden } from "../useOrden";
 export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
   const [datos, setDatos] = useState<ResumenDashboard | null>(null);
   const [error, setError] = useState("");
+  const [cargando, setCargando] = useState(true);
   const [nombreBorrador, setNombreBorrador] = useState("");
   const [numeroBorrador, setNumeroBorrador] = useState("");
   const [proveedorBorrador, setProveedorBorrador] = useState("");
@@ -39,6 +40,8 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
 
   const recargar = useCallback(() => {
     const id = ++pedido.current;
+    setCargando(true);
+    setError("");
     obtenerDashboard({ pagina, ...filtrosAplicados, orden: orden?.campo, dir: orden?.dir })
       .then((res) => {
         if (id !== pedido.current) return;
@@ -48,6 +51,10 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
       .catch((causa: unknown) => {
         if (id !== pedido.current) return;
         setError(causa instanceof Error ? causa.message : "Error al cargar.");
+      })
+      .finally(() => {
+        if (id !== pedido.current) return;
+        setCargando(false);
       });
   }, [pagina, filtrosAplicados, orden]);
 
@@ -212,7 +219,7 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
           </select>
         </label>
         <div className="filtros-acciones">
-          <button type="submit" className="secundario">Buscar</button>
+          <button type="submit" className="secundario" disabled={cargando}>Buscar</button>
           <button type="button" className="secundario" onClick={limpiarFiltros} disabled={!hayAlgoParaLimpiar}>
             Limpiar filtros
           </button>
@@ -226,7 +233,7 @@ export function Dashboard({ abrirAlta = false }: { abrirAlta?: boolean }) {
       </form>
 
       <div className="lista-dashboard">
-      {!datos && !error && <p>Cargando…</p>}
+      {cargando && <p>Cargando…</p>}
 
       {sinProductos && <p className="vacio">No hay productos para mostrar.</p>}
 
