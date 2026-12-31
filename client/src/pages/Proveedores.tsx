@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { cantidad, guardarContactoProveedor, listarProveedores, moneda, type ContactoProveedor, type ProveedorResumen } from "../api";
 import { ayudaKpi } from "../ayudaKpis";
+import { CampoMonto } from "../components/CampoMonto";
 import { EtiquetaKpi } from "../components/EtiquetaKpi";
 
 const contactoVacio: ContactoProveedor = {
@@ -245,7 +246,7 @@ export function Proveedores() {
                 </label>
                 <label>
                   Monto mínimo
-                  <input value={form.montoMinimo} onChange={(evento) => setForm({ ...form, montoMinimo: evento.target.value })} />
+                  <CampoMonto value={form.montoMinimo} onChange={(montoMinimo) => setForm({ ...form, montoMinimo })} />
                 </label>
                 <label>
                   Acepta tarjeta

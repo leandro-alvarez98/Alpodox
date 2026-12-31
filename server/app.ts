@@ -16,6 +16,7 @@ import { listarInventario, procesarAvisoMl, procesarPedidoTienda } from "./inven
 import { listarVerificacion } from "./verificar.js";
 import { leerResultadoVentas, type CuentaResultado } from "./resultadoVentas.js";
 import { etiquetasDelDia, leerVentasDia } from "./ventasDia.js";
+import { leerRelevamiento, marcarRelevamiento } from "./relevamiento.js";
 import { filtrarFilasDashboard } from "../client/src/filtrarDashboard.js";
 import { ordenPedido } from "../client/src/ordenar.js";
 import { CAMPOS_ORDEN_DASHBOARD_AVISO, esCampoOrdenDashboard, ordenarFilasDashboard } from "../client/src/ordenarDashboard.js";
@@ -84,7 +85,7 @@ function fechaValida(valor: unknown, nombre: string): string {
 }
 
 function numeroNoNegativo(valor: unknown, nombre: string): number {
-  let texto = String(valor ?? "").trim();
+  let texto = String(valor ?? "").replace(/\$/g, "").replace(/[\s\u00a0]/g, "").trim();
   if (!texto) throw new Error(`${nombre} tiene que ser un número mayor o igual a 0.`);
   if (texto.includes(",")) {
     texto = texto.replace(/\./g, "").replace(",", ".");
@@ -102,7 +103,7 @@ function packOpcional(valor: unknown, nombre: string): number {
 }
 
 function numero(valor: unknown, nombre: string): number {
-  let texto = String(valor ?? "").trim();
+  let texto = String(valor ?? "").replace(/\$/g, "").replace(/[\s\u00a0]/g, "").trim();
   if (!texto) throw new Error(`${nombre} tiene que ser un número mayor a 0.`);
   if (texto.includes(",")) {
     texto = texto.replace(/\./g, "").replace(",", ".");
@@ -630,6 +631,23 @@ app.get("/api/ventas-dia/etiquetas", async (_req, res) => {
       error: mensajeDeError(error, "No se pudieron bajar las etiquetas del día."),
       fallos: Array.isArray(fallos) ? fallos : [],
     });
+  }
+});
+
+app.get("/api/relevamiento", async (_req, res) => {
+  try {
+    res.json(await leerRelevamiento());
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo leer el relevamiento.") });
+  }
+});
+
+app.post("/api/relevamiento/:id", async (req, res) => {
+  try {
+    const cuerpo = req.body as { hito?: unknown; nota?: unknown };
+    res.json(await marcarRelevamiento(req.params.id, Number(cuerpo.hito), String(cuerpo.nota ?? "")));
+  } catch (error) {
+    res.status(400).json({ error: mensajeDeError(error, "No se pudo marcar la publicación como revisada.") });
   }
 });
 

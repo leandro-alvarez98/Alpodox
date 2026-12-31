@@ -459,6 +459,42 @@ export function moneda(valor: number): string {
   return pesos.format(valor);
 }
 
+function partesMonto(texto: string): { entero: string; decimales: string | null } {
+  const limpio = texto.replace(/\$/g, "").replace(/[\s\u00a0]/g, "").replace(/\./g, "");
+  const coma = limpio.indexOf(",");
+  if (coma === -1) return { entero: limpio.replace(/\D/g, ""), decimales: null };
+  return {
+    entero: limpio.slice(0, coma).replace(/\D/g, ""),
+    decimales: limpio.slice(coma + 1).replace(/\D/g, "").slice(0, 2),
+  };
+}
+
+export function parsearMonto(texto: string): number | null {
+  const limpio = texto.replace(/\$/g, "").replace(/[\s\u00a0]/g, "").trim();
+  if (!limpio) return null;
+  let normal = limpio;
+  if (normal.includes(",")) normal = normal.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(normal)) normal = normal.replace(/\./g, "");
+  const n = Number(normal);
+  return Number.isFinite(n) ? n : null;
+}
+
+export function formatearMontoEnCurso(texto: string): string {
+  if (!texto.trim()) return "";
+  const { entero, decimales } = partesMonto(texto);
+  if (!entero && decimales == null) return "";
+  const enteroNorm = (entero.replace(/^0+(?=\d)/, "") || "0");
+  const miles = enteroNorm.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  if (decimales == null) return `$ ${miles}`;
+  return `$ ${miles},${decimales}`;
+}
+
+export function formatearMontoFinal(texto: string): string {
+  const n = parsearMonto(texto);
+  if (n == null) return texto.trim() ? texto : "";
+  return moneda(n);
+}
+
 export function cantidad(valor: number): string {
   return numero.format(valor);
 }
@@ -1578,5 +1614,79 @@ export function publicacionVacia(cuenta: CuentaMl = "Alpodox"): PublicacionForm 
     cuenta,
     numeroPublicacion: "",
     unidadesPorPaqueteVenta: "",
+  };
+}
+
+export type EstadoRelevamiento = "En curso" | "Vendió" | "Revisar" | "Revisar de nuevo" | "Revisada" | "Falta leer";
+
+export type FilaRelevamiento = {
+  publicacionId: string;
+  productoId: string;
+  producto: string;
+  origen: OrigenProducto;
+  imagen: string | null;
+  cuenta: CuentaMl;
+  numero: string;
+  titulo: string;
+  permalink: string | null;
+  estadoAviso: string | null;
+  fechaPublicacion: string | null;
+  dias: number | null;
+  visitas: number | null;
+  visitasParciales: boolean;
+  vendidos: number | null;
+  estado: EstadoRelevamiento;
+  notaLectura: string | null;
+  hito: 30 | 45 | null;
+  revisadaEn: string | null;
+  notaRevision: string;
+};
+
+export type Relevamiento = {
+  avisos: string[];
+  filas: FilaRelevamiento[];
+  paraRevisar: number;
+  vendieron: number;
+  revisadas: number;
+};
+
+export async function obtenerRelevamiento(): Promise<Relevamiento> {
+  const respuesta = await pedir("/api/relevamiento");
+  const cuerpo = (await respuesta.json()) as Relevamiento & { error?: string };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo leer el relevamiento.");
+  return {
+    avisos: Array.isArray(cuerpo.avisos) ? cuerpo.avisos : [],
+    filas: Array.isArray(cuerpo.filas) ? cuerpo.filas : [],
+    paraRevisar: Number(cuerpo.paraRevisar) || 0,
+    vendieron: Number(cuerpo.vendieron) || 0,
+    revisadas: Number(cuerpo.revisadas) || 0,
+  };
+}
+
+export async function marcarRelevamiento(publicacionId: string, hito: 30 | 45, nota: string): Promise<{
+  publicacionId: string;
+  hito: 30 | 45;
+  revisadoEn: string;
+  nota: string;
+}> {
+  const respuesta = await pedir(`/api/relevamiento/${encodeURIComponent(publicacionId)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ hito, nota }),
+  });
+  const cuerpo = (await respuesta.json()) as {
+    publicacionId?: string;
+    hito?: number;
+    revisadoEn?: string;
+    nota?: string;
+    error?: string;
+  };
+  if (!respuesta.ok) throw new Error(cuerpo.error ?? "No se pudo marcar la publicación como revisada.");
+  if (cuerpo.hito !== 30 && cuerpo.hito !== 45) throw new Error("No se pudo marcar la publicación como revisada.");
+  return {
+    publicacionId: String(cuerpo.publicacionId ?? publicacionId),
+    hito: cuerpo.hito,
+    revisadoEn: String(cuerpo.revisadoEn ?? ""),
+    nota: String(cuerpo.nota ?? ""),
   };
 }

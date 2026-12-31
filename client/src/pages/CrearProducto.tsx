@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { achicarImagen } from "../achicarImagen";
+import { CampoMonto } from "../components/CampoMonto";
 import { SelectorProveedor } from "../components/SelectorProveedor";
 import {
   compraVacia,
@@ -255,10 +256,9 @@ export function CrearProducto({
                   </label>
                   <label>
                     Costo por paquete
-                    <input
-                      inputMode="decimal"
+                    <CampoMonto
                       value={compra.costoPorPaquete}
-                      onChange={(evento) => actualizarCompra(indice, "costoPorPaquete", evento.target.value)}
+                      onChange={(costoPorPaquete) => actualizarCompra(indice, "costoPorPaquete", costoPorPaquete)}
                     />
                   </label>
                 </div>

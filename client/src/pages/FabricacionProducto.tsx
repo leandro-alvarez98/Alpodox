@@ -3,6 +3,7 @@ import { abrirCuadro } from "../abrirCuadro";
 import { achicarImagen } from "../achicarImagen";
 import { ayudaKpi } from "../ayudaKpis";
 import { AccionesFila } from "../components/AccionesFila";
+import { CampoMonto } from "../components/CampoMonto";
 import { EtiquetaKpi } from "../components/EtiquetaKpi";
 import { CabeceraOrden } from "../components/CabeceraOrden";
 import { NumeroCopiable } from "../components/NumeroCopiable";
@@ -729,7 +730,7 @@ export function FabricacionProducto({ id }: { id: string }) {
             </label>
             <label>
               Costo total
-              <input inputMode="decimal" value={gastoTotal} onChange={(evento) => setGastoTotal(evento.target.value)} required />
+              <CampoMonto value={gastoTotal} onChange={setGastoTotal} required />
             </label>
             {datos?.disco && conceptos.find((item) => item.id === gastoConcepto)?.modo !== "prorrateo" && gastoConcepto !== "" && (
               <label>

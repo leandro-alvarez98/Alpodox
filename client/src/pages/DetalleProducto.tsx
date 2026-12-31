@@ -3,6 +3,7 @@ import { abrirCuadro } from "../abrirCuadro";
 import { achicarImagen } from "../achicarImagen";
 import { ayudaKpi } from "../ayudaKpis";
 import { AccionesFila } from "../components/AccionesFila";
+import { CampoMonto } from "../components/CampoMonto";
 import { EtiquetaKpi } from "../components/EtiquetaKpi";
 import { CabeceraOrden } from "../components/CabeceraOrden";
 import { NumeroCopiable } from "../components/NumeroCopiable";
@@ -546,7 +547,7 @@ export function DetalleProducto({ id }: { id: string }) {
             </label>
             <label>
               Costo por paquete
-              <input inputMode="decimal" value={compra.costoPorPaquete} onChange={(evento) => setCompra({ ...compra, costoPorPaquete: evento.target.value })} required />
+              <CampoMonto value={compra.costoPorPaquete} onChange={(costoPorPaquete) => setCompra({ ...compra, costoPorPaquete })} required />
             </label>
           </div>
         </fieldset>

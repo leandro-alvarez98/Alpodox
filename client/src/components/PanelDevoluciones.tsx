@@ -15,6 +15,7 @@ import {
   type ResumenGastos,
 } from "../api";
 import { IconoEditar } from "./AccionesFila";
+import { CampoMonto } from "./CampoMonto";
 
 function dia(fecha: string): string {
   const [anio, mes, diaMes] = fecha.split("-");
@@ -216,7 +217,7 @@ export function PanelDevoluciones({
             </button>
           )}
         </span>
-        <input id={`monto-devolucion-${gasto.id}`} inputMode="decimal" value={form.monto} onChange={(evento) => setForm({ ...form, monto: evento.target.value })} required />
+        <CampoMonto id={`monto-devolucion-${gasto.id}`} value={form.monto} onChange={(monto) => setForm({ ...form, monto })} required />
       </div>
       <label>
         Cuenta

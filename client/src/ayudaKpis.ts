@@ -78,4 +78,7 @@ export const ayudaKpi = {
   ventasDia: "Cuenta las ventas pagadas de hoy y las de días anteriores que siguen pendientes de despacho, en Alpodox, ALP y Tienda Nube. Cada producto de un pedido cuenta aparte.",
   pendientesDia: "Cuenta las ventas de la lista cuyo envío todavía está pendiente de despacho, de hoy o de días anteriores.",
   enCaminoDia: "Cuenta las ventas de hoy cuyo envío ya está en camino o entregado.",
+  relevamientoRevisar: "Cuenta las publicaciones de Mercado Libre que ya cumplieron 30 o 45 días, no vendieron y todavía no se marcaron como revisadas.",
+  relevamientoVendieron: "Cuenta las publicaciones de Mercado Libre que ya cumplieron 30 días y tienen al menos un pack vendido.",
+  relevamientoRevisadas: "Cuenta las publicaciones que ya se marcaron como revisadas en el hito que les toca ahora.",
 };

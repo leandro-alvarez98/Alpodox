@@ -4,6 +4,7 @@ import { ayudaKpi } from "../ayudaKpis";
 import { IconoEditar } from "../components/AccionesFila";
 import { EtiquetaKpi } from "../components/EtiquetaKpi";
 import { CabeceraOrden } from "../components/CabeceraOrden";
+import { CampoMonto } from "../components/CampoMonto";
 import { ordenarFilas } from "../ordenar";
 import { useOrden } from "../useOrden";
 import {
@@ -323,7 +324,7 @@ export function Ganancias() {
             </label>
             <label>
               Monto
-              <input inputMode="decimal" value={form.monto} onChange={(evento) => setForm({ ...form, monto: evento.target.value })} required />
+              <CampoMonto value={form.monto} onChange={(monto) => setForm({ ...form, monto })} required />
             </label>
             <label>
               Cuenta

@@ -4,6 +4,7 @@ import { ayudaKpi } from "../ayudaKpis";
 import { IconoEditar, IconoEliminar } from "../components/AccionesFila";
 import { EtiquetaKpi } from "../components/EtiquetaKpi";
 import { CabeceraOrden } from "../components/CabeceraOrden";
+import { CampoMonto } from "../components/CampoMonto";
 import { ModalDevoluciones } from "../components/ModalDevoluciones";
 import { SelectorCatalogo } from "../components/SelectorCatalogo";
 import { ordenarFilas } from "../ordenar";
@@ -19,6 +20,7 @@ import {
   generaDeuda,
   moneda,
   obtenerGastos,
+  parsearMonto,
   pendienteDevolver,
   textoADevolver,
   yaPagado,
@@ -162,7 +164,7 @@ export function Gastos() {
       categoria: form.categoria,
       descripcion: form.descripcion,
       cantidad: Number(form.cantidad.replace(",", ".")),
-      precio: Number(form.precio.replace(",", ".")),
+      precio: parsearMonto(form.precio) ?? Number.NaN,
       pagadoPor: form.pagadoPor,
     };
     try {
@@ -490,7 +492,7 @@ export function Gastos() {
               </label>
               <label>
                 Precio unidad
-                <input inputMode="decimal" value={form.precio} onChange={(evento) => setForm({ ...form, precio: evento.target.value })} required readOnly={deCompra} />
+                <CampoMonto value={form.precio} onChange={(precio) => setForm({ ...form, precio })} required readOnly={deCompra} />
               </label>
             </div>
             <SelectorCatalogo

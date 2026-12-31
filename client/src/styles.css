@@ -515,6 +515,64 @@ main {
   flex: 1;
   min-height: 0;
 }
+.relevamiento-nota {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.relevamiento-nota input {
+  min-width: 8rem;
+}
+
+.tabla-relevamiento {
+  overflow: auto;
+}
+
+.tabla-relevamiento table {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  table-layout: fixed;
+}
+
+.tabla-relevamiento th,
+.tabla-relevamiento td {
+  padding: 8px 6px;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.tabla-relevamiento th,
+.tabla-relevamiento td:nth-child(3),
+.tabla-relevamiento td:nth-child(5),
+.tabla-relevamiento td:nth-child(6),
+.tabla-relevamiento td:nth-child(7),
+.tabla-relevamiento td:nth-child(8),
+.tabla-relevamiento td:nth-child(9) {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.tabla-relevamiento .col-foto { width: 72px; }
+.tabla-relevamiento .col-producto { width: 7.6rem; }
+.tabla-relevamiento .col-cuenta { width: 5rem; }
+.tabla-relevamiento .col-titulo { width: auto; }
+.tabla-relevamiento .col-fecha { width: 6.2rem; }
+.tabla-relevamiento .col-dias { width: 3.2rem; }
+.tabla-relevamiento .col-visitas { width: 6.6rem; }
+.tabla-relevamiento .col-vendidos { width: 4.8rem; }
+.tabla-relevamiento .col-estado { width: 5.6rem; }
+.tabla-relevamiento .col-relevamiento { width: 9.4rem; }
+.tabla-relevamiento .col-acciones { width: 8.6rem; }
+
+.tabla-relevamiento .celda-titulo a,
+.tabla-relevamiento td a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .venta-dia-cabeza {
   display: flex;
   align-items: center;
@@ -939,6 +997,25 @@ th {
   overflow-wrap: normal;
 }
 
+.tabla-compra-dia th,
+.tabla-compra-dia .th-orden,
+.tabla-compra-dia .th-orden span {
+  white-space: normal;
+}
+
+.tabla-compra-dia th:nth-child(n + 4):nth-child(-n + 12) {
+  width: 6.8rem;
+  max-width: 6.8rem;
+}
+
+.tabla-compra-dia .th-orden {
+  align-items: flex-start;
+}
+
+.tabla-compra-dia td {
+  white-space: nowrap;
+}
+
 .th-orden {
   display: inline-flex;
   align-items: center;
@@ -1358,6 +1435,14 @@ button.tacho svg { fill: var(--negativo); }
   overflow-wrap: anywhere;
 }
 
+.tarjetas-devoluciones .tarjeta-montos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 14px 18px;
+  flex: none;
+}
+
 .tarjetas-devoluciones .tarjeta-monto {
   display: flex;
   flex-direction: column;
@@ -1373,6 +1458,9 @@ button.tacho svg { fill: var(--negativo); }
 }
 
 .tarjetas-devoluciones .tarjeta-fecha strong { color: var(--dorado); }
+
+.tarjetas-devoluciones .tarjeta-fecha .monto-devuelto,
+.tarjetas-devoluciones .tarjeta-fecha.pagada .monto-devuelto { color: var(--ok); }
 
 .tarjetas-devoluciones .tarjeta-fecha.pagada strong { color: var(--ok); }
 
@@ -1477,7 +1565,57 @@ button.tacho svg { fill: var(--negativo); }
 
 @media (max-width: 800px) {
   .panel-devoluciones { padding: 0 12px 16px; }
-  .gasto-desplegable-cabeza { padding: 18px 14px; }
+  .tarjetas-devoluciones,
+  .tarjetas-devoluciones .tarjeta-fecha,
+  .gasto-desplegable-cabeza,
+  .tarjetas-devoluciones .tarjeta-montos {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .gasto-desplegable-cabeza {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "titulo titulo"
+      "fecha montos";
+    align-items: center;
+    gap: 8px 10px;
+    min-height: 0;
+    padding: 16px 14px;
+  }
+  .tarjetas-devoluciones .tarjeta-cabeza {
+    display: contents;
+  }
+  .tarjetas-devoluciones .tarjeta-titulo-devolucion {
+    grid-area: titulo;
+    width: 100%;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .gasto-desplegable-cabeza > .fecha-celeste {
+    grid-area: fecha;
+  }
+  .tarjetas-devoluciones .tarjeta-montos {
+    grid-area: montos;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 8px 12px;
+  }
+  .tarjetas-devoluciones .tarjeta-monto span {
+    font-size: 0.75rem;
+  }
+  .tarjetas-devoluciones .tarjeta-titulo-devolucion,
+  .tarjetas-devoluciones .tarjeta-fecha.pagada .tarjeta-titulo-devolucion {
+    font-size: 1.2rem;
+  }
+  .tarjetas-devoluciones .tarjeta-monto strong,
+  .tarjetas-devoluciones .tarjeta-fecha.pagada .tarjeta-monto strong {
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+  .tarjetas-devoluciones .tarjeta-fecha.pagada .tarjeta-monto:last-child {
+    justify-content: flex-end;
+  }
 }
 
 .campo-monto {

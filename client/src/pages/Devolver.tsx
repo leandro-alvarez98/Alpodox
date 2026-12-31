@@ -285,10 +285,22 @@ export function Devolver() {
                         onClick={() => alternarGasto(gasto.id)}
                       >
                         <span className="tarjeta-cabeza">
-                          <strong className="tarjeta-titulo-devolucion">{gasto.descripcion}</strong>
-                          <span className="tarjeta-monto">
-                            <span>{pagado ? "Ya pagado" : "Falta devolver"}</span>
-                            <strong>{moneda(pagado ? gasto.devuelto : pendienteDevolver(gasto))}</strong>
+                          <strong className="tarjeta-titulo-devolucion">{gasto.descripcion.replaceAll(",", ",\u200b")}</strong>
+                          <span className="tarjeta-montos">
+                            <span className="tarjeta-monto">
+                              <span>Total devuelto</span>
+                              <strong className="monto-devuelto">{moneda(gasto.devuelto)}</strong>
+                            </span>
+                            <span className="tarjeta-monto">
+                              {pagado ? (
+                                <strong>Ya pagado</strong>
+                              ) : (
+                                <>
+                                  <span>Falta devolver</span>
+                                  <strong>{moneda(pendienteDevolver(gasto))}</strong>
+                                </>
+                              )}
+                            </span>
                           </span>
                         </span>
                         <span className="fecha-celeste">{dia(gasto.fecha)}</span>

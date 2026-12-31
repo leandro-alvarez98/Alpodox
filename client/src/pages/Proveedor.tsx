@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { abrirCuadro } from "../abrirCuadro";
 import { AccionesFila, IconoEditar, IconoEliminar } from "../components/AccionesFila";
+import { CampoMonto } from "../components/CampoMonto";
 import { CabeceraOrden } from "../components/CabeceraOrden";
 import { SelectorProveedor } from "../components/SelectorProveedor";
 import { ordenarFilas } from "../ordenar";
@@ -499,11 +500,11 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
         <form className="envio-dia" onSubmit={(evento) => void guardarEnvio(evento)}>
           <label>
             Envío del día
-            <input inputMode="decimal" value={envio} placeholder="0" onChange={(evento) => setEnvio(evento.target.value)} />
+            <CampoMonto value={envio} placeholder="0" onChange={setEnvio} />
           </label>
           <label>
             Descuento del día
-            <input inputMode="decimal" value={descuento} placeholder="0" onChange={(evento) => setDescuento(evento.target.value)} />
+            <CampoMonto value={descuento} placeholder="0" onChange={setDescuento} />
           </label>
           <button type="submit" className="texto" disabled={guardandoEnvio}>
             {guardandoEnvio ? "Guardando…" : "Guardar"}
@@ -539,12 +540,11 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
         <button type="button" className="boton" onClick={abrirProducto}>+ Producto</button>
       </div>
 
-      <div className="tabla-wrap solo-escritorio">
+      <div className="tabla-wrap solo-escritorio tabla-compra-dia">
         <table>
           <thead>
             <tr>
               <th>Foto</th>
-              <CabeceraOrden campo="fecha" orden={orden} onOrden={alternar}>Fecha</CabeceraOrden>
               <CabeceraOrden campo="nombre" orden={orden} onOrden={alternar}>Producto</CabeceraOrden>
               <CabeceraOrden campo="detalle" orden={orden} onOrden={alternar}>Detalle</CabeceraOrden>
               <CabeceraOrden campo="unidadesPorPaquete" orden={orden} onOrden={alternar}>Unidades x paquete</CabeceraOrden>
@@ -565,7 +565,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
             ))}
             {(!bloque || bloque.filas.length === 0) && (
               <tr>
-                <td colSpan={14}>No hay productos en esta fecha.</td>
+                <td colSpan={13}>No hay productos en esta fecha.</td>
               </tr>
             )}
           </tbody>
@@ -586,10 +586,6 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
             </div>
             <div className="tarjeta-columnas con-foto">
               <dl>
-                <div>
-                  <dt>Fecha</dt>
-                  <dd className="fecha-celeste">{dia(fila.fecha)}</dd>
-                </div>
                 <div>
                   <dt>Unidades x paquete</dt>
                   <dd>{cantidad(fila.unidadesPorPaquete)}</dd>
@@ -660,7 +656,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
               </label>
               <label>
                 Costo por paquete
-                <input inputMode="decimal" value={costo} onChange={(evento) => setCosto(evento.target.value)} required />
+                <CampoMonto value={costo} onChange={setCosto} required />
               </label>
             </div>
           </fieldset>
@@ -694,7 +690,7 @@ export function CompraProveedor({ nombre, fecha }: { nombre: string; fecha: stri
               )}
               <label>
                 {editandoGasto ? "Costo total" : "Costo por paquete"}
-                <input inputMode="decimal" value={compra.costoPorPaquete} onChange={(evento) => setCompra({ ...compra, costoPorPaquete: evento.target.value })} required />
+                <CampoMonto value={compra.costoPorPaquete} onChange={(costoPorPaquete) => setCompra({ ...compra, costoPorPaquete })} required />
               </label>
             </div>
           </fieldset>
@@ -827,7 +823,6 @@ function Fila({
       <td>
         {fila.imagen ? <img className="foto" src={`/imagenes/${fila.imagen}`} alt="" /> : <span className="sin-foto">Sin foto</span>}
       </td>
-      <td>{dia(fila.fecha)}</td>
       <td>{fila.nombre}</td>
       <td>{fila.detalle}</td>
       <td>{cantidad(fila.unidadesPorPaquete)}</td>

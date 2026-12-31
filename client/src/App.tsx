@@ -9,6 +9,7 @@ import { DetalleProducto } from "./pages/DetalleProducto";
 import { Etiquetas } from "./pages/Etiquetas";
 import { Videos } from "./pages/Videos";
 import { Estadisticas } from "./pages/Estadisticas";
+import { Relevamiento } from "./pages/Relevamiento";
 import { VentasDia } from "./pages/VentasDia";
 import { Facturas } from "./pages/Facturas";
 import { Devolver } from "./pages/Devolver";
@@ -36,6 +37,7 @@ const DESTINOS_NAV: { href: string; etiqueta: string; pantalla: PantallaNav; act
   { href: "/ganancias", etiqueta: "Ganancias", pantalla: "ganancias", actual: (ruta) => ruta === "/ganancias" },
   { href: "/facturas", etiqueta: "Facturas", pantalla: "facturas", actual: (ruta) => ruta === "/facturas" },
   { href: "/estadisticas", etiqueta: "Estadísticas", pantalla: "estadisticas", actual: (ruta) => ruta === "/estadisticas" },
+  { href: "/relevamiento", etiqueta: "Relevamiento", pantalla: "relevamiento", actual: (ruta) => ruta === "/relevamiento" },
   { href: "/parametrias", etiqueta: "Parametrías", pantalla: "parametrias", actual: (ruta) => ruta === "/parametrias" },
   { href: "/tiendanube", etiqueta: "Tienda Nube", pantalla: "tiendanube", actual: (ruta) => ruta === "/tiendanube" },
   { href: "/mercadolibre", etiqueta: "Mercado Libre", pantalla: "mercadolibre", actual: (ruta) => ruta === "/mercadolibre" },
@@ -55,6 +57,7 @@ function Contenido({ ruta }: { ruta: string }) {
   if (ruta === "/facturas") return <Facturas />;
   if (ruta === "/parametrias") return <Parametrias />;
   if (ruta === "/estadisticas") return <Estadisticas />;
+  if (ruta === "/relevamiento") return <Relevamiento />;
   if (ruta === "/ventas") return <VentasDia />;
   if (ruta === "/etiquetas") return <Etiquetas />;
   if (ruta === "/videos") return <Videos />;

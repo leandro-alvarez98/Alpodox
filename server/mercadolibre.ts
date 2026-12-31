@@ -515,6 +515,7 @@ type ItemMl = {
   pictures?: { secure_url?: string; url?: string }[];
   attributes?: { id?: string; value_name?: string | null }[];
   seller_custom_field?: string | null;
+  date_created?: string;
   variations?: { available_quantity?: number; sold_quantity?: number; inventory_id?: string; price?: number }[];
 };
 
@@ -526,6 +527,14 @@ export type AvisoMl = {
   recibido: number | null;
   permalink: string | null;
   estado: string | null;
+};
+
+export type AvisoRelevamientoMl = {
+  titulo: string | null;
+  estado: string | null;
+  vendidos: number | null;
+  permalink: string | null;
+  fechaPublicacion: string | null;
 };
 
 export type FichaAvisoMl = {
@@ -686,6 +695,120 @@ async function avisoDesdeItem(cuenta: CuentaMl, item: ItemMl): Promise<AvisoMl> 
   const permalink = typeof item.permalink === "string" && item.permalink.trim() ? item.permalink.trim() : null;
   const estado = typeof item.status === "string" && item.status.trim() ? item.status.trim() : null;
   return { titulo, precio, stock: stockDeItem(item), vendidos: vendidosDeItem(item), recibido, permalink, estado };
+}
+
+function fechaPublicacionDe(valor: unknown): string | null {
+  const texto = String(valor ?? "").trim();
+  if (!texto) return null;
+  const fecha = new Date(texto);
+  if (Number.isNaN(fecha.getTime())) return null;
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(fecha);
+}
+
+export async function leerAvisosRelevamiento(cuenta: CuentaMl, numeros: string[]): Promise<Map<string, AvisoRelevamientoMl> | null> {
+  const conexion = await conexionDeCuenta(cuenta);
+  if (!conexion) return null;
+  const leidos = new Map<string, AvisoRelevamientoMl>();
+  try {
+    const vigente = await renovarSiHaceFalta(conexion);
+    const ids = [...new Set(numeros.map((numero) => idAviso(numero)).filter(idAvisoValido))];
+    const items = await itemsPorIds(vigente.accessToken, ids);
+    for (const item of items) {
+      const id = normalizarIdPublicacion(String(item.id ?? ""));
+      if (!id) continue;
+      const titulo = typeof item.title === "string" && item.title.trim() ? item.title.trim() : null;
+      const estado = typeof item.status === "string" && item.status.trim() ? item.status.trim() : null;
+      const permalink = typeof item.permalink === "string" && item.permalink.trim() ? item.permalink.trim() : null;
+      leidos.set(id, {
+        titulo,
+        estado,
+        vendidos: vendidosDeItem(item),
+        permalink,
+        fechaPublicacion: fechaPublicacionDe(item.date_created),
+      });
+    }
+    return leidos;
+  } catch {
+    return leidos;
+  }
+}
+
+function visitasDeCuerpo(cuerpo: unknown, id: string): number | null {
+  if (typeof cuerpo === "number" && Number.isFinite(cuerpo)) return cuerpo;
+  if (!cuerpo || typeof cuerpo !== "object") return null;
+  if (Array.isArray(cuerpo)) {
+    for (const fila of cuerpo) {
+      const visitas = visitasDeCuerpo(fila, id);
+      if (visitas != null) return visitas;
+    }
+    return null;
+  }
+  const registro = cuerpo as { item_id?: unknown; total_visits?: unknown; [clave: string]: unknown };
+  if (registro.item_id != null && normalizarIdPublicacion(String(registro.item_id)) !== normalizarIdPublicacion(id) && String(registro.item_id) !== id) {
+    return null;
+  }
+  if (typeof registro.total_visits === "number" && Number.isFinite(registro.total_visits)) return registro.total_visits;
+  const directo = registro[id] ?? registro[idAviso(id)];
+  if (typeof directo === "number" && Number.isFinite(directo)) return directo;
+  return null;
+}
+
+function esperar(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function pedirVisitasAviso(
+  token: string,
+  id: string,
+  desde: string,
+  hasta: string,
+): Promise<{ ok: boolean; status: number; cuerpo: unknown }> {
+  const ruta = `/items/visits?ids=${encodeURIComponent(id)}&date_from=${encodeURIComponent(desde)}&date_to=${encodeURIComponent(hasta)}`;
+  let lectura = await pedirMlEstado(token, ruta);
+  for (let intento = 0; lectura.status === 429 && intento < 5; intento += 1) {
+    await esperar(400 * 2 ** intento);
+    lectura = await pedirMlEstado(token, ruta);
+  }
+  return lectura;
+}
+
+export async function leerVisitasAvisos(
+  cuenta: CuentaMl,
+  pedidos: { numero: string; desde: string; hasta: string }[],
+): Promise<{ visitas: Map<string, number | null>; faltaPermiso: boolean; incompletas: boolean }> {
+  const visitas = new Map<string, number | null>();
+  const conexion = await conexionDeCuenta(cuenta);
+  if (!conexion) return { visitas, faltaPermiso: false, incompletas: false };
+  let faltaPermiso = false;
+  let incompletas = false;
+  const vigente = await renovarSiHaceFalta(conexion);
+  let indice = 0;
+  async function worker() {
+    for (;;) {
+      const actual = indice;
+      indice += 1;
+      const pedido = pedidos[actual];
+      if (!pedido) return;
+      const id = idAviso(pedido.numero);
+      const clave = normalizarIdPublicacion(pedido.numero);
+      if (!idAvisoValido(id) || !pedido.desde || !pedido.hasta) {
+        visitas.set(clave, null);
+        incompletas = true;
+        continue;
+      }
+      const lectura = await pedirVisitasAviso(vigente.accessToken, id, pedido.desde, pedido.hasta);
+      if (lectura.status === 401 || lectura.status === 403) {
+        faltaPermiso = true;
+        visitas.set(clave, null);
+        continue;
+      }
+      const valor = lectura.ok ? visitasDeCuerpo(lectura.cuerpo, id) : null;
+      if (valor == null) incompletas = true;
+      visitas.set(clave, valor);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(3, pedidos.length) }, () => worker()));
+  return { visitas, faltaPermiso, incompletas };
 }
 
 export async function leerAvisoMl(cuenta: CuentaMl, numero: string): Promise<AvisoMl | null> {
