@@ -1,7 +1,7 @@
 import path from "node:path";
 import { costoBase, costoTotal, costoUnitarioPromedio, ganancia, relacionGanancia, totalInvertido, unidadesDeCompra } from "./calculos.js";
 import { BUCKET_FACTURAS, BUCKET_IMAGENES, sql, storage } from "./conexion.js";
-import type { BloqueProveedor, Compra, CompraInput, ConceptoFabricacion, ContactoProveedor, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, Devolucion, DevolucionConsulta, Estadisticas, FacturaAdjunta, FilaCompraProveedor, FilaDashboard, FilaEstadistica, FilaPublicacionDetalle, Ganancia, GananciaInput, Gasto, GastoFabricacion, GastoInput, InsumoCompraInput, ModoConceptoFabricacion, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, ProductoParaCompra, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
+import type { BloqueProveedor, Compra, CompraInput, ConceptoFabricacion, ContactoProveedor, CostoFabricacion, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, Devolucion, DevolucionConsulta, FacturaAdjunta, FilaCompraProveedor, FilaDashboard, FilaPublicacionDetalle, Ganancia, GananciaInput, Gasto, GastoFabricacion, GastoInput, InsumoCompraInput, ModoConceptoFabricacion, NuevoProducto, NuevoProductoFabricacion, OrigenProducto, Presentacion, Producto, ProductoParaCompra, Proveedor, ProveedorResumen, Publicacion, PublicacionInput, ResumenDashboard, VistaProveedor } from "./types.js";
 
 const PROVEEDOR_SIN_ASIGNAR = "Sin asignar";
 const ETIQUETA_FABRICACION_PROPIA = "Fabricación propia";
@@ -495,85 +495,6 @@ export async function resumen(): Promise<ResumenDashboard> {
     totalInvertido: totalInvertido(listaCompras.filter((c) => idsActivos.has(c.productoId))),
     filas,
     proveedores,
-  };
-}
-
-export async function estadisticas(): Promise<Estadisticas> {
-  const [listaProductos, listaPublicaciones, listaCompras, costoFabricacion, gastos] = await Promise.all([
-    sql<FilaProducto[]>`SELECT id, nombre, detalle, imagen, origen FROM productos WHERE NOT eliminado`,
-    listarPublicaciones(),
-    listarCompras(),
-    costoPorUnidadFabricacion(),
-    listarGastos(),
-  ]);
-  const publicaciones: FilaEstadistica[] = [];
-  const costoCero: Estadisticas["costoCero"] = [];
-  const sinPublicacion: Estadisticas["sinPublicacion"] = [];
-  const variosPacks: Estadisticas["variosPacks"] = [];
-
-  for (const producto of listaProductos) {
-    const origen = normalizarOrigen(producto.origen);
-    const pubs = listaPublicaciones.filter((item) => item.productoId === producto.id);
-    const costoPorUnidad =
-      origen === "fabricacion" ? (costoFabricacion.get(producto.id) ?? 0) : costoUnitarioPromedio(listaCompras.filter((compra) => compra.productoId === producto.id));
-    if (pubs.length === 0) {
-      sinPublicacion.push({ productoId: producto.id, nombre: producto.nombre, origen });
-      continue;
-    }
-    const filas = pubs.map((publicacion) => {
-      const base = costoBase(costoPorUnidad, publicacion.unidadesPorPaqueteVenta);
-      const gananciaPublicacion = ganancia(publicacion.totalRecibido, base);
-      return {
-        publicacionId: publicacion.id,
-        productoId: producto.id,
-        nombre: producto.nombre,
-        origen,
-        cuenta: normalizarCuenta(publicacion.cuenta),
-        titulo: publicacion.titulo.trim() || "—",
-        unidadesPorPaqueteVenta: publicacion.unidadesPorPaqueteVenta,
-        costoPack: base,
-        totalRecibido: publicacion.totalRecibido,
-        ganancia: gananciaPublicacion,
-        relacion: relacionGanancia(gananciaPublicacion, base),
-      };
-    });
-    for (const fila of filas) {
-      if (fila.costoPack === 0) {
-        costoCero.push({ productoId: producto.id, nombre: producto.nombre, origen, publicacionId: fila.publicacionId, titulo: fila.titulo });
-      }
-    }
-    if (filas.length > 1) {
-      const ordenadas = [...filas].sort((a, b) => b.relacion - a.relacion);
-      const mejor = ordenadas[0];
-      const peor = ordenadas[ordenadas.length - 1];
-      if (mejor.relacion !== peor.relacion) {
-        variosPacks.push({
-          productoId: producto.id,
-          nombre: producto.nombre,
-          origen,
-          mejorTitulo: mejor.titulo,
-          mejorRelacion: mejor.relacion,
-          peorTitulo: peor.titulo,
-          peorRelacion: peor.relacion,
-        });
-      }
-    }
-    publicaciones.push(...filas);
-  }
-
-  publicaciones.sort((a, b) => b.relacion - a.relacion || b.ganancia - a.ganancia || a.nombre.localeCompare(b.nombre, "es"));
-  sinPublicacion.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
-  variosPacks.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
-
-  const idsActivos = new Set(listaProductos.map((p) => p.id));
-  return {
-    publicaciones,
-    mercaderiaInvertida: totalInvertido(listaCompras.filter((c) => idsActivos.has(c.productoId))),
-    gastosSinCompra: gastos.filter((gasto) => !gasto.proveedorId).reduce((suma, gasto) => suma + gasto.total, 0),
-    gastosDeCompras: gastos.filter((gasto) => gasto.proveedorId).reduce((suma, gasto) => suma + gasto.total, 0),
-    sinPublicacion,
-    costoCero,
-    variosPacks,
   };
 }
 
@@ -1446,6 +1367,7 @@ export async function renombrarProveedor(id: string, nombre: string): Promise<Pr
 
 function textoContacto(valor: unknown): string | null {
   const texto = String(valor ?? "").trim();
+  if (texto.length > 200) throw new Error("El contacto es demasiado largo.");
   return texto || null;
 }
 

@@ -12,21 +12,7 @@
     <link rel="icon" href="/icono.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Alpodox</title>
-    <script>
-      (function () {
-        var preferencia = "sistema";
-        try {
-          var guardado = localStorage.getItem("alpodox-tema");
-          if (guardado === "claro" || guardado === "oscuro" || guardado === "sistema") preferencia = guardado;
-        } catch (e) {}
-        var oscuro = preferencia === "oscuro" || (preferencia === "sistema" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-        var tema = oscuro ? "oscuro" : "claro";
-        document.documentElement.dataset.theme = tema;
-        document.documentElement.style.colorScheme = oscuro ? "dark" : "light";
-        var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", oscuro ? "#121a18" : "#2f5d50");
-      })();
-    </script>
+    <script src="/tema-inicial.js"></script>
   </head>
   <body>
     <div id="root"></div>

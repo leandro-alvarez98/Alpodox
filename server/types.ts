@@ -365,51 +365,6 @@ export type VistaProveedor = {
   totalInvertido: number;
 };
 
-export type FilaEstadistica = {
-  publicacionId: string;
-  productoId: string;
-  nombre: string;
-  origen: OrigenProducto;
-  cuenta: CuentaMl;
-  titulo: string;
-  unidadesPorPaqueteVenta: number;
-  costoPack: number;
-  totalRecibido: number;
-  ganancia: number;
-  relacion: number;
-};
-
-export type PacksDeProducto = {
-  productoId: string;
-  nombre: string;
-  origen: OrigenProducto;
-  mejorTitulo: string;
-  mejorRelacion: number;
-  peorTitulo: string;
-  peorRelacion: number;
-};
-
-export type AvisoProducto = {
-  productoId: string;
-  nombre: string;
-  origen: OrigenProducto;
-};
-
-export type AvisoPublicacion = AvisoProducto & {
-  publicacionId: string;
-  titulo: string;
-};
-
-export type Estadisticas = {
-  publicaciones: FilaEstadistica[];
-  mercaderiaInvertida: number;
-  gastosSinCompra: number;
-  gastosDeCompras: number;
-  sinPublicacion: AvisoProducto[];
-  costoCero: AvisoPublicacion[];
-  variosPacks: PacksDeProducto[];
-};
-
 export type ResumenDashboard = {
   cantidadProductos: number;
   cantidadPublicaciones: number;

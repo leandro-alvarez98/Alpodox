@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { sql } from "./conexion.js";
+import { urlHttps } from "./seguridad.js";
 
 const APP_ID_POR_DEFECTO = "60253";
 const API_VERSION = "2025-03";
@@ -246,8 +247,7 @@ type ProductoApi = {
 };
 
 function permalinkDeProducto(valor: unknown): string | null {
-  const url = typeof valor === "string" ? valor.trim() : "";
-  return url || null;
+  return urlHttps(typeof valor === "string" ? valor : null);
 }
 
 async function listarProductosApi(): Promise<ProductoApi[]> {

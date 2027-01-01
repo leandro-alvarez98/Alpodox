@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { sql } from "./conexion.js";
+import { urlHttps } from "./seguridad.js";
 import type { CuentaMl } from "./types.js";
 
 const APP_ID_POR_DEFECTO = "8670331430831937";
@@ -692,7 +693,7 @@ async function avisoDesdeItem(cuenta: CuentaMl, item: ItemMl): Promise<AvisoMl> 
   const precio = typeof item.price === "number" ? item.price : null;
   const titulo = typeof item.title === "string" && item.title.trim() ? item.title.trim() : null;
   const recibido = precio != null ? await recibidoDeAviso(cuenta, item, precio) : null;
-  const permalink = typeof item.permalink === "string" && item.permalink.trim() ? item.permalink.trim() : null;
+  const permalink = urlHttps(typeof item.permalink === "string" ? item.permalink : null);
   const estado = typeof item.status === "string" && item.status.trim() ? item.status.trim() : null;
   return { titulo, precio, stock: stockDeItem(item), vendidos: vendidosDeItem(item), recibido, permalink, estado };
 }
@@ -718,7 +719,7 @@ export async function leerAvisosRelevamiento(cuenta: CuentaMl, numeros: string[]
       if (!id) continue;
       const titulo = typeof item.title === "string" && item.title.trim() ? item.title.trim() : null;
       const estado = typeof item.status === "string" && item.status.trim() ? item.status.trim() : null;
-      const permalink = typeof item.permalink === "string" && item.permalink.trim() ? item.permalink.trim() : null;
+      const permalink = urlHttps(typeof item.permalink === "string" ? item.permalink : null);
       leidos.set(id, {
         titulo,
         estado,
@@ -1002,7 +1003,7 @@ export async function leerPublicaciones(cuenta: CuentaMl): Promise<LecturaPublic
       full,
       stock: typeof item.available_quantity === "number" ? item.available_quantity : null,
       stockFull: stockFullValor,
-      permalink: item.permalink ?? null,
+      permalink: urlHttps(item.permalink),
       enAlpodox: Boolean(local),
       productoId: local?.productoId ?? null,
       productoNombre: local?.nombre ?? null,

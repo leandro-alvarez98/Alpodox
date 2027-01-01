@@ -8,9 +8,10 @@ import { recortarCarpeta } from "./recortarEtiqueta.js";
 import { actualizarCategoriaGasto, actualizarCompra, actualizarCostoFabricacion, actualizarGanancia, actualizarGasto, actualizarPagador, actualizarPresentacion, actualizarProducto, actualizarPublicacion, agregarCompra, agregarPublicacion, borrarImagen, crearCategoriaGasto, crearCostoFabricacion, crearGanancia, crearGasto, crearPagador, crearPresentacion, crearProveedor, crearProducto, crearProductoFabricacion, detalleFabricacion, detalleProducto, eliminarCategoriaGasto, eliminarCompra, eliminarCostoFabricacion, eliminarGasto, eliminarPagador, eliminarPresentacion, eliminarProducto, eliminarProveedor, eliminarPublicacion, cambiarFechaCompraDia, catalogoCompraProveedor, crearGastoFabricacion, actualizarGastoFabricacion, eliminarGastoFabricacion, listarConceptosFabricacion, crearConceptoFabricacion, actualizarConceptoFabricacion, eliminarConceptoFabricacion, eliminarDiaCompra, extensionFactura, guardarEnvioCompra, guardarFacturaDia, guardarCarritoDia, guardarFacturaGastoFabricacion, leerFacturaDia, leerCarritoDia, leerFacturaGastoFabricacion, listarFacturas, guardarNombreFacturaCompra, guardarNombreFacturaFabricacion, quitarFacturaGastoFabricacion, listarCategoriasGasto, listarGanancias, listarGastos, listarDevoluciones, listarTodasDevoluciones, crearDevolucion, actualizarDevolucion, listarPagadores, listarPresentaciones, guardarContactoProveedor, listarProveedoresResumen, origenDeProducto, quitarFacturaDia, quitarCarritoDia, recuperadoEnVentas, renombrarProveedor, resumen, subirImagen, urlImagen, vistaProveedor } from "./db.js";
 import { soltarConexion } from "./conexion.js";
 import { abrirSesion, cerrarSesion, claveCorrecta, exigirSesion, haySesion } from "./sesion.js";
+import { cabecerasSeguridad, corsRestringido, loginCorrecto, loginLimitado, mensajePublico, textoConTope, urlHttps } from "./seguridad.js";
 import { borrarConexion, canjearCodigo, firmaWebhookValida, leerTiendaYProductos, paginaConexion } from "./tiendanube.js";
 import { leerTableroTienda, publicacionTiendaDeProducto, publicarProductoTienda } from "./publicacionesTienda.js";
-import { canjearCodigo as canjearCodigoMl, esCuentaMl, leerAvisoMl, leerAvisosMl, leerEstado, leerPublicaciones as leerPublicacionesMl, paginaConexion as paginaConexionMl, registrarAviso, urlAutorizacion } from "./mercadolibre.js";
+import { canjearCodigo as canjearCodigoMl, conexionPorUserId, esCuentaMl, leerAvisoMl, leerAvisosMl, leerEstado, leerPublicaciones as leerPublicacionesMl, paginaConexion as paginaConexionMl, registrarAviso, urlAutorizacion } from "./mercadolibre.js";
 import { ganancia, relacionGanancia } from "./calculos.js";
 import { listarInventario, procesarAvisoMl, procesarPedidoTienda } from "./inventario.js";
 import { listarVerificacion } from "./verificar.js";
@@ -23,8 +24,11 @@ import { CAMPOS_ORDEN_DASHBOARD_AVISO, esCampoOrdenDashboard, ordenarFilasDashbo
 import type { CompraInput, ContactoProveedor, CostoFabricacionInput, CuentaMl, DetalleFabricacion, DetalleProducto, FilaDashboard, GananciaInput, GastoInput, InsumoCompraInput, NuevoProducto, NuevoProductoFabricacion, PublicacionInput } from "./types.js";
 
 export const app = express();
+app.disable("x-powered-by");
 // Vercel termina HTTPS en su proxy: así req.secure refleja el protocolo real.
 app.set("trust proxy", true);
+app.use(cabecerasSeguridad);
+app.use(corsRestringido);
 let pedidosEnCurso = 0;
 app.use((_req, res, next) => {
   if (!process.env.VERCEL_ENV) {
@@ -44,6 +48,7 @@ app.use((_req, res, next) => {
   next();
 });
 app.use(express.json({
+  limit: "1mb",
   verify: (req, _res, buf) => {
     (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
   },
@@ -132,7 +137,7 @@ function numero(valor: unknown, nombre: string): number {
 }
 
 function mensajeDeError(error: unknown, porDefecto: string): string {
-  return error instanceof Error ? error.message : porDefecto;
+  return mensajePublico(error, porDefecto);
 }
 
 function normalizarNumeroAviso(valor: string): string {
@@ -140,7 +145,7 @@ function normalizarNumeroAviso(valor: string): string {
 }
 
 function permalinkDePublicacion(permalink: string | null | undefined, numero: string): string | null {
-  const leido = permalink?.trim();
+  const leido = urlHttps(permalink);
   if (leido) return leido;
   const id = normalizarNumeroAviso(numero);
   if (!id) return null;
@@ -317,8 +322,8 @@ function leerPublicaciones(body: Record<string, unknown>): PublicacionInput[] {
 }
 
 function leerProductoCompra(body: Record<string, unknown>): NuevoProducto {
-  const nombre = String(body.nombre ?? "").trim();
-  const detalle = String(body.detalle ?? "").trim();
+  const nombre = textoConTope(body.nombre, 120, "El nombre");
+  const detalle = textoConTope(body.detalle, 500, "El detalle");
   if (!nombre) throw new Error("El nombre del producto es obligatorio.");
   if (!detalle) throw new Error("El detalle es obligatorio.");
 
@@ -354,8 +359,8 @@ function leerProductoCompra(body: Record<string, unknown>): NuevoProducto {
 }
 
 function leerProductoFabricacion(body: Record<string, unknown>): NuevoProductoFabricacion {
-  const nombre = String(body.nombre ?? "").trim();
-  const detalle = String(body.detalle ?? "").trim();
+  const nombre = textoConTope(body.nombre, 120, "El nombre");
+  const detalle = textoConTope(body.detalle, 500, "El detalle");
   if (!nombre) throw new Error("El nombre del producto es obligatorio.");
   if (!detalle) throw new Error("El detalle es obligatorio.");
   const disco = String(body.disco ?? "1").trim() !== "0";
@@ -384,11 +389,14 @@ function costoFabricacionDesdeCuerpo(cuerpo: CostoFabricacionInput): CostoFabric
 }
 
 app.post("/api/login", (req, res) => {
-  const clave = String((req.body as { clave?: unknown }).clave ?? "");
+  if (loginLimitado(req, res)) return;
+  const cuerpo = req.body && typeof req.body === "object" ? req.body as { clave?: unknown } : {};
+  const clave = String(cuerpo.clave ?? "");
   if (!claveCorrecta(clave)) {
     res.status(401).json({ error: "La contraseña no es correcta." });
     return;
   }
+  loginCorrecto(req);
   abrirSesion(req, res);
   res.json({ ok: true });
 });
@@ -497,8 +505,15 @@ app.get("/api/mercadolibre/notificaciones", (_req, res) => {
 app.post("/api/mercadolibre/notificaciones", async (req, res) => {
   const aviso = (req.body ?? {}) as { topic?: unknown; resource?: unknown; user_id?: unknown };
   try {
-    await registrarAviso(aviso);
-    await procesarAvisoMl(aviso);
+    const userId = String(aviso.user_id ?? "").trim();
+    if (userId && await conexionPorUserId(userId)) {
+      await registrarAviso({
+        topic: String(aviso.topic ?? "").slice(0, 80),
+        resource: String(aviso.resource ?? "").slice(0, 200),
+        user_id: userId.slice(0, 40),
+      });
+      await procesarAvisoMl(aviso);
+    }
   } catch (error) {
     console.error(error);
   }
@@ -663,7 +678,7 @@ app.get("/api/relevamiento", async (_req, res) => {
 app.post("/api/relevamiento/:id", async (req, res) => {
   try {
     const cuerpo = req.body as { hito?: unknown; nota?: unknown };
-    res.json(await marcarRelevamiento(req.params.id, Number(cuerpo.hito), String(cuerpo.nota ?? "")));
+    res.json(await marcarRelevamiento(req.params.id, Number(cuerpo.hito), textoConTope(cuerpo.nota, 300, "La nota")));
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo marcar la publicación como revisada.") });
   }
@@ -714,7 +729,7 @@ app.get("/api/conceptos-fabricacion", async (_req, res) => {
 app.post("/api/conceptos-fabricacion", async (req, res) => {
   try {
     const cuerpo = req.body as { nombre?: string; modo?: string };
-    res.status(201).json(await crearConceptoFabricacion(String(cuerpo.nombre ?? ""), String(cuerpo.modo ?? "")));
+    res.status(201).json(await crearConceptoFabricacion(textoConTope(cuerpo.nombre, 80, "El nombre"), String(cuerpo.modo ?? "")));
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo dar de alta el concepto.") });
   }
@@ -723,7 +738,7 @@ app.post("/api/conceptos-fabricacion", async (req, res) => {
 app.patch("/api/conceptos-fabricacion/:id", async (req, res) => {
   try {
     const cuerpo = req.body as { nombre?: string; modo?: string };
-    res.json(await actualizarConceptoFabricacion(req.params.id, String(cuerpo.nombre ?? ""), String(cuerpo.modo ?? "")));
+    res.json(await actualizarConceptoFabricacion(req.params.id, textoConTope(cuerpo.nombre, 80, "El nombre"), String(cuerpo.modo ?? "")));
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar el concepto.") });
   }
@@ -745,7 +760,7 @@ app.get("/api/presentaciones", async (_req, res) => {
 app.post("/api/presentaciones", async (req, res) => {
   try {
     const cuerpo = req.body as { nombre?: string; cantidadDiscos?: number };
-    res.status(201).json(await crearPresentacion(String(cuerpo.nombre ?? ""), Number(cuerpo.cantidadDiscos)));
+    res.status(201).json(await crearPresentacion(textoConTope(cuerpo.nombre, 80, "El nombre"), Number(cuerpo.cantidadDiscos)));
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo dar de alta la presentación.") });
   }
@@ -754,7 +769,7 @@ app.post("/api/presentaciones", async (req, res) => {
 app.patch("/api/presentaciones/:id", async (req, res) => {
   try {
     const cuerpo = req.body as { nombre?: string; cantidadDiscos?: number };
-    res.json(await actualizarPresentacion(req.params.id, String(cuerpo.nombre ?? ""), Number(cuerpo.cantidadDiscos)));
+    res.json(await actualizarPresentacion(req.params.id, textoConTope(cuerpo.nombre, 80, "El nombre"), Number(cuerpo.cantidadDiscos)));
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar la presentación.") });
   }
@@ -826,8 +841,8 @@ app.patch("/api/productos/:id", (req, res, next) => {
     const cuerpo = req.body as { nombre?: unknown; detalle?: unknown };
     if (req.file) imagenNueva = await subirImagen(req.file);
     const anterior = await actualizarProducto(req.params.id, {
-      nombre: String(cuerpo.nombre ?? ""),
-      detalle: String(cuerpo.detalle ?? ""),
+      nombre: textoConTope(cuerpo.nombre, 120, "El nombre"),
+      detalle: textoConTope(cuerpo.detalle, 500, "El detalle"),
       imagen: imagenNueva,
     });
     if (anterior && imagenNueva && anterior !== imagenNueva) await borrarImagen(anterior).catch(() => undefined);
@@ -879,7 +894,7 @@ app.get("/api/gastos/categorias", async (_req, res) => {
 
 app.post("/api/gastos/categorias", async (req, res) => {
   try {
-    const nombre = String((req.body as { nombre?: string }).nombre ?? "");
+    const nombre = textoConTope((req.body as { nombre?: string }).nombre, 80, "El nombre");
     res.status(201).json(await crearCategoriaGasto(nombre));
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo dar de alta la categoría.") });
@@ -888,7 +903,7 @@ app.post("/api/gastos/categorias", async (req, res) => {
 
 app.patch("/api/gastos/categorias/:id", async (req, res) => {
   try {
-    const nombre = String((req.body as { nombre?: string }).nombre ?? "");
+    const nombre = textoConTope((req.body as { nombre?: string }).nombre, 80, "El nombre");
     res.json(await actualizarCategoriaGasto(req.params.id, nombre));
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar la categoría.") });
@@ -910,7 +925,7 @@ app.get("/api/gastos/pagadores", async (_req, res) => {
 
 app.post("/api/gastos/pagadores", async (req, res) => {
   try {
-    const nombre = String((req.body as { nombre?: string }).nombre ?? "");
+    const nombre = textoConTope((req.body as { nombre?: string }).nombre, 80, "El nombre");
     res.status(201).json(await crearPagador(nombre));
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo dar de alta el pagador.") });
@@ -919,7 +934,7 @@ app.post("/api/gastos/pagadores", async (req, res) => {
 
 app.patch("/api/gastos/pagadores/:id", async (req, res) => {
   try {
-    const nombre = String((req.body as { nombre?: string }).nombre ?? "");
+    const nombre = textoConTope((req.body as { nombre?: string }).nombre, 80, "El nombre");
     res.json(await actualizarPagador(req.params.id, nombre));
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar el pagador.") });
@@ -952,13 +967,13 @@ app.patch("/api/proveedores/:id/contacto", async (req, res) => {
   try {
     const cuerpo = req.body as Partial<ContactoProveedor>;
     res.json(await guardarContactoProveedor(req.params.id, {
-      mail: cuerpo.mail ?? null,
-      telefono: cuerpo.telefono ?? null,
-      whatsapp: cuerpo.whatsapp ?? null,
-      montoMinimo: cuerpo.montoMinimo ?? null,
+      mail: textoConTope(cuerpo.mail, 200, "El mail") || null,
+      telefono: textoConTope(cuerpo.telefono, 80, "El teléfono") || null,
+      whatsapp: textoConTope(cuerpo.whatsapp, 80, "El WhatsApp") || null,
+      montoMinimo: textoConTope(cuerpo.montoMinimo, 40, "El monto mínimo") || null,
       aceptaTarjeta: cuerpo.aceptaTarjeta ?? null,
-      tiempoEnvio: cuerpo.tiempoEnvio ?? null,
-      zona: cuerpo.zona ?? null,
+      tiempoEnvio: textoConTope(cuerpo.tiempoEnvio, 80, "El tiempo de envío") || null,
+      zona: textoConTope(cuerpo.zona, 120, "La zona") || null,
     }));
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar el contacto.") });
@@ -967,7 +982,7 @@ app.patch("/api/proveedores/:id/contacto", async (req, res) => {
 
 app.patch("/api/proveedores/:id", async (req, res) => {
   try {
-    const nombre = String((req.body as { nombre?: string }).nombre ?? "");
+    const nombre = textoConTope((req.body as { nombre?: string }).nombre, 80, "El nombre");
     res.json(await renombrarProveedor(req.params.id, nombre));
   } catch (error) {
     res.status(400).json({ error: mensajeDeError(error, "No se pudo guardar el proveedor.") });
@@ -976,7 +991,7 @@ app.patch("/api/proveedores/:id", async (req, res) => {
 
 app.post("/api/proveedores", async (req, res) => {
   try {
-    const nombre = String((req.body as { nombre?: string }).nombre ?? "");
+    const nombre = textoConTope((req.body as { nombre?: string }).nombre, 80, "El nombre");
     const proveedor = await crearProveedor(nombre);
     res.status(201).json(proveedor);
   } catch (error) {
@@ -1239,8 +1254,8 @@ async function respuestaGastos() {
 }
 
 function gastoDesdeCuerpo(cuerpo: GastoInput): GastoInput {
-  const categoria = String(cuerpo.categoria ?? "").trim();
-  const descripcion = String(cuerpo.descripcion ?? "").trim();
+  const categoria = textoConTope(cuerpo.categoria, 80, "La categoría");
+  const descripcion = textoConTope(cuerpo.descripcion, 300, "La descripción");
   if (!categoria) throw new Error("La categoría es obligatoria.");
   if (!descripcion) throw new Error("La descripción es obligatoria.");
   return {
@@ -1290,7 +1305,7 @@ function devolucionDesdeCuerpo(cuerpo: { fecha?: unknown; monto?: unknown; nota?
   return {
     fecha: fechaValida(cuerpo.fecha, "Fecha"),
     monto: numeroNoNegativo(cuerpo.monto, "Monto"),
-    nota: String(cuerpo.nota ?? "").trim(),
+    nota: textoConTope(cuerpo.nota, 300, "La nota"),
     cuenta: String(cuerpo.cuenta ?? "").trim(),
   };
 }
@@ -1321,7 +1336,7 @@ function gananciaDesdeCuerpo(cuerpo: { fecha?: unknown; persona?: unknown; monto
     persona: String(cuerpo.persona ?? "").trim(),
     monto: numero(cuerpo.monto, "Monto"),
     cuenta: String(cuerpo.cuenta ?? "").trim(),
-    nota: String(cuerpo.nota ?? "").trim(),
+    nota: textoConTope(cuerpo.nota, 300, "La nota"),
   };
 }
 
@@ -1453,6 +1468,10 @@ app.use((error: unknown, _req: express.Request, res: express.Response, _next: ex
     res.status(400).json({ error: "El archivo pesa más de 4 MB." });
     return;
   }
+  if (error instanceof SyntaxError) {
+    res.status(400).json({ error: "El pedido no tiene un formato válido." });
+    return;
+  }
   console.error(error);
-  res.status(500).json({ error: mensajeDeError(error, "Error inesperado en el servidor.") });
+  res.status(500).json({ error: "Error inesperado en el servidor." });
 });

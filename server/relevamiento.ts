@@ -1,5 +1,6 @@
 import { sql } from "./conexion.js";
 import { leerAvisosRelevamiento, leerVisitasAvisos } from "./mercadolibre.js";
+import { urlHttps } from "./seguridad.js";
 import type { CuentaMl, OrigenProducto } from "./types.js";
 
 export type EstadoRelevamiento = "En curso" | "Vendió" | "Revisar" | "Revisar de nuevo" | "Revisada" | "Falta leer";
@@ -182,7 +183,7 @@ export async function leerRelevamiento(): Promise<LecturaRelevamiento> {
       cuenta,
       numero,
       titulo: aviso?.titulo || fila.titulo.trim() || "Publicación sin leer",
-      permalink: aviso?.permalink ?? null,
+      permalink: urlHttps(aviso?.permalink),
       estadoAviso: aviso?.estado ?? null,
       fechaPublicacion: aviso?.fechaPublicacion ?? null,
       dias,
