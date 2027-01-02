@@ -1634,6 +1634,7 @@ export type FilaRelevamiento = {
   dias: number | null;
   visitas: number | null;
   visitasParciales: boolean;
+  visitasTotales: number | null;
   vendidos: number | null;
   estado: EstadoRelevamiento;
   notaLectura: string | null;

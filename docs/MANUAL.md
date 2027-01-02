@@ -31,12 +31,12 @@ Lista productos con resumen de costos y ganancia de la publicación principal. E
 
 Para mirar, a los 30 y a los 45 días, si una publicación de Mercado Libre tuvo visitas y ventas. Sirve para detectar avisos que no vendieron y hay que ajustar. Solo entran Alpodox y ALP. Tienda Nube no entra.
 
-- Al abrir, y con **Recargar**, lee de cada publicación cargada la fecha de alta, las visitas y los packs vendidos. Esos números no se guardan: se vuelven a leer. Las visitas de los últimos dos días pueden llegar con demora. Si la publicación tiene más de 150 días, las visitas son las de esos últimos 150 días.
+- Al abrir, y con **Recargar**, lee de cada publicación cargada la fecha de alta, las visitas y los packs vendidos. Esos números no se guardan: se vuelven a leer. Las visitas de los últimos dos días pueden llegar con demora. **Visitas** es la ventana leída: desde el alta, o los últimos 150 días si la publicación es más vieja. **Visitas totales** es el total del aviso, para comparar las que superan esos 150 días.
 - Antes de 30 días la publicación está **En curso**. A los 30 días, si vendió, queda **Vendió**. Si no vendió nada, queda **Revisar**. A los 45 días, si sigue sin vender, queda **Revisar de nuevo**, aunque ya se haya marcado a los 30.
 - Si no hay visitas y no hay ventas, dice que casi no la vieron. Si hay visitas y no hay ventas, dice que la vieron y no compraron. Una pausada o inactiva igual aparece, con su estado.
 - Arriba: cuántas hay para revisar, cuántas ya vendieron y cuántas ya se revisaron. El filtro arranca en **Para revisar**. También se puede ver **En curso**, **Vendieron**, **Revisadas** o **Todas**, una sola cuenta, y un estado del aviso: Activa, Pausada u otro que haya en la lista.
 - Cada fila muestra la foto del producto. Si no hay foto, dice **Sin foto**.
-- En la computadora, un toque en el encabezado ordena esa columna. Otro toque invierte el sentido. Mientras no se toque un encabezado, primero aparecen las que hay que revisar. El celular usa el mismo orden.
+- En la computadora, un toque en el encabezado ordena esa columna. Otro toque invierte el sentido. Mientras no se toque un encabezado, primero aparecen las que hay que revisar. El celular usa el mismo orden. Días, visitas, visitas totales y vendidos quedan cada uno en su columna.
 - El estado del aviso se ve en color: Activa en verde, Pausada en dorado, cerrada o inactiva en rojo.
 - **Marcar revisada** guarda la fecha y una nota corta. No cambia la publicación en Mercado Libre. Un clic en el título abre el aviso. Un clic en el producto abre su detalle.
 - Si una cuenta no está conectada, o no se pueden leer las visitas, esa cuenta lo dice y no inventa ceros. Si Mercado Libre corta la lectura por exceso de pedidos, reintenta y, si igual falta alguna visita, lo avisa.

@@ -758,19 +758,35 @@ function esperar(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function pedirVisitasAviso(
+async function pedirConReintento(
   token: string,
-  id: string,
-  desde: string,
-  hasta: string,
+  ruta: string,
 ): Promise<{ ok: boolean; status: number; cuerpo: unknown }> {
-  const ruta = `/items/visits?ids=${encodeURIComponent(id)}&date_from=${encodeURIComponent(desde)}&date_to=${encodeURIComponent(hasta)}`;
   let lectura = await pedirMlEstado(token, ruta);
   for (let intento = 0; lectura.status === 429 && intento < 5; intento += 1) {
     await esperar(400 * 2 ** intento);
     lectura = await pedirMlEstado(token, ruta);
   }
   return lectura;
+}
+
+async function pedirVisitasAviso(
+  token: string,
+  id: string,
+  desde: string,
+  hasta: string,
+): Promise<{ ok: boolean; status: number; cuerpo: unknown }> {
+  return pedirConReintento(
+    token,
+    `/items/visits?ids=${encodeURIComponent(id)}&date_from=${encodeURIComponent(desde)}&date_to=${encodeURIComponent(hasta)}`,
+  );
+}
+
+async function pedirVisitasTotalesAviso(
+  token: string,
+  id: string,
+): Promise<{ ok: boolean; status: number; cuerpo: unknown }> {
+  return pedirConReintento(token, `/visits/items?ids=${encodeURIComponent(id)}`);
 }
 
 export async function leerVisitasAvisos(
@@ -806,6 +822,45 @@ export async function leerVisitasAvisos(
       const valor = lectura.ok ? visitasDeCuerpo(lectura.cuerpo, id) : null;
       if (valor == null) incompletas = true;
       visitas.set(clave, valor);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(3, pedidos.length) }, () => worker()));
+  return { visitas, faltaPermiso, incompletas };
+}
+
+export async function leerVisitasTotalesAvisos(
+  cuenta: CuentaMl,
+  numeros: string[],
+): Promise<{ visitas: Map<string, number | null>; faltaPermiso: boolean; incompletas: boolean }> {
+  const visitas = new Map<string, number | null>();
+  const conexion = await conexionDeCuenta(cuenta);
+  if (!conexion) return { visitas, faltaPermiso: false, incompletas: false };
+  let faltaPermiso = false;
+  let incompletas = false;
+  const vigente = await renovarSiHaceFalta(conexion);
+  const pedidos = [...new Set(numeros.map((numero) => normalizarIdPublicacion(numero)).filter(Boolean))];
+  let indice = 0;
+  async function worker() {
+    for (;;) {
+      const actual = indice;
+      indice += 1;
+      const numero = pedidos[actual];
+      if (!numero) return;
+      const id = idAviso(numero);
+      if (!idAvisoValido(id)) {
+        visitas.set(numero, null);
+        incompletas = true;
+        continue;
+      }
+      const lectura = await pedirVisitasTotalesAviso(vigente.accessToken, id);
+      if (lectura.status === 401 || lectura.status === 403) {
+        faltaPermiso = true;
+        visitas.set(numero, null);
+        continue;
+      }
+      const valor = lectura.ok ? visitasDeCuerpo(lectura.cuerpo, id) : null;
+      if (valor == null) incompletas = true;
+      visitas.set(numero, valor);
     }
   }
   await Promise.all(Array.from({ length: Math.min(3, pedidos.length) }, () => worker()));

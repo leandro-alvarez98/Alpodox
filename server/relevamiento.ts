@@ -1,5 +1,5 @@
 import { sql } from "./conexion.js";
-import { leerAvisosRelevamiento, leerVisitasAvisos } from "./mercadolibre.js";
+import { leerAvisosRelevamiento, leerVisitasAvisos, leerVisitasTotalesAvisos } from "./mercadolibre.js";
 import { urlHttps } from "./seguridad.js";
 import type { CuentaMl, OrigenProducto } from "./types.js";
 
@@ -20,6 +20,7 @@ export type FilaRelevamiento = {
   dias: number | null;
   visitas: number | null;
   visitasParciales: boolean;
+  visitasTotales: number | null;
   vendidos: number | null;
   estado: EstadoRelevamiento;
   notaLectura: string | null;
@@ -141,6 +142,7 @@ export async function leerRelevamiento(): Promise<LecturaRelevamiento> {
 
   const avisosMl = new Map<string, Awaited<ReturnType<typeof leerAvisosRelevamiento>>>();
   const visitasMl = new Map<string, Map<string, number | null>>();
+  const visitasTotalesMl = new Map<string, Map<string, number | null>>();
   for (const cuenta of ["Alpodox", "ALP"] as CuentaMl[]) {
     const lista = porCuenta.get(cuenta) ?? [];
     if (lista.length === 0) continue;
@@ -158,9 +160,11 @@ export async function leerRelevamiento(): Promise<LecturaRelevamiento> {
       return [{ numero, desde, hasta: hoy }];
     });
     const lecturaVisitas = await leerVisitasAvisos(cuenta, pedidos);
-    if (lecturaVisitas.faltaPermiso) avisos.push(`${cuenta} no pudo leer las visitas de las publicaciones.`);
-    else if (lecturaVisitas.incompletas) avisos.push(`${cuenta} no pudo leer todas las visitas. Las que faltan quedan sin número.`);
+    const lecturaTotales = await leerVisitasTotalesAvisos(cuenta, lista.map((fila) => String(fila.numero ?? "")));
+    if (lecturaVisitas.faltaPermiso || lecturaTotales.faltaPermiso) avisos.push(`${cuenta} no pudo leer las visitas de las publicaciones.`);
+    else if (lecturaVisitas.incompletas || lecturaTotales.incompletas) avisos.push(`${cuenta} no pudo leer todas las visitas. Las que faltan quedan sin número.`);
     visitasMl.set(cuenta, lecturaVisitas.visitas);
+    visitasTotalesMl.set(cuenta, lecturaTotales.visitas);
   }
 
   const filas: FilaRelevamiento[] = locales.map((fila) => {
@@ -170,6 +174,7 @@ export async function leerRelevamiento(): Promise<LecturaRelevamiento> {
     const dias = aviso?.fechaPublicacion ? diasEntre(aviso.fechaPublicacion, hoy) : null;
     const visitasParciales = Boolean(aviso?.fechaPublicacion && dias != null && dias > 150);
     const visitas = visitasMl.get(cuenta)?.get(numero) ?? null;
+    const visitasTotales = visitasTotalesMl.get(cuenta)?.get(numero) ?? null;
     const vendidos = aviso?.vendidos ?? null;
     const deEsta = revisiones.filter((item) => item.publicacionId === fila.publicacionId);
     const corte = estadoDe(dias, vendidos, deEsta);
@@ -189,6 +194,7 @@ export async function leerRelevamiento(): Promise<LecturaRelevamiento> {
       dias,
       visitas,
       visitasParciales,
+      visitasTotales,
       vendidos,
       estado: corte.estado,
       notaLectura: notaDeLectura(visitas, vendidos, visitasParciales),

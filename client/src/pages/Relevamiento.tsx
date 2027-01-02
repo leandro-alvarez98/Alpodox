@@ -73,6 +73,7 @@ function valorOrden(fila: FilaRelevamiento, campo: string): unknown {
   if (campo === "publicada") return fila.fechaPublicacion;
   if (campo === "dias") return fila.dias;
   if (campo === "visitas") return fila.visitas;
+  if (campo === "visitasTotales") return fila.visitasTotales;
   if (campo === "vendidos") return fila.vendidos;
   if (campo === "estado") return textoEstadoAviso(fila);
   if (campo === "relevamiento") return fila.estado;
@@ -267,6 +268,7 @@ export function Relevamiento() {
                       <col className="col-fecha" />
                       <col className="col-dias" />
                       <col className="col-visitas" />
+                      <col className="col-visitas-totales" />
                       <col className="col-vendidos" />
                       <col className="col-estado" />
                       <col className="col-relevamiento" />
@@ -281,6 +283,7 @@ export function Relevamiento() {
                         <CabeceraOrden campo="publicada" orden={orden} onOrden={alternar}>Publicada</CabeceraOrden>
                         <CabeceraOrden campo="dias" orden={orden} onOrden={alternar}>Días</CabeceraOrden>
                         <CabeceraOrden campo="visitas" orden={orden} onOrden={alternar}>Visitas</CabeceraOrden>
+                        <CabeceraOrden campo="visitasTotales" orden={orden} onOrden={alternar}>Visitas totales</CabeceraOrden>
                         <CabeceraOrden campo="vendidos" orden={orden} onOrden={alternar}>Vendidos</CabeceraOrden>
                         <CabeceraOrden campo="estado" orden={orden} onOrden={alternar}>Estado</CabeceraOrden>
                         <CabeceraOrden campo="relevamiento" orden={orden} onOrden={alternar}>Relevamiento</CabeceraOrden>
@@ -300,7 +303,8 @@ export function Relevamiento() {
                           </td>
                           <td><span className="fecha-celeste">{dia(fila.fechaPublicacion)}</span></td>
                           <td>{fila.dias == null ? "—" : fila.dias}</td>
-                          <td>{fila.visitasParciales && fila.visitas != null ? `${fila.visitas} en 150 días` : textoNumero(fila.visitas)}</td>
+                          <td className="celda-visitas">{fila.visitasParciales && fila.visitas != null ? `${fila.visitas} en 150 días` : textoNumero(fila.visitas)}</td>
+                          <td>{textoNumero(fila.visitasTotales)}</td>
                           <td>{textoNumero(fila.vendidos)}</td>
                           <td><span className={claseAviso(fila)}>{textoEstadoAviso(fila)}</span></td>
                           <td>
@@ -345,7 +349,7 @@ export function Relevamiento() {
                           : fila.titulo}
                       </p>
                       <p>{fila.cuenta} · {dia(fila.fechaPublicacion)} · {fila.dias == null ? "—" : `${fila.dias} días`}</p>
-                      <p>Visitas {fila.visitasParciales && fila.visitas != null ? `${fila.visitas} en 150 días` : textoNumero(fila.visitas)} · Vendidos {textoNumero(fila.vendidos)}</p>
+                      <p>Visitas {fila.visitasParciales && fila.visitas != null ? `${fila.visitas} en 150 días` : textoNumero(fila.visitas)} · Visitas totales {textoNumero(fila.visitasTotales)} · Vendidos {textoNumero(fila.vendidos)}</p>
                       <p>
                         <span className={claseAviso(fila)}>{textoEstadoAviso(fila)}</span>
                         {" · "}
